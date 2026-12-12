@@ -25,3 +25,4 @@ param LoadRenderTextureEx format PixelFormat
 param SetTextureFilter filter TextureFilter
 param SetTextureWrap wrap TextureWrap
 param GetPixelDataSize format PixelFormat
+param BeginBlendMode mode BlendMode

@@ -32,3 +32,58 @@ foreign "fai_rl_end_mode2_d" endMode2DRaw : Unit -> Unit / { Raylib.Graphics }
 /// raylib's `EndMode2D`: End 2D mode with custom camera.
 internal endMode2D : Unit -> Unit / { Raylib.Graphics }
 let endMode2D u = endMode2DRaw u
+
+foreign "fai_rl_begin_texture_mode" beginTextureModeRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `BeginTextureMode`: Begin drawing to render texture.
+internal beginTextureMode : RenderTexture.RenderTexture -> Unit / { Raylib.Graphics }
+let beginTextureMode target =
+  beginTextureModeRaw target.id target.texture.id target.texture.width target.texture.height target.texture.mipmaps target.texture.format target.depth.id target.depth.width target.depth.height target.depth.mipmaps target.depth.format
+
+foreign "fai_rl_end_texture_mode" endTextureModeRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `EndTextureMode`: End drawing to render texture.
+internal endTextureMode : Unit -> Unit / { Raylib.Graphics }
+let endTextureMode u = endTextureModeRaw u
+
+foreign "fai_rl_begin_blend_mode" beginBlendModeRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `BeginBlendMode`: Begin blending mode (alpha, additive, multiplied, subtract, custom).
+internal beginBlendMode : BlendMode.BlendMode -> Unit / { Raylib.Graphics }
+let beginBlendMode mode = beginBlendModeRaw (BlendMode.toInt mode)
+
+foreign "fai_rl_end_blend_mode" endBlendModeRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `EndBlendMode`: End blending mode (reset to default: alpha blending).
+internal endBlendMode : Unit -> Unit / { Raylib.Graphics }
+let endBlendMode u = endBlendModeRaw u
+
+foreign "fai_rl_begin_scissor_mode" beginScissorModeRaw : Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `BeginScissorMode`: Begin scissor mode (define screen area for following drawing).
+internal beginScissorMode : Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+let beginScissorMode x y width height = beginScissorModeRaw x y width height
+
+foreign "fai_rl_end_scissor_mode" endScissorModeRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `EndScissorMode`: End scissor mode.
+internal endScissorMode : Unit -> Unit / { Raylib.Graphics }
+let endScissorMode u = endScissorModeRaw u
+
+foreign "fai_rl_get_world_to_screen2_d" getWorldToScreen2DRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetWorldToScreen2D`: Get screen space position for a 2d camera world space position.
+internal getWorldToScreen2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Raylib.Graphics }
+let getWorldToScreen2D position camera =
+  let _ =
+    getWorldToScreen2DRaw position.x position.y camera.offset.x camera.offset.y camera.target.x camera.target.y camera.rotation camera.zoom
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_screen_to_world2_d" getScreenToWorld2DRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetScreenToWorld2D`: Get world space position for a 2d camera screen space position.
+internal getScreenToWorld2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Raylib.Graphics }
+let getScreenToWorld2D position camera =
+  let _ =
+    getScreenToWorld2DRaw position.x position.y camera.offset.x camera.offset.y camera.target.x camera.target.y camera.rotation camera.zoom
+  Slots.readVector2 ()

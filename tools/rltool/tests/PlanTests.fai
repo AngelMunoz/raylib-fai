@@ -3,7 +3,7 @@ module PlanTests
 import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the eight mapped
-// structs with their leaves, the 93 bindings of the committed inputs, every
+// structs with their leaves, the 101 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, and every problem
 // the plan reports. The test worker runs from the repository root.
 // The vendored header's text, read from the repository root.
@@ -61,7 +61,7 @@ let expectedRecords = [
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
 
-// The committed inputs' 93 bindings, in allowlist order.
+// The committed inputs' 101 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
@@ -111,6 +111,14 @@ let expectedBindings = [
   "ClearBackground[drawing] color:Color -> Unit",
   "BeginMode2D[drawing] camera:Camera2D -> Unit",
   "EndMode2D[drawing] -> Unit",
+  "BeginTextureMode[drawing] target:RenderTexture -> Unit",
+  "EndTextureMode[drawing] -> Unit",
+  "BeginBlendMode[drawing] mode:BlendMode -> Unit",
+  "EndBlendMode[drawing] -> Unit",
+  "BeginScissorMode[drawing] x:Int y:Int width:Int height:Int -> Unit",
+  "EndScissorMode[drawing] -> Unit",
+  "GetWorldToScreen2D[drawing] position:Vector2 camera:Camera2D -> Vector2",
+  "GetScreenToWorld2D[drawing] position:Vector2 camera:Camera2D -> Vector2",
   "SetTargetFPS[timing] fps:Int -> Unit",
   "GetFPS[timing] -> Int",
   "GetFrameTime[timing] -> Float",
@@ -605,7 +613,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the eight mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 93 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 101 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,

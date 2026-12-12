@@ -52,7 +52,7 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 93 entries, in file order.
+// The committed allowlist's 101 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
@@ -102,6 +102,14 @@ let expectedCommitted = [
   "ClearBackground drawing",
   "BeginMode2D drawing",
   "EndMode2D drawing",
+  "BeginTextureMode drawing",
+  "EndTextureMode drawing",
+  "BeginBlendMode drawing",
+  "EndBlendMode drawing",
+  "BeginScissorMode drawing",
+  "EndScissorMode drawing",
+  "GetWorldToScreen2D drawing",
+  "GetScreenToWorld2D drawing",
   "SetTargetFPS timing",
   "GetFPS timing",
   "GetFrameTime timing",
@@ -150,7 +158,7 @@ let expectedCommitted = [
   "TakeScreenshot textures"
 ]
 
-// The committed overrides' fourteen directives, in order.
+// The committed overrides' fifteen directives, in order.
 expectedOverrides : List String
 let expectedOverrides = [
   "param IsKeyPressed key KeyboardKey",
@@ -166,7 +174,8 @@ let expectedOverrides = [
   "param LoadRenderTextureEx format PixelFormat",
   "param SetTextureFilter filter TextureFilter",
   "param SetTextureWrap wrap TextureWrap",
-  "param GetPixelDataSize format PixelFormat"
+  "param GetPixelDataSize format PixelFormat",
+  "param BeginBlendMode mode BlendMode"
 ]
 
 let case001 ctx =
@@ -232,6 +241,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the four directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 93 entries in order" case004,
-  Test.test "the committed overrides parse to their fourteen directives in order" case005
+  Test.test "the committed allowlist parses to its 101 entries in order" case004,
+  Test.test "the committed overrides parse to their fifteen directives in order" case005
 ]

@@ -136,13 +136,35 @@ let textureScene r =
     passed "getPixelDataSize counts 4x4 RGBA as 64 bytes" (r.raylib.getPixelDataSize 4 4 PixelFormat.UncompressedR8g8b8a8 = 64)
   ]
 
-// One frame that draws the texture calls. It takes the texture to draw with.
-draw : AppRuntime -> Texture.Texture -> Unit / { Raylib.Graphics }
-let draw r texture =
+// The camera the drawing checks use: the identity.
+camera : Camera2d.Camera2d
+let camera = {
+  offset = { x = 0.0, y = 0.0 },
+  rotation = 0.0,
+  target = { x = 0.0, y = 0.0 },
+  zoom = 1.0
+}
+
+// One frame that draws through every mode and the texture calls. It takes the
+// render target and the texture to draw with.
+draw : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Unit / { Raylib.Graphics }
+let draw r target texture =
   let _ = r.raylib.beginDrawing ()
   let _ = r.raylib.clearBackground Color.raywhite
   let _ = r.raylib.drawRectangle 12 48 320 16 Color.maroon
   let _ = r.raylib.drawText "raylib-fai gallery" 12 12 20 Color.black
+  let _ = r.raylib.beginTextureMode target
+  let _ = r.raylib.clearBackground Color.blue
+  let _ = r.raylib.drawRectangle 2 2 12 12 Color.white
+  let _ = r.raylib.endTextureMode ()
+  let _ = r.raylib.beginBlendMode BlendMode.Additive
+  let _ = r.raylib.drawRectangle 380 20 40 40 Color.red
+  let _ = r.raylib.endBlendMode ()
+  let _ = r.raylib.beginScissorMode 450 20 40 40
+  let _ = r.raylib.drawRectangle 450 10 60 60 Color.green
+  let _ = r.raylib.endScissorMode ()
+  let _ = r.raylib.beginMode2D camera
+  let _ = r.raylib.endMode2D ()
   let _ = drawTextures r texture
   let _ = r.raylib.endDrawing ()
   ()
@@ -186,13 +208,13 @@ let drawTextures r texture =
 
 // The frame loop: the drawing scene once per frame, until the window closes or
 // the frame limit is reached.
-go : AppRuntime -> Texture.Texture -> Int -> Unit / { Raylib.Graphics }
-let go r texture frames =
+go : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Int -> Unit / { Raylib.Graphics }
+let go r target texture frames =
   if r.raylib.windowShouldClose () || frames >= frameLimit then
     ()
   else
-    let _ = draw r texture
-    go r texture (frames + 1)
+    let _ = draw r target texture
+    go r target texture (frames + 1)
 
 // `frames` empty frames, so the window settles after a state change.
 settle : AppRuntime -> Int -> Unit / { Raylib.Graphics }
@@ -205,8 +227,8 @@ let settle r frames =
     let _ = r.raylib.endDrawing ()
     settle r (frames - 1)
 
-// One frame with the calls that only make sense inside it: the screen read
-// and the screenshot.
+// One frame with the calls that only make sense inside it: the screen read,
+// the screenshot and the two camera transforms.
 frameScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
 let frameScene r =
   let _ = r.raylib.beginDrawing ()
@@ -214,11 +236,15 @@ let frameScene r =
   let screen = r.raylib.loadImageFromScreen ()
   let _ = r.raylib.takeScreenshot "gallery-shot.png"
   let _ = r.raylib.endDrawing ()
+  let world = r.raylib.getWorldToScreen2D { x = 10.0, y = 20.0 } camera
+  let back = r.raylib.getScreenToWorld2D { x = 10.0, y = 20.0 } camera
   let valid = r.raylib.isImageValid screen
   let _ = r.raylib.unloadImage screen
   [
     passed "loadImageFromScreen gives the render size" (valid && screen.width = windowWidth && screen.height = windowHeight),
-    passed "takeScreenshot writes its file" (present r "gallery-shot.png")
+    passed "takeScreenshot writes its file" (present r "gallery-shot.png"),
+    passed "getWorldToScreen2D is the identity through the identity camera" (near world 10.0 20.0),
+    passed "getScreenToWorld2D is the identity through the identity camera" (near back 10.0 20.0)
   ]
 
 // The checks that need frames behind them.
@@ -241,14 +267,16 @@ let cleanup r =
   let _ = remove r "gallery-raw.raw"
   remove r "gallery-shot.png"
 
-// The frame loop's texture in use: the frames drawn, then the frame with
-// checks, then the texture released.
+// The frame loop's resources in use: a render target and a texture, the
+// frames drawn, then the frame with checks, then the resources released.
 drawn : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
 let drawn r =
+  let target = r.raylib.loadRenderTexture 16 16
   let texture = r.raylib.loadTexture "gallery-export.png"
-  let _ = go r texture 0
+  let _ = go r target texture 0
   let inside = frameScene r
   let _ = r.raylib.unloadTexture texture
+  let _ = r.raylib.unloadRenderTexture target
   inside
 
 // Whether a check passed.
@@ -328,3 +356,11 @@ let removed runtime location =
   match runtime.fs.removeFile location with
   | Ok () -> ()
   | Err _ -> ()
+
+// Whether `p` is within a thousandth of (`x`, `y`).
+near : Vector2.Vector2 -> Float -> Float -> Bool
+let near p x y = close (p.x - x) && close (p.y - y)
+
+// Whether `d` is within a thousandth of zero.
+close : Float -> Bool
+let close d = d < 0.001 && d > -0.001

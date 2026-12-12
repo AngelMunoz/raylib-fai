@@ -35,16 +35,6 @@ static Camera2D fai_rl_camera2_d(double offset_x, double offset_y, double target
   return v;
 }
 
-static Texture fai_rl_texture(int64_t id, int64_t width, int64_t height, int64_t mipmaps, int64_t format) {
-  Texture v;
-  v.id = (unsigned int)id;
-  v.width = (int)width;
-  v.height = (int)height;
-  v.mipmaps = (int)mipmaps;
-  v.format = (int)format;
-  return v;
-}
-
 static RenderTexture fai_rl_render_texture(int64_t id, int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, int64_t depth_id, int64_t depth_width, int64_t depth_height, int64_t depth_mipmaps, int64_t depth_format) {
   RenderTexture v;
   v.id = (unsigned int)id;
@@ -65,6 +55,16 @@ static Vector2 fai_rl_vector2(double x, double y) {
   Vector2 v;
   v.x = (float)x;
   v.y = (float)y;
+  return v;
+}
+
+static Texture fai_rl_texture(int64_t id, int64_t width, int64_t height, int64_t mipmaps, int64_t format) {
+  Texture v;
+  v.id = (unsigned int)id;
+  v.width = (int)width;
+  v.height = (int)height;
+  v.mipmaps = (int)mipmaps;
+  v.format = (int)format;
   return v;
 }
 
@@ -266,6 +266,28 @@ FAI_RL_EXPORT void fai_rl_begin_mode2_d(double camera_offset_x, double camera_of
 }
 
 FAI_RL_EXPORT void fai_rl_end_mode2_d(void) { EndMode2D(); }
+
+FAI_RL_EXPORT void fai_rl_begin_texture_mode(int64_t target_id, int64_t target_texture_id, int64_t target_texture_width, int64_t target_texture_height, int64_t target_texture_mipmaps, int64_t target_texture_format, int64_t target_depth_id, int64_t target_depth_width, int64_t target_depth_height, int64_t target_depth_mipmaps, int64_t target_depth_format) {
+  BeginTextureMode(fai_rl_render_texture(target_id, target_texture_id, target_texture_width, target_texture_height, target_texture_mipmaps, target_texture_format, target_depth_id, target_depth_width, target_depth_height, target_depth_mipmaps, target_depth_format));
+}
+
+FAI_RL_EXPORT void fai_rl_end_texture_mode(void) { EndTextureMode(); }
+
+FAI_RL_EXPORT void fai_rl_begin_blend_mode(int64_t mode) { BeginBlendMode((BlendMode)mode); }
+
+FAI_RL_EXPORT void fai_rl_end_blend_mode(void) { EndBlendMode(); }
+
+FAI_RL_EXPORT void fai_rl_begin_scissor_mode(int64_t x, int64_t y, int64_t width, int64_t height) { BeginScissorMode((int)x, (int)y, (int)width, (int)height); }
+
+FAI_RL_EXPORT void fai_rl_end_scissor_mode(void) { EndScissorMode(); }
+
+FAI_RL_EXPORT void fai_rl_get_world_to_screen2_d(double position_x, double position_y, double camera_offset_x, double camera_offset_y, double camera_target_x, double camera_target_y, double camera_rotation, double camera_zoom) {
+  fai_rl_last_Vector2 = GetWorldToScreen2D(fai_rl_vector2(position_x, position_y), fai_rl_camera2_d(camera_offset_x, camera_offset_y, camera_target_x, camera_target_y, camera_rotation, camera_zoom));
+}
+
+FAI_RL_EXPORT void fai_rl_get_screen_to_world2_d(double position_x, double position_y, double camera_offset_x, double camera_offset_y, double camera_target_x, double camera_target_y, double camera_rotation, double camera_zoom) {
+  fai_rl_last_Vector2 = GetScreenToWorld2D(fai_rl_vector2(position_x, position_y), fai_rl_camera2_d(camera_offset_x, camera_offset_y, camera_target_x, camera_target_y, camera_rotation, camera_zoom));
+}
 
 // --- timing -------------------------------------------------------------
 

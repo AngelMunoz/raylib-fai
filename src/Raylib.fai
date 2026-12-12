@@ -12,8 +12,11 @@ let version = "6.2"
 /// `initWindow`; a program that also uses `Concurrency` or `Net` can have its
 /// `main` task move between threads.
 public interface Graphics =
+  beginBlendMode : BlendMode.BlendMode -> Unit / { Graphics }
   beginDrawing : Unit -> Unit / { Graphics }
   beginMode2D : Camera2d.Camera2d -> Unit / { Graphics }
+  beginScissorMode : Int -> Int -> Int -> Int -> Unit / { Graphics }
+  beginTextureMode : RenderTexture.RenderTexture -> Unit / { Graphics }
   clearBackground : Color.Color -> Unit / { Graphics }
   clearWindowState : Config.Flags -> Unit / { Graphics }
   closeWindow : Unit -> Unit / { Graphics }
@@ -27,8 +30,11 @@ public interface Graphics =
   drawTextureRec : Texture.Texture -> Rectangle.Rectangle -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTextureV : Texture.Texture -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   enableEventWaiting : Unit -> Unit / { Graphics }
+  endBlendMode : Unit -> Unit / { Graphics }
   endDrawing : Unit -> Unit / { Graphics }
   endMode2D : Unit -> Unit / { Graphics }
+  endScissorMode : Unit -> Unit / { Graphics }
+  endTextureMode : Unit -> Unit / { Graphics }
   exportImage : Image.Image -> String -> Bool / { Graphics }
   exportImageAsCode : Image.Image -> String -> Bool / { Graphics }
   genImageColor : Int -> Int -> Color.Color -> Image.Image / { Graphics }
@@ -48,10 +54,12 @@ public interface Graphics =
   getRenderHeight : Unit -> Int / { Graphics }
   getRenderWidth : Unit -> Int / { Graphics }
   getScreenHeight : Unit -> Int / { Graphics }
+  getScreenToWorld2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Graphics }
   getScreenWidth : Unit -> Int / { Graphics }
   getTime : Unit -> Float / { Graphics }
   getWindowPosition : Unit -> Vector2.Vector2 / { Graphics }
   getWindowScaleDpi : Unit -> Vector2.Vector2 / { Graphics }
+  getWorldToScreen2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Graphics }
   initWindow : Int -> Int -> String -> Unit / { Graphics }
   isImageValid : Image.Image -> Bool / { Graphics }
   isKeyPressed : Key.Key -> Bool / { Graphics }
@@ -109,8 +117,11 @@ public interface Graphics =
 /// The capability instance over the native shim.
 public native : Graphics
 let native = { Graphics with
+  beginBlendMode mode = Drawing.beginBlendMode mode,
   beginDrawing u = Drawing.beginDrawing u,
   beginMode2D camera = Drawing.beginMode2D camera,
+  beginScissorMode x y width height = Drawing.beginScissorMode x y width height,
+  beginTextureMode target = Drawing.beginTextureMode target,
   clearBackground color = Drawing.clearBackground color,
   clearWindowState flags = Window.clearWindowState flags,
   closeWindow u = Window.closeWindow u,
@@ -124,8 +135,11 @@ let native = { Graphics with
   drawTextureRec texture rec position tint = Textures.drawTextureRec texture rec position tint,
   drawTextureV texture position tint = Textures.drawTextureV texture position tint,
   enableEventWaiting u = Window.enableEventWaiting u,
+  endBlendMode u = Drawing.endBlendMode u,
   endDrawing u = Drawing.endDrawing u,
   endMode2D u = Drawing.endMode2D u,
+  endScissorMode u = Drawing.endScissorMode u,
+  endTextureMode u = Drawing.endTextureMode u,
   exportImage image fileName = Textures.exportImage image fileName,
   exportImageAsCode image fileName = Textures.exportImageAsCode image fileName,
   genImageColor width height color = Textures.genImageColor width height color,
@@ -145,10 +159,12 @@ let native = { Graphics with
   getRenderHeight u = Window.getRenderHeight u,
   getRenderWidth u = Window.getRenderWidth u,
   getScreenHeight u = Window.getScreenHeight u,
+  getScreenToWorld2D position camera = Drawing.getScreenToWorld2D position camera,
   getScreenWidth u = Window.getScreenWidth u,
   getTime u = Timing.getTime u,
   getWindowPosition u = Window.getWindowPosition u,
   getWindowScaleDpi u = Window.getWindowScaleDpi u,
+  getWorldToScreen2D position camera = Drawing.getWorldToScreen2D position camera,
   initWindow width height title = Window.initWindow width height title,
   isImageValid image = Textures.isImageValid image,
   isKeyPressed key = Input.isKeyPressed key,

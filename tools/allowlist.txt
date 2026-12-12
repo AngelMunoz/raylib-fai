@@ -53,6 +53,14 @@ EndDrawing
 ClearBackground
 BeginMode2D
 EndMode2D
+BeginTextureMode
+EndTextureMode
+BeginBlendMode
+EndBlendMode
+BeginScissorMode
+EndScissorMode
+GetWorldToScreen2D
+GetScreenToWorld2D
 
 [timing]
 SetTargetFPS
