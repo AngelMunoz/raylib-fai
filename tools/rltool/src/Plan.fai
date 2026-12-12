@@ -340,7 +340,7 @@ walked : Context -> List Model.Param -> List ParamPlan -> List String -> (List P
 let walked context params plans problems =
   match params with
   | [] -> (plans, problems)
-  | param :: rest -> oneParam context param |> stepped context rest plans problems
+  | param :: rest -> oneParam context rest param |> stepped context rest plans problems
 
 // The walk after one parameter was planned: on with its plan, past the count
 // parameter a dropped pointer consumes; a problem is collected and the walk
@@ -360,12 +360,13 @@ let skipDropped plan rest =
   | _ -> rest
 
 // One parameter planned: a valid `drop` directive wins, then the name must
-// survive in Fai, anything else maps by its type.
-oneParam : Context -> Model.Param -> Result ParamPlan String
-let oneParam context param =
+// survive in Fai, anything else maps by its type against the parameters behind
+// it.
+oneParam : Context -> List Model.Param -> Model.Param -> Result ParamPlan String
+let oneParam context rest param =
   match dropFor context param.name with
   | Some (Overrides.Drop d) -> Ok (DroppedParam { count = d.count, pointer = d.pointer })
-  | _ -> Results.bind (fun _ -> mappedParam context param) (keptName context param)
+  | _ -> Results.bind (fun _ -> mappedParam context rest param) (keptName context param)
 
 // `Ok ()` when the parameter keeps its name in Fai, otherwise the refusal: the
 // Fai name is the C name in lower camel case, `aType` for the keyword `type`,
@@ -399,13 +400,15 @@ let dropsOn context pointer directive =
   | Overrides.Drop d -> d.function = context.function && d.pointer = pointer
   | _ -> false
 
-// One parameter mapped by its type, aliases followed.
-mappedParam : Context -> Model.Param -> Result ParamPlan String
-let mappedParam context param = shaped context param (Types.resolve context.aliases param.ctype)
+// One parameter mapped by its type, aliases followed; the parameters behind it
+// go with it.
+mappedParam : Context -> List Model.Param -> Model.Param -> Result ParamPlan String
+let mappedParam context rest param =
+  shaped context rest param (Types.resolve context.aliases param.ctype)
 
 // The mapped parameter by its resolved type, first rule wins.
-shaped : Context -> Model.Param -> Model.CType -> Result ParamPlan String
-let shaped context param resolved =
+shaped : Context -> List Model.Param -> Model.Param -> Model.CType -> Result ParamPlan String
+let shaped context rest param resolved =
   if intOf context.aliases resolved then
     enumOrInt context param
   else if Types.isBase Model.Bool resolved then
@@ -417,7 +420,7 @@ let shaped context param resolved =
   else if Types.isNamed context.aliases "Color" resolved then
     Ok (ColorParam param.name)
   else
-    structOrPointer context param resolved
+    structOrPointer context rest param resolved
 
 // The C name of any parameter that has one in the shim: the raylib name in snake case.
 scalarName : Model.Param -> String
@@ -491,31 +494,97 @@ let namedShape context name behindPointer =
 recordFor : Context -> String -> Option Records.Record
 let recordFor context name = List.find (fun record -> record.name = name) context.records
 
-// A record-shaped parameter: by value, or behind the one pointer of a
-// `void`-result function; anything else a pointer or an error.
-structOrPointer : Context -> Model.Param -> Model.CType -> Result ParamPlan String
-let structOrPointer context param resolved =
+// The one case a pointer parameter falls in, decided once: an array of a
+// record, the out parameter, another struct pointer, an address, or an out
+// parameter; the FFI carries only the out parameter and the address.
+type PointerSort =
+  | AnArrayOf Records.Record
+  | TheOutParam Records.Record
+  | AnotherStructPointer
+  | AnAddress
+  | AnOutParam
+
+// A type that is no scalar, text or color: a pointer classified once, a record
+// by value, anything else one problem.
+structOrPointer : Context -> List Model.Param -> Model.Param -> Model.CType -> Result ParamPlan String
+let structOrPointer context rest param resolved =
+  if isPointer resolved then
+    pointerSort context rest resolved |> plannedPointer context param resolved
+  else
+    recordOrError context param resolved
+
+// A non-pointer: a mapped record by value, anything else one problem.
+recordOrError : Context -> Model.Param -> Model.CType -> Result ParamPlan String
+let recordOrError context param resolved =
   match shapeOf context resolved with
   | ValueRecord record -> Ok (StructParam { cName = scalarName param, record = record })
-  | OutRecord record -> outOrPointer context param resolved record
-  | NoRecord -> pointerOrError context param resolved
+  | _ -> pointerOrError context param resolved
 
-// The pointer to a mapped struct: the out parameter when the result is `void`
-// and it is the only pointer, a plain pointer otherwise.
-outOrPointer : Context -> Model.Param -> Model.CType -> Records.Record -> Result ParamPlan String
-let outOrPointer context param resolved record =
-  if context.voidResult && context.pointerCount = 1 then
-    Ok (OutStructParam { cName = scalarName param, record = record })
+// The one sort of a pointer parameter: a pointer to a mapped struct by the
+// struct rules, any other pointer by the leaf rules.
+pointerSort : Context -> List Model.Param -> Model.CType -> PointerSort
+let pointerSort context rest resolved =
+  match shapeOf context resolved with
+  | OutRecord record -> structSort context rest resolved record
+  | _ -> leafSort resolved
+
+// The sort of a pointer to a mapped struct: an array when it is read-only or
+// an int count follows it, the out parameter when the `void` result leaves it
+// the one pointer of the declaration, refused otherwise.
+structSort : Context -> List Model.Param -> Model.CType -> Records.Record -> PointerSort
+let structSort context rest resolved record =
+  if readOnlyOf resolved || countFollows context.aliases rest then
+    AnArrayOf record
+  else if context.voidResult && context.pointerCount = 1 then
+    TheOutParam record
   else
-    pointerOrError context param resolved
+    AnotherStructPointer
 
-// Any other pointer is a plain pointer; a type left over is one problem.
+// The sort of a pointer to anything but a mapped struct: an address when it is
+// read-only, refused as an out parameter otherwise.
+leafSort : Model.CType -> PointerSort
+let leafSort resolved = if readOnlyOf resolved then AnAddress else AnOutParam
+
+// The plan of a pointer parameter from its sort: the two sorts the FFI carries
+// plan, the three others report their problem.
+plannedPointer : Context -> Model.Param -> Model.CType -> PointerSort -> Result ParamPlan String
+let plannedPointer context param resolved sort =
+  match sort with
+  | AnArrayOf record ->
+    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: an array of " ++ record.name ++ ", which the FFI cannot carry")
+  | TheOutParam record -> Ok (OutStructParam { cName = scalarName param, record = record })
+  | AnotherStructPointer ->
+    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved ++ ", a pointer that is not the one out parameter of a function with a void result")
+  | AnAddress -> Ok (PointerParam { cName = scalarName param, cType = Types.show resolved })
+  | AnOutParam ->
+    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved ++ ", an out parameter the FFI cannot carry")
+
+// Whether a resolved type is a read-only pointer (`const`).
+readOnlyOf : Model.CType -> Bool
+let readOnlyOf resolved =
+  match resolved with
+  | Model.Pointer pointer -> pointer.readOnly
+  | _ -> false
+
+// Whether the next parameter of the declaration is an `int` or `unsigned int`
+// named `count` or ending in `Count`.
+countFollows : List Model.Alias -> List Model.Param -> Bool
+let countFollows aliases rest =
+  match rest with
+  | next :: _ -> intOf aliases next.ctype && countName next.name
+  | [] -> false
+
+// Whether a name is the count of an array: `count`, or ending in `Count`.
+countName : String -> Bool
+let countName name = name = "count" || Text.endsWith "Count" name
+example: countName "count" = true
+example: countName "pointCount" = true
+example: countName "newWidth" = false
+
+// A type left over after every rule is one problem, as today.
 pointerOrError : Context -> Model.Param -> Model.CType -> Result ParamPlan String
 let pointerOrError context param resolved =
-  match resolved with
-  | Model.Pointer _ -> Ok (PointerParam { cName = scalarName param, cType = Types.show resolved })
-  | _ ->
-    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved)
+  Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved)
 
 // Whether `ctype` is a pointer.
 isPointer : Model.CType -> Bool
@@ -529,11 +598,11 @@ countedPointers : Model.Header -> Checked -> Model.Decl -> List Model.Param
 let countedPointers header checkedOut decl =
   List.filter (counted header checkedOut decl) decl.params
 
-// Whether a parameter counts as a pointer of the signature: a dropped one does
-// not.
+// Whether a parameter counts as a pointer of the signature: a dropped one and
+// a text pointer do not.
 counted : Model.Header -> Checked -> Model.Decl -> Model.Param -> Bool
 let counted header checkedOut decl param =
-  isPointer param.ctype && not (Option.isSome (droppedOn checkedOut decl param))
+  isPointer param.ctype && not (Types.isPointerTo Model.Char param.ctype) && not (Option.isSome (droppedOn checkedOut decl param))
 
 // The usable `drop` directive over this parameter, if any.
 droppedOn : Checked -> Model.Decl -> Model.Param -> Option Overrides.Directive

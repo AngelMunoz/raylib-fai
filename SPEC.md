@@ -46,13 +46,13 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `tests/ColorSpec.fai` | fifteen named cases: packing, and each color function with a value raylib returns, seen through `rgba` |
 | `tests/GeneratedSpec.fai` | fourteen named cases, one per generated module and region |
 | `tests/RecordSpec.fai` | nine named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (7), `gen` (11), `allowlist` (5), `plan` (10), `c` (7), `fai` (7), `native` (18), `build` (16) and `fetch` (17) |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (7), `gen` (11), `allowlist` (5), `plan` (19), `c` (7), `fai` (7), `native` (18), `build` (16) and `fetch` (17) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 14 named suites and 609 contracts, 757 tests, pass (2026-12-12;
+  for the tool: 14 named suites and 612 contracts, 769 tests, pass (2026-12-12;
   the 33 `forall`s of `src/Color.fai` also pass on ten runs at the default
   seed, on seven other seeds at 5,000 trials each, and at 20,000 trials).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
@@ -1039,10 +1039,28 @@ other type is an error.
 | `const char *` | `String` | `String`; a `fai_rl_text` copy, as today |
 | `Color` | `Color.Color` | `Int`, unpacked by `Color.rgba` |
 | a mapped struct by value | its record | one scalar per leaf field, in header order, named `<parameter>_<path>` and rebuilt by a struct builder |
-| a pointer to a mapped struct, when the result is `void` and there is no other pointer | its record; the Fai result is the record as raylib left it | the leaf fields, as above; the shim passes a local's address and stores the result in the slot |
-| any other pointer (`const void *`, `unsigned char *`) | `Int`, the address | `Int`, `int64_t`, cast to the pointer type at the call |
+| a pointer to a mapped struct that is not an array, when the result is `void` and no other pointer stays in the signature (a dropped one and a `const char *` do not count) | its record; the Fai result is the record as raylib left it | the leaf fields, as above; the shim passes a local's address and stores the result in the slot |
+| a pointer to a mapped struct that is an array: `const`, or followed by an `int` named `count` or ending in `Count` | error: `the parameter <Function>.<name> cannot be mapped: an array of <Record>, which the FFI cannot carry` | |
+| any other pointer to a mapped struct, beside another pointer or beside a result | error: `the parameter <Function>.<name> cannot be mapped: <type>, a pointer that is not the one out parameter of a function with a void result` | |
+| a `const` pointer to anything else (`const void *`, `const unsigned char *`) | `Int`, the address | `Int`, `int64_t`, cast to the pointer type at the call |
+| a pointer to anything else that is not `const` (`int *`, `float *`) | error: `the parameter <Function>.<name> cannot be mapped: <type>, an out parameter the FFI cannot carry` | |
 | dropped by a `drop` directive | not in the signature | not in the C signature; the call passes `NULL` and `0` |
 | anything else | error | |
+
+Every problem of a declaration is reported, in parameter order, with those of
+the other declarations.
+
+Until P10 the planner mapped a pointer to a mapped struct that was not the one
+out parameter, and every other pointer, to an `Int` address, and could not tell
+an array of structs from one in-out struct. A dry run of the P2 scope (the
+first step of P10) showed what that made: `DrawLineStrip` an in-out `Vector2`
+with any count; `LoadImageAnim` and `CheckCollisionLines` an `Int` that the
+shim cast to `int *` and `Vector2 *`; `ImageKernelConvolution` an `Int` image;
+`SetWindowIcons` one in-out `Image`; and `ImageDrawText` an `Int` image too,
+because its text parameter counted as another pointer. No Fai value can be an
+address, so none of them could have worked; no committed binding had a pointer
+beyond the one out parameter, the dropped one and text. The planner refuses
+all nineteen now.
 
 **Results.**
 
@@ -1301,7 +1319,7 @@ which phases took each task.
 | P7 | **Native tooling**, done on Windows in two steps. `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` (P7a); `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1` (P7b). | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
 | P8 | **P1 scope.** A first step fixed what a dry run of all 216 functions found in the generator and the build command: a crashed compiler reported as a successful build, a text result on a function without parameters, several `Color` parameters with one name, and a raw foreign taking a wrapper's name. Then six batches that each end with a commit: window and timing; textures; drawing (which needs the render textures); input; shapes; text. The gallery example grows with each. All six batches are done: 216 functions, `gallery: 79 passed, 0 failed`. What 8.3 blocks stays unbound and is listed in `README.md`; monitor information, the glyph records and the fixed-size variants belong to P2. | Every P1 function is bound, or listed in `README.md` as blocked or left to the owner; the gallery example calls each one that an unattended run can; section 10 passes for each batch. | T3 |
 | P9 | **Color math** in Fai, done: thirteen functions in `src/Color.fai` (7.3) with 38 `example`s that hold raylib's values and 32 `forall`s, fifteen named cases in `tests/ColorSpec.fai`, and ten checks and two swatches in the gallery. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law: `gallery: 89 passed, 0 failed` on both run paths, and the port compared with raylib's own functions on 55,018 calls. | T4 |
-| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants. | As P8. | T5 |
+| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in six steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`). (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions. (5) The image functions, checked pixel by pixel through `getImageColor`. (6) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. | Written and reviewed. Each is verified by the owner on that system, because none can run here. | T6, T7 |
 | P12 | **Release hygiene.** License, `changelog.md`, CI for steps 1 to 4 of section 10, `README.md`. | CI is green on a fresh checkout. The tag `v0.1.0` is left to the owner. | T10 |
 | P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each. | T8, T9 |

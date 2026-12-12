@@ -4,8 +4,9 @@ import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the eight mapped
 // structs with their leaves, the 216 bindings of the committed inputs, every
-// shape of parameter and result on one appended declaration, and every problem
-// the plan reports. The test worker runs from the repository root.
+// shape of parameter and result on one appended declaration, every problem the
+// plan reports, and the pointer rules that refuse what the FFI cannot carry.
+// The test worker runs from the repository root.
 // The vendored header's text, read from the repository root.
 readHeaderText : Test.Context -> Result String String / { FileSystem }
 let readHeaderText ctx =
@@ -489,6 +490,40 @@ let configSnippet = "RLAPI void SetConfigFlags(unsigned int flags);"
 snatchSnippet : String
 let snatchSnippet = "RLAPI void Snatch(int A1);"
 
+// One `RLAPI` declaration snippet per pointer rule.
+lineStripSnippet : String
+let lineStripSnippet =
+  "RLAPI void DrawLineStrip(const Vector2 *points, int pointCount, Color color);"
+
+iconsSnippet : String
+let iconsSnippet = "RLAPI void SetWindowIcons(Image *images, int count);"
+
+imageResizeSnippet : String
+let imageResizeSnippet = "RLAPI void ImageResize(Image *image, int newWidth, int newHeight);"
+
+imageAnimSnippet : String
+let imageAnimSnippet = "RLAPI Image LoadImageAnim(const char *fileName, int *frames);"
+
+kernelConvolutionSnippet : String
+let kernelConvolutionSnippet =
+  "RLAPI void ImageKernelConvolution(Image *image, const float *kernel, int kernelSize);"
+
+collisionLinesSnippet : String
+let collisionLinesSnippet =
+  "RLAPI bool CheckCollisionLines(Vector2 startPos1, Vector2 endPos1, Vector2 startPos2, Vector2 endPos2, Vector2 *collisionPoint);"
+
+measureCodepointsSnippet : String
+let measureCodepointsSnippet =
+  "RLAPI Vector2 MeasureTextCodepoints(Font font, const int *codepoints, int length, float fontSize, float spacing);"
+
+imageLineStripSnippet : String
+let imageLineStripSnippet =
+  "RLAPI void ImageDrawLineStrip(Image *dst, const Vector2 *points, int pointCount, Color color);"
+
+imageDrawTextSnippet : String
+let imageDrawTextSnippet =
+  "RLAPI void ImageDrawText(Image *dst, const char *text, int posX, int posY, int fontSize, Color color);"
+
 // The key-queue result of `GetKeyPressed`.
 keyResult : Overrides.Directive
 let keyResult = resultEnumFor "GetKeyPressed" "KeyboardKey" 2
@@ -724,6 +759,75 @@ let checkNameClashes header =
     "the functions Foo and FooForeign would both be named fooForeign"
   ]) (shownPlan (bindingsOf (extendedHeader header fooSnippet) fooListing []))
 
+let case011 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkConstStructPointer
+
+// A const pointer to a struct is an array of its record, which the FFI cannot
+// carry.
+checkConstStructPointer : Model.Header -> Test.Check
+let checkConstStructPointer header =
+  Expect.equal asText "failed [the parameter DrawLineStrip.points cannot be mapped: an array of Vector2, which the FFI cannot carry]" (planText (extendedHeader header lineStripSnippet) (listing "shapes" "DrawLineStrip"))
+
+let case012 ctx =
+  parsedHeader ctx |> Expect.ok (fun message -> message) checkStructPointerBeforeCount
+
+// A struct pointer an int count follows is an array, whatever its constness.
+checkStructPointerBeforeCount : Model.Header -> Test.Check
+let checkStructPointerBeforeCount header =
+  Expect.equal asText "failed [the parameter SetWindowIcons.images cannot be mapped: an array of Image, which the FFI cannot carry]" (planText (extendedHeader header iconsSnippet) (listing "window" "SetWindowIcons"))
+
+let case013 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkNoCountIsNoArray
+
+// An int after the pointer that is no count leaves the one out parameter.
+checkNoCountIsNoArray : Model.Header -> Test.Check
+let checkNoCountIsNoArray header =
+  Expect.equal shownOne (Ok "ImageResize[textures] &image:Image new_width:Int new_height:Int -> Image") (oneLine header imageResizeSnippet (entryFor "textures" "ImageResize") [])
+
+let case014 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkNonConstLeafPointer
+
+// A leaf pointer that is not const is an out parameter the FFI cannot carry.
+checkNonConstLeafPointer : Model.Header -> Test.Check
+let checkNonConstLeafPointer header =
+  Expect.equal asText "failed [the parameter LoadImageAnim.frames cannot be mapped: int *, an out parameter the FFI cannot carry]" (planText (extendedHeader header imageAnimSnippet) (listing "textures" "LoadImageAnim"))
+
+let case015 ctx =
+  parsedHeader ctx |> Expect.ok (fun message -> message) checkStructPointerBesidePointer
+
+// A struct pointer beside another pointer is no out parameter and is refused.
+checkStructPointerBesidePointer : Model.Header -> Test.Check
+let checkStructPointerBesidePointer header =
+  Expect.equal asText "failed [the parameter ImageKernelConvolution.image cannot be mapped: Image *, a pointer that is not the one out parameter of a function with a void result]" (planText (extendedHeader header kernelConvolutionSnippet) (listing "textures" "ImageKernelConvolution"))
+
+let case016 ctx =
+  parsedHeader ctx |> Expect.ok (fun message -> message) checkStructPointerBesideResult
+
+// A struct pointer of a function whose result is not void is refused.
+checkStructPointerBesideResult : Model.Header -> Test.Check
+let checkStructPointerBesideResult header =
+  Expect.equal asText "failed [the parameter CheckCollisionLines.collisionPoint cannot be mapped: Vector2 *, a pointer that is not the one out parameter of a function with a void result]" (planText (extendedHeader header collisionLinesSnippet) (listing "shapes" "CheckCollisionLines"))
+
+let case017 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkConstLeafPointer
+
+// A const pointer to a leaf is an address the shim takes as an Int.
+checkConstLeafPointer : Model.Header -> Test.Check
+let checkConstLeafPointer header =
+  Expect.equal shownOne (Ok "MeasureTextCodepoints[text] font:Font codepoints:Int length:Int font_size:Float spacing:Float -> Vector2") (oneLine header measureCodepointsSnippet (entryFor "text" "MeasureTextCodepoints") [])
+
+let case018 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkEveryProblemAtOnce
+
+// Both pointer problems of one declaration are reported at once, in parameter
+// order.
+checkEveryProblemAtOnce : Model.Header -> Test.Check
+let checkEveryProblemAtOnce header =
+  Expect.equal asText "failed [the parameter ImageDrawLineStrip.dst cannot be mapped: Image *, a pointer that is not the one out parameter of a function with a void result; the parameter ImageDrawLineStrip.points cannot be mapped: an array of Vector2, which the FFI cannot carry]" (planText (extendedHeader header imageLineStripSnippet) (listing "textures" "ImageDrawLineStrip"))
+
+let case019 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkTextIsNoOtherPointer
+
+// A text parameter is no other pointer, so the struct pointer beside it stays
+// the one out parameter.
+checkTextIsNoOtherPointer : Model.Header -> Test.Check
+let checkTextIsNoOtherPointer header =
+  Expect.equal shownOne (Ok "ImageDrawText[textures] &dst:Image text:String pos_x:Int pos_y:Int font_size:Int color:Color -> Image") (oneLine header imageDrawTextSnippet (entryFor "textures" "ImageDrawText") [])
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the eight mapped structs with their leaves" case001,
@@ -735,5 +839,14 @@ let tests = Test.describe "plan" [
   Test.test "every param and result directive problem is reported with its line" case007,
   Test.test "every drop directive problem is reported with its line" case008,
   Test.test "the two load-image bindings name their raw foreigns apart" case009,
-  Test.test "a name two functions share is one problem after the entries'" case010
+  Test.test "a name two functions share is one problem after the entries'" case010,
+  Test.test "a const pointer to a struct is an array" case011,
+  Test.test "a struct pointer before a count is an array" case012,
+  Test.test "an int after a struct pointer that is not a count is no array" case013,
+  Test.test "a leaf pointer that is not const is an out parameter" case014,
+  Test.test "a struct pointer beside another pointer is refused" case015,
+  Test.test "a struct pointer beside a result is refused" case016,
+  Test.test "a const pointer to a leaf is an address" case017,
+  Test.test "every problem of a declaration is reported at once" case018,
+  Test.test "a text parameter is no other pointer" case019
 ]
