@@ -14,6 +14,7 @@ public type ParamPlan =
   | FlagsParam { cName : String, table : Tables.EnumTable }
   | FloatParam String
   | IntParam String
+  | OutLeafParam { cName : String, cType : String, faiType : String }
   | OutStructParam { cName : String, record : Records.Record }
   | PointerParam { cName : String, cType : String }
   | StructParam { cName : String, record : Records.Record }
@@ -28,9 +29,22 @@ public type ResultPlan =
   | OptionCharResult
   | OptionEnumResult Tables.EnumTable
   | OutStructResult Records.Record
+  | RecordResult { fields : List RecordField, from : RecordResultOf, name : String }
   | StructResult Records.Record
   | TextResult
   | UnitResult
+
+/// One parameter of a record result that raylib writes through a pointer to a
+/// scalar: the C name of the local, its C type, and the Fai type it reads back as.
+public type RecordField = { faiType : String, name : String, reader : String }
+
+/// What the C result of a record result is: nothing, an `int` or a `bool` that
+/// cross through the int slot, or a mapped struct through its own slot.
+public type RecordResultOf =
+  | ABool
+  | AnInt
+  | AStruct Records.Record
+  | NoResult
 
 /// One bound function, planned: its raylib name, its area, the header's
 /// comment on its declaration, its parameters in header order and its result.
@@ -238,6 +252,7 @@ let paramText plan =
   | FlagsParam flags -> flags.cName ++ ":" ++ flags.table.faiModule ++ ".Flags"
   | FloatParam name -> name ++ ":Float"
   | IntParam name -> name ++ ":Int"
+  | OutLeafParam out -> "&" ++ out.cName
   | OutStructParam out -> "&" ++ out.cName ++ ":" ++ out.record.name
   | PointerParam pointer -> pointer.cName ++ ":Int"
   | StructParam struct -> struct.cName ++ ":" ++ struct.record.name
@@ -254,6 +269,7 @@ let resultText plan =
   | OptionCharResult -> "Option Char"
   | OptionEnumResult table -> "Option " ++ table.faiModule
   | OutStructResult record -> record.name
+  | RecordResult record -> record.name
   | StructResult record -> record.name
   | TextResult -> "String"
   | UnitResult -> "Unit"
@@ -382,14 +398,40 @@ let keptName context param =
 
 // The Fai name of the parameter: its C name through the name rule.
 faiNameOf : Model.Param -> String
-let faiNameOf param = faiNameOfC (Naming.snake param.name)
+let faiNameOf param = fieldName (Naming.snake param.name)
 
-// The Fai name of the parameter whose C name is `cName`: `aType` for the
-// keyword `type`, otherwise its lower camel case.
-faiNameOfC : String -> String
-let faiNameOfC cName = if cName = "type" then "aType" else Naming.lowerCamelSnake cName
-example: faiNameOfC "pos_x" = "posX"
-example: faiNameOfC "type" = "aType"
+// The Fai name of a parameter after its C name: the keyword `type` becomes `aType`.
+public fieldName : String -> String
+let fieldName cName = if cName = "type" then "aType" else Naming.lowerCamelSnake cName
+example: fieldName "pos_x" = "posX"
+example: fieldName "file_name" = "fileName"
+example: fieldName "type" = "aType"
+
+// The Fai type of a mapped record, as the wrappers spell it.
+public recordType : Records.Record -> String
+let recordType record = record.faiModule ++ "." ++ record.faiModule
+
+// The scalar slot readers the record results of `bindings` need, `readInt`
+// before `readBool`, whether or not each is there.
+public recordReaders : List Binding -> List String
+let recordReaders bindings = List.append (needing "readInt" bindings) (needing "readBool" bindings)
+
+// `["reader"]` when a record result of `bindings` has a field that reads with
+// `reader`, `[]` when none does.
+needing : String -> List Binding -> List String
+let needing reader bindings =
+  if List.member reader (List.concatMap fieldReaders bindings) then [reader] else []
+
+// The readers of every field of a binding's record result, `[]` without one.
+fieldReaders : Binding -> List String
+let fieldReaders binding =
+  match binding.result with
+  | RecordResult record -> List.map readerOf record.fields
+  | _ -> []
+
+// One record field's reader.
+readerOf : RecordField -> String
+let readerOf field = field.reader
 
 // The usable `drop` directive for the parameter named `pointer`, if any.
 dropFor : Context -> String -> Option Overrides.Directive
@@ -497,13 +539,15 @@ recordFor : Context -> String -> Option Records.Record
 let recordFor context name = List.find (fun record -> record.name = name) context.records
 
 // The one case a pointer parameter falls in, decided once: an array of a
-// record, the out parameter, another struct pointer, an address, or an out
-// parameter; the FFI carries only the out parameter and the address.
+// record, the out parameter, another struct pointer, an address, an out leaf,
+// or an out parameter; the FFI carries the out parameter, the address and the
+// out leaf of a record result.
 type PointerSort =
   | AnArrayOf Records.Record
   | TheOutParam Records.Record
   | AnotherStructPointer
   | AnAddress
+  | TheOutLeaf Model.CType
   | AnOutParam
 
 // A type that is no scalar, text or color: a pointer classified once, a record
@@ -528,27 +572,32 @@ pointerSort : Context -> List Model.Param -> Model.CType -> PointerSort
 let pointerSort context rest resolved =
   match shapeOf context resolved with
   | OutRecord record -> structSort context rest resolved record
-  | _ -> leafSort resolved
+  | _ -> leafSort context resolved
 
 // The sort of a pointer to a mapped struct: an array when it is read-only or
-// an int count follows it, the out parameter when the `void` result leaves it
-// the one pointer of the declaration, refused otherwise.
+// an int count follows it, the out parameter when the function records its
+// result or the `void` result leaves it the one pointer of the declaration,
+// refused otherwise.
 structSort : Context -> List Model.Param -> Model.CType -> Records.Record -> PointerSort
 let structSort context rest resolved record =
   if readOnlyOf resolved || countFollows context.aliases rest then
     AnArrayOf record
-  else if context.voidResult && context.pointerCount = 1 then
+  else if recordsResult context || (context.voidResult && context.pointerCount = 1) then
     TheOutParam record
   else
     AnotherStructPointer
 
 // The sort of a pointer to anything but a mapped struct: an address when it is
-// read-only, refused as an out parameter otherwise.
-leafSort : Model.CType -> PointerSort
-let leafSort resolved = if readOnlyOf resolved then AnAddress else AnOutParam
+// read-only, an out leaf when the function records its result and the leaf is
+// an int or a bool, refused as an out parameter otherwise.
+leafSort : Context -> Model.CType -> PointerSort
+let leafSort context resolved =
+  if readOnlyOf resolved then
+    AnAddress
+  else if outLeafType context resolved <> "" then TheOutLeaf (innerOf resolved) else AnOutParam
 
-// The plan of a pointer parameter from its sort: the two sorts the FFI carries
-// plan, the three others report their problem.
+// The plan of a pointer parameter from its sort: the three sorts the FFI
+// carries plan, the two others report their problem.
 plannedPointer : Context -> Model.Param -> Model.CType -> PointerSort -> Result ParamPlan String
 let plannedPointer context param resolved sort =
   match sort with
@@ -558,8 +607,33 @@ let plannedPointer context param resolved sort =
   | AnotherStructPointer ->
     Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved ++ ", a pointer that is not the one out parameter of a function with a void result")
   | AnAddress -> Ok (PointerParam { cName = scalarName param, cType = Types.show resolved })
+  | TheOutLeaf inner ->
+    Ok (OutLeafParam {
+      cName = scalarName param,
+      cType = Types.show inner,
+      faiType = outLeafType context resolved
+    })
   | AnOutParam ->
     Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved ++ ", an out parameter the FFI cannot carry")
+
+// The Fai type a pointer parameter of a record result writes through: `Int` for
+// a pointer to an int type, `Bool` for a pointer to `bool`, `""` for any other
+// pointer and when the function does not record its result.
+outLeafType : Context -> Model.CType -> String
+let outLeafType context resolved =
+  match resolved with
+  | Model.Pointer pointer ->
+    if recordsResult context && intOf context.aliases pointer.inner then
+      "Int"
+    else if recordsResult context && Types.isBase Model.Bool pointer.inner then "Bool" else ""
+  | _ -> ""
+
+// The type a pointer points to, the type itself when it is no pointer.
+innerOf : Model.CType -> Model.CType
+let innerOf ctype =
+  match ctype with
+  | Model.Pointer pointer -> pointer.inner
+  | _ -> ctype
 
 // Whether a resolved type is a read-only pointer (`const`).
 readOnlyOf : Model.CType -> Bool
@@ -625,7 +699,9 @@ let resultPlan context plans decl =
 // The result by its resolved type, first rule wins.
 shapedResult : Context -> List ParamPlan -> Model.CType -> Result ResultPlan String
 let shapedResult context plans resolved =
-  if Types.isBase Model.Void resolved then
+  if recordsResult context then
+    recordOf context plans resolved
+  else if Types.isBase Model.Void resolved then
     unitOrOut context plans
   else if intOf context.aliases resolved then
     intResult context
@@ -676,6 +752,17 @@ let resultsOn context directive =
   | Overrides.ResultChar d -> d.function = context.function
   | _ -> false
 
+// Whether the function has a usable `result … Record` directive.
+recordsResult : Context -> Bool
+let recordsResult context = Option.isSome (List.find (recordOn context) context.checked.usable)
+
+// Whether a usable directive is the `result … Record` of this function.
+recordOn : Context -> Overrides.Directive -> Bool
+let recordOn context directive =
+  match directive with
+  | Overrides.ResultRecord d -> d.function = context.function
+  | _ -> false
+
 // The enumeration result of the directive's table row, or a plain `Int` when
 // the row is gone.
 enumResultOf : { enum : String, function : String, line : Int } -> Result ResultPlan String
@@ -690,6 +777,148 @@ let structResult context resolved =
   match shapeOf context resolved with
   | ValueRecord record -> Ok (StructResult record)
   | _ -> Err ("the result of " ++ context.function ++ " cannot be mapped: " ++ Types.show resolved)
+
+// The record a `result … Record` directive makes of a declaration: one field
+// for its result when it has one, then one for each out parameter; or the
+// problem when they cannot share the shim's slots.
+recordOf : Context -> List ParamPlan -> Model.CType -> Result ResultPlan String
+let recordOf context plans resolved =
+  recordFrom context resolved |> Results.bind (withFields context plans)
+
+// What the C result of a record result is, or its problem: nothing, an `int`,
+// a `bool` or a mapped struct cross; text, a color, a float and anything else
+// do not.
+recordFrom : Context -> Model.CType -> Result RecordResultOf String
+let recordFrom context resolved =
+  if Types.isBase Model.Void resolved then
+    Ok NoResult
+  else if intOf context.aliases resolved then
+    Ok AnInt
+  else if Types.isBase Model.Bool resolved then
+    Ok ABool
+  else
+    match shapeOf context resolved with
+    | ValueRecord record -> Ok (AStruct record)
+    | _ ->
+      Err ("the result of " ++ context.function ++ " cannot be part of a record: " ++ Types.show resolved)
+
+// The record result over what the C result is: the directive's name and the
+// fields, checked against the slots they share.
+withFields : Context -> List ParamPlan -> RecordResultOf -> Result ResultPlan String
+let withFields context plans from =
+  let outs = outPlans plans
+  let structs = List.append (resultStructs from) (List.concatMap structOfOut outs)
+  if List.isEmpty outs then
+    Err ("the result of " ++ context.function ++ " cannot be a record: no parameter is an out parameter")
+  else if scalarSources from outs > 1 then
+    Err ("the result of " ++ context.function ++ " cannot be a record: two of its values share the shim's int slot")
+  else
+    match repeated structs with
+    | Some name ->
+      Err ("the result of " ++ context.function ++ " cannot be a record: two of its values share the slot of " ++ name)
+    | None ->
+      Ok (RecordResult {
+        fields = List.append (resultField from) (List.concatMap outField outs),
+        from = from,
+        name = recordNameOf context
+      })
+
+// The parameters of `plans` that are out parameters: an out leaf or an out struct.
+outPlans : List ParamPlan -> List ParamPlan
+let outPlans plans = List.filter isOutPlan plans
+
+// Whether a parameter is an out parameter of a record result.
+isOutPlan : ParamPlan -> Bool
+let isOutPlan plan =
+  match plan with
+  | OutLeafParam _ -> true
+  | OutStructParam _ -> true
+  | _ -> false
+
+// The scalar values a record result writes through the int slot: its own
+// `int` or `bool` result, one per out leaf.
+scalarSources : RecordResultOf -> List ParamPlan -> Int
+let scalarSources from outs = resultScalars from + List.length (List.filter isLeafPlan outs)
+
+// How many scalars the C result itself writes through the int slot.
+resultScalars : RecordResultOf -> Int
+let resultScalars from =
+  match from with
+  | AnInt -> 1
+  | ABool -> 1
+  | _ -> 0
+
+// Whether a parameter is an out leaf.
+isLeafPlan : ParamPlan -> Bool
+let isLeafPlan plan =
+  match plan with
+  | OutLeafParam _ -> true
+  | _ -> false
+
+// The structs a record result's own result stands for, `[]` when it is no struct.
+resultStructs : RecordResultOf -> List Records.Record
+let resultStructs from =
+  match from with
+  | AStruct record -> [record]
+  | _ -> []
+
+// The struct an out parameter writes, `[]` for an out leaf.
+structOfOut : ParamPlan -> List Records.Record
+let structOfOut plan =
+  match plan with
+  | OutStructParam out -> [out.record]
+  | _ -> []
+
+// The name of the first record of `records` a later one shares, `None` when
+// the names are all distinct.
+repeated : List Records.Record -> Option String
+let repeated records =
+  match records with
+  | record :: rest ->
+    if Option.isSome (List.find (namedLike record) rest) then Some record.name else repeated rest
+  | [] -> None
+
+// Whether `other` carries the same record name as `record`.
+namedLike : Records.Record -> Records.Record -> Bool
+let namedLike record other = other.name = record.name
+
+// The one field of the C result of a record result, `[]` when it has none.
+resultField : RecordResultOf -> List RecordField
+let resultField from =
+  match from with
+  | AnInt -> [{ faiType = "Int", name = "value", reader = "readInt" }]
+  | ABool -> [{ faiType = "Bool", name = "value", reader = "readBool" }]
+  | AStruct record -> [
+    {
+      faiType = recordType record,
+      name = Naming.lowerCamel record.faiModule,
+      reader = "read" ++ record.name
+    }
+  ]
+  | NoResult -> []
+
+// The one field an out parameter of a record result fills.
+outField : ParamPlan -> List RecordField
+let outField plan =
+  match plan with
+  | OutLeafParam leaf -> [
+    { faiType = leaf.faiType, name = fieldName leaf.cName, reader = "read" ++ leaf.faiType }
+  ]
+  | OutStructParam out -> [
+    {
+      faiType = recordType out.record,
+      name = fieldName out.cName,
+      reader = "read" ++ out.record.name
+    }
+  ]
+  | _ -> []
+
+// The record name the `result … Record` directive of the function gives.
+recordNameOf : Context -> String
+let recordNameOf context =
+  match List.find (recordOn context) context.checked.usable with
+  | Some (Overrides.ResultRecord d) -> d.name
+  | _ -> ""
 
 // Whether a type is an `int` or `unsigned int`, aliases followed.
 intOf : List Model.Alias -> Model.CType -> Bool
@@ -759,6 +988,7 @@ let functionOf directive =
   | Overrides.Param d -> d.function
   | Overrides.ResultChar d -> d.function
   | Overrides.ResultEnum d -> d.function
+  | Overrides.ResultRecord d -> d.function
 
 // A directive's 1-based line.
 lineOf : Overrides.Directive -> Int
@@ -768,6 +998,7 @@ let lineOf directive =
   | Overrides.Param d -> d.line
   | Overrides.ResultChar d -> d.line
   | Overrides.ResultEnum d -> d.line
+  | Overrides.ResultRecord d -> d.line
 
 // One known directive by its kind.
 byKind : Model.Header -> Scan -> Overrides.Directive -> Scan
@@ -777,6 +1008,7 @@ let byKind header acc directive =
   | Overrides.Param d -> paramed header acc d
   | Overrides.ResultChar d -> charResult header acc d
   | Overrides.ResultEnum d -> enumResult header acc d
+  | Overrides.ResultRecord d -> recordDirective header acc d
 
 // A `param` directive: the duplicate key is counted first, then the parameter,
 // its int-ness and its enumeration.
@@ -805,6 +1037,35 @@ let enumResult header acc d =
     failed acc d.function (overridesError d.line (d.function ++ " has two result directives"))
   else
     applied acc d.function (Overrides.ResultEnum d) ("result " ++ d.function) (resultProblem header d.function d.line (Some d.enum))
+
+// A `result … Record` directive: the duplicate key first, then the name.
+recordDirective : Model.Header -> Scan -> { function : String, line : Int, name : String } -> Scan
+let recordDirective header acc d =
+  if List.member ("result " ++ d.function) acc.seen then
+    failed acc d.function (overridesError d.line (d.function ++ " has two result directives"))
+  else
+    applied acc d.function (Overrides.ResultRecord d) ("result " ++ d.function) (recordProblem d)
+
+// The problem of a `result … Record` directive, `None` when it is usable.
+recordProblem : { function : String, line : Int, name : String } -> Option String
+let recordProblem d =
+  if isTypeName d.name then None else Some (overridesError d.line (d.name ++ " is not a type name"))
+
+// Whether `name` can name a type: an upper-case letter, then letters and digits.
+isTypeName : String -> Bool
+let isTypeName name =
+  match Text.chars name with
+  | first :: rest -> Text.isUpper first && List.all alnum rest
+  | [] -> false
+
+// Whether `c` is a letter or a digit.
+alnum : String -> Bool
+let alnum c = Text.isUpper c || Text.isLower c || Text.isDigit c
+example: isTypeName "ImageAnim" = true
+example: isTypeName "imageanim" = false
+example: isTypeName "" = false
+example: isTypeName "Line2" = true
+example: isTypeName "Line-Cross" = false
 
 // A `drop` directive: the duplicate key first, then the pointer, its
 // pointer-ness and the count behind it.

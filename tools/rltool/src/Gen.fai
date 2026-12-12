@@ -125,7 +125,7 @@ let laterOutputs version colors bindings = List.concat [
   areaFiles version bindings,
   [
     Files.File {
-      content = Fai.slotsModule version (C.slotRecords bindings),
+      content = Fai.slotsModule version (C.slotRecords bindings) bindings,
       path = "src/Slots.fai"
     },
     Files.File { content = Fai.raylibModule version bindings, path = "src/Raylib.fai" }

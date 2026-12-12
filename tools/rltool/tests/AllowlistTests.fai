@@ -32,6 +32,7 @@ let showDirective directive =
   | Overrides.Param d -> "param " ++ d.function ++ " " ++ d.parameter ++ " " ++ d.enum
   | Overrides.ResultChar d -> "result " ++ d.function ++ " Option Char"
   | Overrides.ResultEnum d -> "result " ++ d.function ++ " Option " ++ d.enum
+  | Overrides.ResultRecord d -> "result " ++ d.function ++ " Record " ++ d.name
 
 // A directives result with every directive shown.
 shownDirectives : Result (List Overrides.Directive) (List String) -> Result (List String) (List String)
@@ -336,8 +337,9 @@ let case003 ctx = Expect.all [
     "param F key KeyboardKey",
     "drop F data count",
     "result F Option Key",
-    "result F Option Char"
-  ]) (shownDirectives (Overrides.parse "param F key KeyboardKey\ndrop F data count\nresult F Option Key\nresult F Option Char\n")),
+    "result F Option Char",
+    "result F Record ImageAnim"
+  ]) (shownDirectives (Overrides.parse "param F key KeyboardKey\ndrop F data count\nresult F Option Key\nresult F Option Char\nresult F Record ImageAnim\n")),
   Expect.equal showShown (Err [
     "line 2: unknown directive 'reverse'"
   ]) (shownDirectives (Overrides.parse "# c\nreverse F key KeyboardKey\n")),
@@ -351,11 +353,14 @@ let case003 ctx = Expect.all [
     "line 1: drop needs <function> <pointer> <count>, found 'drop F data'"
   ]) (shownDirectives (Overrides.parse "drop F data\n")),
   Expect.equal showShown (Err [
-    "line 1: result needs <function> Option <enum>, found 'result F Enum KeyboardKey'"
+    "line 1: result needs <function> Option <enum> or Record <name>, found 'result F Enum KeyboardKey'"
   ]) (shownDirectives (Overrides.parse "result F Enum KeyboardKey\n")),
   Expect.equal showShown (Err [
     "line 1: result needs <function> Option <enum>, found 'result F Option'"
-  ]) (shownDirectives (Overrides.parse "result F Option\n"))
+  ]) (shownDirectives (Overrides.parse "result F Option\n")),
+  Expect.equal showShown (Err [
+    "line 1: result needs <function> Record <name>, found 'result F Record'"
+  ]) (shownDirectives (Overrides.parse "result F Record\n"))
 ]
 
 let case004 ctx =
@@ -372,7 +377,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
-  Test.test "the four directive kinds parse and every overrides problem is reported with its line" case003,
+  Test.test "the five directive kinds parse and every overrides problem is reported with its line" case003,
   Test.test "the committed allowlist parses to its 216 entries in order" case004,
   Test.test "the committed overrides parse to their thirty-two directives in order" case005
 ]

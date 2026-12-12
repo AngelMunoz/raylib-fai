@@ -129,11 +129,13 @@ let buildersSection bindings =
     ] (spread (List.map builder records))
 
 // The result slots section: the records some binding returns or writes through
-// a pointer, in the order the bindings first use them.
+// a pointer, in the order the bindings first use them, and behind them the int
+// slot when a record result reads it.
 slotsSection : List Plan.Binding -> List String
 let slotsSection bindings =
   let records = slotRecords bindings
-  if List.isEmpty records then
+  let readers = Plan.recordReaders bindings
+  if List.isEmpty records && List.isEmpty readers then
     []
   else
     List.append [
@@ -146,7 +148,21 @@ let slotsSection bindings =
       "// type, which is safe only because a Fai wrapper reads every field before",
       "// its next call.",
       ""
-    ] (spread (List.map getters records))
+    ] (spread (List.append (List.map getters records) (intSlotItems readers)))
+
+// The int slot as one spread item when a record result reads it, `[]` otherwise.
+intSlotItems : List String -> List String
+let intSlotItems readers = if List.isEmpty readers then [] else [String.join "\n" intSlot]
+
+/// The int slot a record result's `int`, `bool` or out leaf crosses through, with the one getter both readers call.
+public intSlot : List String
+let intSlot = [
+  "// A record result's int or bool, in one slot read as either.",
+  "",
+  "static int64_t fai_rl_last_int;",
+  "",
+  "FAI_RL_EXPORT int64_t fai_rl_last_int_value(void) { return fai_rl_last_int; }"
+]
 
 // One section per area that has a binding, in `Tables.areas` order.
 areaSections : List Plan.Binding -> List String
@@ -187,22 +203,48 @@ let slotRecords bindings = List.foldl resultRecords [] bindings
 // `kept` with every record `binding` takes by value or writes through a
 // pointer, in parameter order.
 paramRecords : List Records.Record -> Plan.Binding -> List Records.Record
-let paramRecords kept binding = List.foldl paramRecord kept binding.params
+let paramRecords kept binding = List.foldl (paramRecord binding.result) kept binding.params
 
-// `kept` with the record of a struct-shaped parameter, if there is one.
-paramRecord : List Records.Record -> Plan.ParamPlan -> List Records.Record
-let paramRecord kept plan =
+// `kept` with the record of a struct-shaped parameter, if there is one; an out
+// struct of a record result has no builder, its local is zeroed.
+paramRecord : Plan.ResultPlan -> List Records.Record -> Plan.ParamPlan -> List Records.Record
+let paramRecord result kept plan =
   match plan with
   | Plan.StructParam struct -> addRecord kept struct.record
-  | Plan.OutStructParam out -> addRecord kept out.record
+  | Plan.OutStructParam out -> if isRecordResult result then kept else addRecord kept out.record
   | _ -> kept
 
-// `kept` with the record `binding`'s result stands for, if there is one.
+// `kept` with the records `binding`'s result stands for: the record of an
+// `AStruct` result and of every out struct parameter of a record result.
 resultRecords : List Records.Record -> Plan.Binding -> List Records.Record
 let resultRecords kept binding =
   match binding.result with
   | Plan.StructResult record -> addRecord kept record
   | Plan.OutStructResult record -> addRecord kept record
+  | Plan.RecordResult record -> recordSlotRecords kept binding.params record
+  | _ -> kept
+
+// `kept` with the record of an `AStruct` result, then the record of every out
+// struct parameter, in parameter order.
+recordSlotRecords : List Records.Record -> List Plan.ParamPlan -> { fields : List Plan.RecordField, from : Plan.RecordResultOf, name : String } -> List Records.Record
+let recordSlotRecords kept params record = outSlotRecords (aStructRecord kept record.from) params
+
+// `kept` with the record of an `AStruct` result, `kept` otherwise.
+aStructRecord : List Records.Record -> Plan.RecordResultOf -> List Records.Record
+let aStructRecord kept from =
+  match from with
+  | Plan.AStruct struct -> addRecord kept struct
+  | _ -> kept
+
+// `kept` with the record of every out struct parameter, in parameter order.
+outSlotRecords : List Records.Record -> List Plan.ParamPlan -> List Records.Record
+let outSlotRecords kept params = List.foldl addOutRecord kept params
+
+// `kept` with the record of one out struct parameter, `kept` for anything else.
+addOutRecord : List Records.Record -> Plan.ParamPlan -> List Records.Record
+let addOutRecord kept plan =
+  match plan with
+  | Plan.OutStructParam out -> addRecord kept out.record
   | _ -> kept
 
 // `kept` with `record`, already there or appended in last position.
@@ -241,21 +283,30 @@ let resultType plan =
   | Plan.OptionCharResult -> "int64_t"
   | Plan.OptionEnumResult _ -> "int64_t"
   | Plan.OutStructResult _ -> "void"
+  | Plan.RecordResult _ -> "void"
   | Plan.StructResult _ -> "void"
   | Plan.TextResult -> "const char *"
   | Plan.UnitResult -> "void"
+
+// Whether a result is a record result.
+isRecordResult : Plan.ResultPlan -> Bool
+let isRecordResult result =
+  match result with
+  | Plan.RecordResult _ -> true
+  | _ -> false
 
 // The parameters of the signature: the declared parameters in plan order, then
 // the length pointer of a text result; nothing at all is `void`.
 signatureParams : List Plan.ParamPlan -> Plan.ResultPlan -> List String
 let signatureParams params result =
-  let declared = List.append (List.concatMap paramDecl params) (lengthPointer result)
+  let declared = List.append (List.concatMap (paramDecl result) params) (lengthPointer result)
   if List.isEmpty declared then ["void"] else declared
 
 // One parameter's declarations; a struct parameter is one per leaf and a
-// dropped one none.
-paramDecl : Plan.ParamPlan -> List String
-let paramDecl plan =
+// dropped one none; an out parameter of a record result is a local of the
+// export, so it declares nothing.
+paramDecl : Plan.ResultPlan -> Plan.ParamPlan -> List String
+let paramDecl result plan =
   match plan with
   | Plan.BoolParam name -> ["int64_t " ++ name]
   | Plan.ColorParam name -> ["int64_t " ++ Naming.snake name]
@@ -264,7 +315,9 @@ let paramDecl plan =
   | Plan.FlagsParam flags -> ["int64_t " ++ flags.cName]
   | Plan.FloatParam name -> ["double " ++ name]
   | Plan.IntParam name -> ["int64_t " ++ name]
-  | Plan.OutStructParam out -> List.map (leafParam out.cName) out.record.leaves
+  | Plan.OutLeafParam _ -> []
+  | Plan.OutStructParam out ->
+    if isRecordResult result then [] else List.map (leafParam out.cName) out.record.leaves
   | Plan.PointerParam pointer -> ["int64_t " ++ pointer.cName]
   | Plan.StructParam struct -> List.map (leafParam struct.cName) struct.record.leaves
   | Plan.TextParam name -> ["const char *" ++ name, "int64_t " ++ name ++ "_len"]
@@ -285,16 +338,16 @@ let lengthPointer plan =
   | Plan.TextResult -> ["int64_t *out_len"]
   | _ -> []
 
-// Whether the export fits on one line: no text parameter, no out struct
-// parameter, no text result, and the signature with ` {` at most 100 columns.
+// Whether the export fits on one line: no wide shape, and the signature with
+// ` {` at most 100 columns.
 onOneLine : Plan.Binding -> String -> Bool
 let onOneLine binding signature = not (isWide binding) && String.length (signature ++ " {") <= 100
 
-// Whether a binding has a text parameter, an out struct parameter or a text
-// result, the three shapes that always break the line.
+// Whether a binding has a record result, a text parameter, an out struct
+// parameter or a text result, the shapes that always break the line.
 isWide : Plan.Binding -> Bool
 let isWide binding =
-  hasWideParam binding.params || not (List.isEmpty (lengthPointer binding.result))
+  isRecordResult binding.result || hasWideParam binding.params || not (List.isEmpty (lengthPointer binding.result))
 
 // Whether any parameter is a text or out struct parameter.
 hasWideParam : List Plan.ParamPlan -> Bool
@@ -305,15 +358,43 @@ let hasWideParam params =
   | Plan.OutStructParam _ :: _ -> true
   | _ :: rest -> hasWideParam rest
 
-// The export's statements, in order: the text locals, the out struct's
-// builder, the call, the text frees in reverse.
+// The export's statements, in order: under a record result the out locals,
+// the text locals, the call and its stores, the text frees; otherwise the
+// text locals, the out struct's builder, the call, the text frees.
 exportStatements : Plan.Binding -> List String
-let exportStatements binding = List.concat [
-  textInits binding.params,
-  outBuilder binding.params,
-  callLines binding,
-  textFrees binding.params
-]
+let exportStatements binding =
+  if isRecordResult binding.result then
+    List.concat [
+      outLocals binding.params,
+      textInits binding.params,
+      callLines binding,
+      textFrees binding.params
+    ]
+  else
+    List.concat [
+      textInits binding.params,
+      outBuilder binding.params,
+      callLines binding,
+      textFrees binding.params
+    ]
+
+// The local of every out parameter of a record result: a scalar zeroed, a struct set to zeros.
+outLocals : List Plan.ParamPlan -> List String
+let outLocals params = List.concatMap outLocal params
+
+// One out parameter's local, `[]` for a parameter with none.
+outLocal : Plan.ParamPlan -> List String
+let outLocal plan =
+  match plan with
+  | Plan.OutLeafParam leaf -> [
+    leaf.cType ++ " " ++ leaf.cName ++ " = " ++ leafInit leaf.faiType ++ ";"
+  ]
+  | Plan.OutStructParam out -> [out.record.name ++ " " ++ out.cName ++ " = { 0 };"]
+  | _ -> []
+
+// The initial value of an out leaf: `false` for a `bool`, zero for anything else.
+leafInit : String -> String
+let leafInit faiType = if faiType = "Bool" then "false" else "0"
 
 // Two spaces before one statement.
 indented : String -> String
@@ -383,6 +464,8 @@ let resultLines plan binding call =
     call ++ ";",
     "fai_rl_last_" ++ record.name ++ " = " ++ outCName binding.params ++ ";"
   ]
+  | Plan.RecordResult record ->
+    List.append (recordCall record.from binding call) (outStores binding.params)
   | Plan.StructResult record -> ["fai_rl_last_" ++ record.name ++ " = " ++ call ++ ";"]
   | Plan.TextResult -> [
     "const char *result = " ++ call ++ ";",
@@ -391,6 +474,28 @@ let resultLines plan binding call =
     "return result;"
   ]
   | Plan.UnitResult -> [call ++ ";"]
+
+// The statements of a record result's own C result: the call storing nothing,
+// an `int`, a `bool` or a struct in its slot.
+recordCall : Plan.RecordResultOf -> Plan.Binding -> String -> List String
+let recordCall from binding call =
+  match from with
+  | Plan.NoResult -> [call ++ ";"]
+  | Plan.AnInt -> ["fai_rl_last_int = (int64_t)" ++ call ++ ";"]
+  | Plan.ABool -> ["fai_rl_last_int = " ++ call ++ " ? 1 : 0;"]
+  | Plan.AStruct record -> ["fai_rl_last_" ++ record.name ++ " = " ++ call ++ ";"]
+
+// The store of every out parameter of a record result, in parameter order.
+outStores : List Plan.ParamPlan -> List String
+let outStores params = List.concatMap outStore params
+
+// One out parameter's store, `[]` for a parameter with none.
+outStore : Plan.ParamPlan -> List String
+let outStore plan =
+  match plan with
+  | Plan.OutLeafParam leaf -> ["fai_rl_last_int = (int64_t)" ++ leaf.cName ++ ";"]
+  | Plan.OutStructParam out -> ["fai_rl_last_" ++ out.record.name ++ " = " ++ out.cName ++ ";"]
+  | _ -> []
 
 // The C name of the one out struct parameter, `""` when there is none.
 outCName : List Plan.ParamPlan -> String
@@ -429,6 +534,7 @@ let plainArg plan =
   | Plan.FlagsParam flags -> ["(" ++ flags.table.raylib ++ ")" ++ flags.cName]
   | Plan.FloatParam name -> ["(float)" ++ name]
   | Plan.IntParam name -> ["(int)" ++ name]
+  | Plan.OutLeafParam leaf -> ["&" ++ leaf.cName]
   | Plan.OutStructParam out -> ["&" ++ out.cName]
   | Plan.PointerParam pointer -> ["(" ++ pointer.cType ++ ")(uintptr_t)" ++ pointer.cName]
   | Plan.StructParam struct -> [

@@ -1,24 +1,31 @@
 module Fai
 
 // The pure emitters from the planned bindings to the generated Fai modules: one
-// module per area with the foreign declarations and the wrappers, the `Slots`
-// module reading the result records back, and the whole `Raylib` capability.
-// The layout is what `fai fmt` keeps: a line at or under 100 columns stands as
-// written, a long `let` binding's expression moves behind it two spaces in, and
-// a flat record literal sits on one line when its whole line fits.
+// module per area with the record types of its record results, the foreign
+// declarations and the wrappers, the `Slots` module reading the result records
+// and the int slot back, and the whole `Raylib` capability. The layout is what
+// `fai fmt` keeps: a line at or under 100 columns stands as written, a long
+// `let` binding's expression moves behind it two spaces in, and a flat record
+// literal sits on one line when its whole line fits.
 /// The generated module of one area for `bindings` (all of that area), in plan
-/// order: each binding's `foreign`, then its wrapper. The file ends with one
-/// line end; without a binding the notice carries the no-binding comment.
+/// order: one type per distinct record result behind the notice, then each
+/// binding's `foreign` and its wrapper. The file ends with one line end;
+/// without a binding the notice carries the no-binding comment.
 public areaModule : String -> String -> List Plan.Binding -> String
 let areaModule version moduleName bindings =
-  (String.join "\n" (List.append (areaHead version moduleName bindings) (boundParts bindings))) ++ "\n"
+  let types = recordParts bindings
+  let behind =
+    if List.isEmpty types then boundParts bindings else List.append [""] (boundParts bindings)
+  (String.join "\n" (List.append (areaHead version moduleName bindings) (List.append types behind))) ++ "\n"
 
-/// The generated `Slots` module for `records`: per record, the getter foreigns
-/// and one internal function reading every leaf at once. The file ends with one
-/// line end; without a record the notice carries the no-record comment.
-public slotsModule : String -> List Records.Record -> String
-let slotsModule version records =
-  (String.join "\n" (List.append (slotsHead version records) (recordParts records))) ++ "\n"
+/// The generated `Slots` module for `records` and the record results of
+/// `bindings`: per record, the getter foreigns and one internal function
+/// reading every leaf at once, then the int slot readers the record results
+/// need. The file ends with one line end; without a part the notice carries
+/// the no-record comment.
+public slotsModule : String -> List Records.Record -> List Plan.Binding -> String
+let slotsModule version records bindings =
+  (String.join "\n" (List.append (slotsHead version records bindings) (slotParts records bindings))) ++ "\n"
 
 /// The generated `Raylib` module: `version`, the `Graphics` interface with one
 /// member per binding in the order of the method name, and the instance
@@ -36,7 +43,7 @@ let foreignLine bindings binding =
 // result's; a foreign without arguments takes `Unit`.
 foreignTypes : Plan.Binding -> List String
 let foreignTypes binding =
-  let args = List.concatMap rawParamTypes binding.params
+  let args = List.concatMap (rawParamTypes binding.result) binding.params
   if List.isEmpty args then
     List.append ["Unit"] [rawResult binding.result]
   else
@@ -59,7 +66,7 @@ let slotBlock record = String.join "\n" (slotLines record)
 /// The Fai name of the parameter whose C name is `cName`: `aType` for the
 /// keyword `type`, otherwise its lower camel case.
 public paramName : String -> String
-let paramName cName = if cName = "type" then "aType" else Naming.lowerCamelSnake cName
+let paramName cName = Plan.fieldName cName
 example: paramName "pos_x" = "posX"
 example: paramName "file_name" = "fileName"
 example: paramName "type" = "aType"
@@ -76,11 +83,12 @@ let areaHead version moduleName bindings =
   else
     moduleHead moduleName version (areaSource moduleName)
 
-// The lines before the first record: the module head, the slots comment block,
-// and the no-record comment when no record is used.
-slotsHead : String -> List Records.Record -> List String
-let slotsHead version records =
-  if List.isEmpty records then
+// The lines before the first part: the module head, the slots comment block,
+// and the no-record comment when no record is used and no record result reads
+// the int slot.
+slotsHead : String -> List Records.Record -> List Plan.Binding -> List String
+let slotsHead version records bindings =
+  if List.isEmpty records && List.isEmpty (Plan.recordReaders bindings) then
     List.append (commentHead "Slots" version "result slots") (List.append slotComment [
       "// No bound function returns or writes a struct yet."
     ])
@@ -114,13 +122,14 @@ let areaSource moduleName =
 holdsModule : String -> Tables.Area -> Bool
 let holdsModule moduleName area = area.faiModule = moduleName
 
-// The four comment lines on what the slots are for.
+// The five comment lines on what the slots are for.
 slotComment : List String
 let slotComment = [
   "// A function that returns a struct, or writes one through a pointer parameter,",
-  "// stores it in the slot of that struct type; these readers return every leaf",
-  "// at once. The slot is shared by every function of that struct type, which is",
-  "// safe only because a wrapper reads every field before its next call."
+  "// stores it in the slot of that struct type, and a record result stores its int",
+  "// or bool in the int slot; these readers return every field at once. A slot is",
+  "// shared by every function that uses its type, which is safe only because a",
+  "// wrapper reads every field before its next call."
 ]
 
 // The lines of every binding's part: its `foreign`, a blank line, its wrapper;
@@ -137,18 +146,147 @@ let spacedPart bindings binding rest =
   let part = [foreignLine bindings binding, "", wrapper bindings binding]
   if List.isEmpty rest then part else List.append (List.append part [""]) rest
 
-// The lines of every record's part, a blank line between parts.
-recordParts : List Records.Record -> List String
-let recordParts records =
-  match records with
-  | [] -> []
-  | record :: rest -> spacedRecord record (recordParts rest)
+// The lines of every part of `Slots`: one per record, then the int slot
+// readers the record results need, a blank line between parts.
+slotParts : List Records.Record -> List Plan.Binding -> List String
+let slotParts records bindings =
+  spacedParts (List.append (List.map slotLines records) (List.map readerPart (Plan.recordReaders bindings)))
 
-// One record's lines, with a blank line before the rest when there is one.
-spacedRecord : Records.Record -> List String -> List String
-let spacedRecord record rest =
-  let part = slotLines record
-  if List.isEmpty rest then part else List.append (List.append part [""]) rest
+// The parts joined with one blank line between neighbors.
+spacedParts : List (List String) -> List String
+let spacedParts parts =
+  match parts with
+  | [] -> []
+  | part :: rest ->
+    if List.isEmpty rest then part else List.append (List.append part [""]) (spacedParts rest)
+
+// One int slot reader's part, by the reader's name: the raw foreign over the
+// slot getter, then the reader itself.
+readerPart : String -> List String
+let readerPart reader =
+  if reader = "readInt" then
+    [
+      "foreign \"fai_rl_last_int_value\" lastIntRaw : Unit -> Int / { Raylib.Graphics }",
+      "",
+      "/// The `int` in its slot.",
+      "internal readInt : Unit -> Int / { Raylib.Graphics }",
+      "let readInt u = lastIntRaw u"
+    ]
+  else
+    [
+      "foreign \"fai_rl_last_int_value\" lastBoolRaw : Unit -> Bool / { Raylib.Graphics }",
+      "",
+      "/// The `bool` in the int slot.",
+      "internal readBool : Unit -> Bool / { Raylib.Graphics }",
+      "let readBool u = lastBoolRaw u"
+    ]
+
+/// The record type parts of an area module for `bindings`: one per distinct
+/// record result, in plan order, each its doc line and its type declaration.
+public recordParts : List Plan.Binding -> List String
+let recordParts bindings = spacedParts (List.map recordPart (distinctRecords bindings))
+
+// The record-result bindings of `bindings` whose record name is new, in plan order.
+distinctRecords : List Plan.Binding -> List Plan.Binding
+let distinctRecords bindings = keptRecords [] bindings
+
+// One pass over `bindings`, keeping the first binding of every record name.
+keptRecords : List Plan.Binding -> List Plan.Binding -> List Plan.Binding
+let keptRecords kept bindings =
+  match bindings with
+  | [] -> kept
+  | binding :: rest ->
+    if isNewRecord kept binding then
+      keptRecords (List.append kept [binding]) rest
+    else
+      keptRecords kept rest
+
+// Whether `binding` has a record result whose name none of `kept` has yet.
+isNewRecord : List Plan.Binding -> Plan.Binding -> Bool
+let isNewRecord kept binding =
+  recordResultName binding <> "" && not (List.member (recordResultName binding) (List.map recordResultName kept))
+
+// The name of a binding's record result, `""` without one.
+recordResultName : Plan.Binding -> String
+let recordResultName binding =
+  match binding.result with
+  | Plan.RecordResult record -> record.name
+  | _ -> ""
+
+// Whether a binding's result is a record result.
+isRecordResult : Plan.ResultPlan -> Bool
+let isRecordResult result =
+  match result with
+  | Plan.RecordResult _ -> true
+  | _ -> false
+
+// One binding's record type part: its doc line, then the type declaration.
+recordPart : Plan.Binding -> List String
+let recordPart binding =
+  match binding.result with
+  | Plan.RecordResult record ->
+    List.append [
+      "/// What raylib's `" ++ binding.function ++ "` returns: its result and its out parameters together."
+    ] (typeLines record)
+  | _ -> []
+
+// The lines of a record result's type declaration: flat when it fits in 100
+// columns, otherwise `{` stays on the type line, one field per line two spaces
+// in, and `}` alone.
+typeLines : { fields : List Plan.RecordField, from : Plan.RecordResultOf, name : String } -> List String
+let typeLines record =
+  let head = "public type " ++ record.name ++ " = "
+  let fields = List.map typePair (sortedRecordFields record.fields)
+  if String.length (head ++ flatType fields) <= 100 then
+    [head ++ flatType fields]
+  else
+    List.append [head ++ "{"] (List.append (typeFieldLines 2 fields) ["}"])
+
+// One record field as its name and Fai type, so the type literal spells it.
+typePair : Plan.RecordField -> String * String
+let typePair field = (field.name, field.faiType)
+
+// The flat type literal of `fields`, `{ a : Int, b : Bool }`.
+flatType : List (String * String) -> String
+let flatType fields = "{ " ++ (String.join ", " (List.map typeField fields)) ++ " }"
+
+// One field as `name : type`.
+typeField : (String * String) -> String
+let typeField field = firstPart field ++ " : " ++ secondPart field
+
+// The lines of a type literal's fields at `indent`, the last without a comma.
+typeFieldLines : Int -> List (String * String) -> List String
+let typeFieldLines indent fields =
+  match fields with
+  | [] -> []
+  | field :: rest -> commaTypeField indent field (typeFieldLines indent rest)
+
+// One field's line at `indent`, with a comma when `more` holds lines.
+commaTypeField : Int -> (String * String) -> List String -> List String
+let commaTypeField indent field more =
+  let comma = if List.isEmpty more then "" else ","
+  (pad indent ++ typeField field ++ comma) :: more
+
+// The record's fields in alphabetical order of name.
+sortedRecordFields : List Plan.RecordField -> List Plan.RecordField
+let sortedRecordFields fields =
+  List.map (fieldNamed fields) (List.sort (List.map fieldNameOf fields))
+
+// One record field's name.
+fieldNameOf : Plan.RecordField -> String
+let fieldNameOf field = field.name
+
+// The field of `fields` named `name`, an empty stand-in when there is none.
+fieldNamed : List Plan.RecordField -> String -> Plan.RecordField
+let fieldNamed fields name = Option.withDefault noField (List.find (holdsFieldName name) fields)
+
+// Whether a record field is named `name`.
+holdsFieldName : String -> Plan.RecordField -> Bool
+let holdsFieldName name field = field.name = name
+
+// The record field the name lookups fall back to.
+noField : Plan.RecordField
+let noField = { faiType = "", name = "", reader = "" }
 
 // One record's part: one getter `foreign` per leaf, each with its blank line,
 // then the reader.
@@ -481,10 +619,11 @@ let graphicsDoc = [
   "public interface Graphics ="
 ]
 
-// One interface member line, never wrapped; the capability is local here.
+// One interface member line, never wrapped; the capability is local here, so
+// the result is qualified by the binding's area.
 interfaceMember : Plan.Binding -> String
 let interfaceMember binding =
-  "  " ++ methodName binding ++ " : " ++ signatureTypes binding ++ " / { Graphics }"
+  "  " ++ methodName binding ++ " : " ++ signatureTypes (areaOf binding) binding ++ " / { Graphics }"
 
 // The `native` instance: its doc, then the instance members.
 nativeBlock : List Plan.Binding -> List String
@@ -557,20 +696,21 @@ let docOf binding =
   let head = "/// raylib's `" ++ binding.function ++ "`"
   if binding.comment = "" then head ++ "." else head ++ ": " ++ binding.comment ++ "."
 
-// The wrapper's `internal` signature, never wrapped.
+// The wrapper's `internal` signature, never wrapped; the record result of the
+// area is the module's own, so the area is spelled empty.
 signatureOf : Plan.Binding -> String
 let signatureOf binding =
-  "internal " ++ methodName binding ++ " : " ++ signatureTypes binding ++ " / { Raylib.Graphics }"
+  "internal " ++ methodName binding ++ " : " ++ signatureTypes "" binding ++ " / { Raylib.Graphics }"
 
 // The signature's types: every kept parameter's type, then the result's; a
 // wrapper without parameters takes `Unit`.
-signatureTypes : Plan.Binding -> String
-let signatureTypes binding =
-  let args = wrapperParamTypes binding.params
+signatureTypes : String -> Plan.Binding -> String
+let signatureTypes area binding =
+  let args = wrapperParamTypes binding.result binding.params
   if List.isEmpty args then
-    String.join " -> " (List.append ["Unit"] [wrapperResult binding.result])
+    String.join " -> " (List.append ["Unit"] [resultType area binding.result])
   else
-    String.join " -> " (List.append args [wrapperResult binding.result])
+    String.join " -> " (List.append args [resultType area binding.result])
 
 // The type one parameter has in the wrapper's signature.
 paramType : Plan.ParamPlan -> String
@@ -583,14 +723,15 @@ let paramType plan =
   | Plan.FlagsParam flags -> flagsType flags.table
   | Plan.FloatParam _ -> "Float"
   | Plan.IntParam _ -> "Int"
+  | Plan.OutLeafParam leaf -> leaf.faiType
   | Plan.OutStructParam out -> recordType out.record
   | Plan.PointerParam _ -> "Int"
   | Plan.StructParam struct -> recordType struct.record
   | Plan.TextParam _ -> "String"
 
 // The types every kept parameter has, in plan order.
-wrapperParamTypes : List Plan.ParamPlan -> List String
-let wrapperParamTypes params = List.map paramType (keptParams params)
+wrapperParamTypes : Plan.ResultPlan -> List Plan.ParamPlan -> List String
+let wrapperParamTypes result params = List.map paramType (keptParams result params)
 
 // The type of the result as the foreign crosses it.
 rawResult : Plan.ResultPlan -> String
@@ -603,15 +744,17 @@ let rawResult plan =
   | Plan.OptionCharResult -> "Int"
   | Plan.OptionEnumResult _ -> "Int"
   | Plan.OutStructResult _ -> "Unit"
+  | Plan.RecordResult _ -> "Unit"
   | Plan.StructResult _ -> "Unit"
   | Plan.TextResult -> "String"
   | Plan.UnitResult -> "Unit"
 
-// The type of the result as the wrapper hands it out: a struct result is its
-// record's type, whether the function returned it or wrote it through a
-// pointer, since the body reads the slot back.
-wrapperResult : Plan.ResultPlan -> String
-let wrapperResult plan =
+// The type of the result as a signature spells it, qualified by `area` for the
+// capability: a struct result is its record's type, whether the function
+// returned it or wrote it through a pointer, since the body reads the slot
+// back, and a record result is the record's own name in its area module.
+resultType : String -> Plan.ResultPlan -> String
+let resultType area plan =
   match plan with
   | Plan.BoolResult -> "Bool"
   | Plan.ColorResult -> "Color.Color"
@@ -620,6 +763,7 @@ let wrapperResult plan =
   | Plan.OptionCharResult -> "Option Char"
   | Plan.OptionEnumResult table -> "Option " ++ optionType table
   | Plan.OutStructResult record -> recordType record
+  | Plan.RecordResult record -> if area = "" then record.name else area ++ "." ++ record.name
   | Plan.StructResult record -> recordType record
   | Plan.TextResult -> "String"
   | Plan.UnitResult -> "Unit"
@@ -642,9 +786,10 @@ let optionTail table =
   | Tables.Union -> "if raw = 0 then None else " ++ table.faiModule ++ ".fromInt raw"
 
 // The types one parameter crosses the foreign as: `Int` for a color, an
-// enumeration or a flag set, one scalar per leaf for a struct, nothing dropped.
-rawParamTypes : Plan.ParamPlan -> List String
-let rawParamTypes plan =
+// enumeration or a flag set, one scalar per leaf for a struct, nothing dropped
+// or carried as a record result's out parameter.
+rawParamTypes : Plan.ResultPlan -> Plan.ParamPlan -> List String
+let rawParamTypes result plan =
   match plan with
   | Plan.BoolParam _ -> ["Bool"]
   | Plan.ColorParam _ -> ["Int"]
@@ -653,14 +798,16 @@ let rawParamTypes plan =
   | Plan.FlagsParam _ -> ["Int"]
   | Plan.FloatParam _ -> ["Float"]
   | Plan.IntParam _ -> ["Int"]
-  | Plan.OutStructParam out -> List.map leafScalar out.record.leaves
+  | Plan.OutLeafParam _ -> []
+  | Plan.OutStructParam out ->
+    if isRecordResult result then [] else List.map leafScalar out.record.leaves
   | Plan.PointerParam _ -> ["Int"]
   | Plan.StructParam struct -> List.map leafScalar struct.record.leaves
   | Plan.TextParam _ -> ["String"]
 
 // The record's type in its own module.
 recordType : Records.Record -> String
-let recordType record = record.faiModule ++ "." ++ record.faiModule
+let recordType record = Plan.recordType record
 
 // The enumeration's type in its own module.
 enumType : Tables.EnumTable -> String
@@ -681,6 +828,7 @@ let bodyLines call binding =
   | Plan.OptionCharResult -> rawThen "if raw = 0 then None else Char.fromCode raw" call binding
   | Plan.OptionEnumResult table -> rawThen (optionTail table) call binding
   | Plan.OutStructResult record -> slotted record call binding
+  | Plan.RecordResult record -> recorded record call binding
   | Plan.StructResult record -> slotted record call binding
   | Plan.TextResult -> callAlone call binding
   | Plan.UnitResult -> callAlone call binding
@@ -702,6 +850,18 @@ slotted : Records.Record -> String -> Plan.Binding -> List String
 let slotted record call binding = List.append (List.append [
   headLine binding
 ] (ruleOf 2 "_" call)) ["  Slots.read" ++ record.name ++ " ()"]
+
+// The two-statement body of a record result: the raw call, then the record
+// literal with every field read from its slot.
+recorded : { fields : List Plan.RecordField, from : Plan.RecordResultOf, name : String } -> String -> Plan.Binding -> List String
+let recorded record call binding =
+  List.append (List.append [
+    headLine binding
+  ] (ruleOf 2 "_" call)) (literalAt 2 (List.map readField (sortedRecordFields record.fields)))
+
+// One field of a record result with the slot read that fills it.
+readField : Plan.RecordField -> String * String
+let readField field = (field.name, "Slots." ++ field.reader ++ " ()")
 
 // The bare `let <lhs> =` head line of a multi-statement body.
 headLine : Plan.Binding -> String
@@ -729,13 +889,14 @@ let callOf bindings binding = Plan.rawOf bindings binding ++ " " ++ argText bind
 // The call's arguments as one text, `u` when there are none.
 argText : Plan.Binding -> String
 let argText binding =
-  let args = List.concatMap argOf binding.params
+  let args = List.concatMap (argOf binding) binding.params
   if List.isEmpty args then "u" else String.join " " args
 
 // One parameter's call arguments: itself, or its leaf accesses; a dropped one
-// none.
-argOf : Plan.ParamPlan -> List String
-let argOf plan =
+// none, and an out parameter of a record result none, the record reading it
+// from its slot.
+argOf : Plan.Binding -> Plan.ParamPlan -> List String
+let argOf binding plan =
   match plan with
   | Plan.BoolParam name -> [paramName name]
   | Plan.ColorParam name -> ["(Color.rgba " ++ name ++ ")"]
@@ -746,7 +907,9 @@ let argOf plan =
   ]
   | Plan.FloatParam name -> [paramName name]
   | Plan.IntParam name -> [paramName name]
-  | Plan.OutStructParam out -> leafArgs (paramName out.cName) out.record
+  | Plan.OutLeafParam _ -> []
+  | Plan.OutStructParam out ->
+    if isRecordResult binding.result then [] else leafArgs (paramName out.cName) out.record
   | Plan.PointerParam pointer -> [paramName pointer.cName]
   | Plan.StructParam struct -> leafArgs (paramName struct.cName) struct.record
   | Plan.TextParam name -> [paramName name]
@@ -759,21 +922,24 @@ let leafArgs parameter record = List.map (leafArg parameter) record.leaves
 leafArg : String -> Records.Leaf -> String
 let leafArg parameter leaf = parameter ++ "." ++ String.join "." (String.split "_" leaf.path)
 
-// The parameters that stay in the signature: the dropped ones left out.
-keptParams : List Plan.ParamPlan -> List Plan.ParamPlan
-let keptParams params = List.filter keptPlan params
+// The parameters that stay in the signature: the dropped ones left out, and
+// under a record result the out parameters too, being the record's fields.
+keptParams : Plan.ResultPlan -> List Plan.ParamPlan -> List Plan.ParamPlan
+let keptParams result params = List.filter (keptPlan result) params
 
 // Whether a parameter stays in the signature.
-keptPlan : Plan.ParamPlan -> Bool
-let keptPlan plan =
+keptPlan : Plan.ResultPlan -> Plan.ParamPlan -> Bool
+let keptPlan result plan =
   match plan with
   | Plan.DroppedParam _ -> false
+  | Plan.OutLeafParam _ -> not (isRecordResult result)
+  | Plan.OutStructParam _ -> not (isRecordResult result)
   | _ -> true
 
 // The Fai parameter names, in plan order, `u` when there is none.
 paramNamesOf : Plan.Binding -> String
 let paramNamesOf binding =
-  let names = List.map paramFaiName (keptParams binding.params)
+  let names = List.map paramFaiName (keptParams binding.result binding.params)
   if List.isEmpty names then "u" else String.join " " names
 
 // The Fai name of one parameter: a color's is the raylib name, any other the C
@@ -788,6 +954,7 @@ let paramFaiName plan =
   | Plan.FlagsParam flags -> paramName flags.cName
   | Plan.FloatParam name -> paramName name
   | Plan.IntParam name -> paramName name
+  | Plan.OutLeafParam leaf -> paramName leaf.cName
   | Plan.OutStructParam out -> paramName out.cName
   | Plan.PointerParam pointer -> paramName pointer.cName
   | Plan.StructParam struct -> paramName struct.cName

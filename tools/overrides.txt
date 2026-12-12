@@ -8,6 +8,9 @@
 #                                         0 meaning none
 #   result <function> Option Char         the int result is a codepoint,
 #                                         0 meaning none
+#   result <function> Record <name>       the function returns one Fai record of
+#                                         that name: its result and what it writes
+#                                         through its pointer parameters
 #   drop <function> <pointer> <count>     the pointer parameter is always passed
 #                                         NULL and the int after it 0; neither
 #                                         is in the Fai signature

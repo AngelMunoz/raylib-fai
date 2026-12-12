@@ -405,6 +405,7 @@ let showParamPlan plan =
   | Plan.FlagsParam flags -> "flags " ++ flags.cName ++ " " ++ flags.table.faiModule
   | Plan.FloatParam name -> "float " ++ name
   | Plan.IntParam name -> "int " ++ name
+  | Plan.OutLeafParam leaf -> "out leaf " ++ leaf.cName ++ " " ++ leaf.cType ++ " " ++ leaf.faiType
   | Plan.OutStructParam out -> "out " ++ out.cName ++ " " ++ showRecordFull out.record
   | Plan.PointerParam pointer -> "pointer " ++ pointer.cName ++ " (" ++ pointer.cType ++ ")"
   | Plan.StructParam struct -> "struct " ++ struct.cName ++ " " ++ showRecordFull struct.record
@@ -421,6 +422,7 @@ let showResultPlan plan =
   | Plan.OptionCharResult -> "Option Char"
   | Plan.OptionEnumResult table -> "Option " ++ table.faiModule
   | Plan.OutStructResult record -> "out " ++ showRecordFull record
+  | Plan.RecordResult record -> record.name
   | Plan.StructResult record -> "struct " ++ showRecordFull record
   | Plan.TextResult -> "String"
   | Plan.UnitResult -> "Unit"
@@ -458,6 +460,14 @@ let resultEnumFor function enum line = Overrides.ResultEnum {
 // A `result Option Char` directive on a chosen line.
 resultCharFor : String -> Int -> Overrides.Directive
 let resultCharFor function line = Overrides.ResultChar { function = function, line = line }
+
+// A `result Record <name>` directive on a chosen line.
+recordFor : String -> String -> Int -> Overrides.Directive
+let recordFor function name line = Overrides.ResultRecord {
+  function = function,
+  line = line,
+  name = name
+}
 
 // One `RLAPI` declaration snippet per shape.
 updateSnippet : String
@@ -817,10 +827,16 @@ let checkConstLeafPointer header =
 let case018 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkEveryProblemAtOnce
 
 // Both pointer problems of one declaration are reported at once, in parameter
-// order.
+// order, and a result's problem behind its parameters'.
 checkEveryProblemAtOnce : Model.Header -> Test.Check
-let checkEveryProblemAtOnce header =
-  Expect.equal asText "failed [the parameter ImageDrawLineStrip.dst cannot be mapped: Image *, a pointer that is not the one out parameter of a function with a void result; the parameter ImageDrawLineStrip.points cannot be mapped: an array of Vector2, which the FFI cannot carry]" (planText (extendedHeader header imageLineStripSnippet) (listing "textures" "ImageDrawLineStrip"))
+let checkEveryProblemAtOnce header = Expect.all [
+  Expect.equal asText "failed [the parameter ImageDrawLineStrip.dst cannot be mapped: Image *, a pointer that is not the one out parameter of a function with a void result; the parameter ImageDrawLineStrip.points cannot be mapped: an array of Vector2, which the FFI cannot carry]" (planText (extendedHeader header imageLineStripSnippet) (listing "textures" "ImageDrawLineStrip")),
+  Expect.equal asText "failed [the parameter Broken.v cannot be mapped: Vector3; the result of Broken cannot be mapped: Vector3]" (planText (extendedHeader header brokenSnippet) (listing "shapes" "Broken"))
+]
+
+// A declaration whose parameter and result cannot both be mapped.
+brokenSnippet : String
+let brokenSnippet = "RLAPI Vector3 Broken(Vector3 v);"
 
 let case019 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkTextIsNoOtherPointer
 
@@ -858,6 +874,92 @@ let checkNewShapes header = Expect.all [
   ])
 ]
 
+// One `RLAPI` declaration snippet per record-result problem.
+pointSnippet : String
+let pointSnippet = "RLAPI Vector2 GetPoint(void);"
+
+countSnippet : String
+let countSnippet = "RLAPI int GetCount(int *out);"
+
+twoSnippet : String
+let twoSnippet = "RLAPI void GetTwo(int *a, int *b);"
+
+pairSnippet : String
+let pairSnippet = "RLAPI void GetPair(Vector2 *a, Vector2 *b);"
+
+namedSnippet : String
+let namedSnippet = "RLAPI const char *Named(int *out);"
+
+measuredSnippet : String
+let measuredSnippet = "RLAPI float Measured(int *out);"
+
+setFSnippet : String
+let setFSnippet = "RLAPI void SetF(float *out);"
+
+// A made-up `LoadImageAnim` whose parameters plan cleanly, so the directive
+// problem stands alone.
+cleanImageAnimSnippet : String
+let cleanImageAnimSnippet = "RLAPI Image LoadImageAnim(const char *fileName);"
+
+// A made-up `LoadImageAnim` whose result is an `int` and whose parameters
+// plan cleanly, so its `Option Char` directive is usable and the `Record` one
+// reports only the duplicate key.
+intImageAnimSnippet : String
+let intImageAnimSnippet = "RLAPI int LoadImageAnim(const char *fileName);"
+
+// The header with the real `LoadImageAnim` replaced by the snippet's
+// declaration, so the made-up one is the one the plan sees.
+replacedImageAnim : Model.Header -> String -> Model.Header
+let replacedImageAnim header snippet = { header with
+  decls = List.append (declsOf snippet) (List.filter keepsOtherImageAnim header.decls)
+}
+
+// Whether a declaration is not the `LoadImageAnim` being replaced.
+keepsOtherImageAnim : Model.Decl -> Bool
+let keepsOtherImageAnim decl = decl.name <> "LoadImageAnim"
+
+let case021 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkRecordResults
+
+// A record result plans its out leaf and its out struct, and every problem the
+// record rules report comes with its cause.
+checkRecordResults : Model.Header -> Test.Check
+let checkRecordResults header = Expect.all [
+  Expect.equal shownOne (Ok "LoadImageAnim[textures] file_name:String &frames -> ImageAnim") (oneLine header imageAnimSnippet (entryFor "textures" "LoadImageAnim") [
+    recordFor "LoadImageAnim" "ImageAnim" 1
+  ]),
+  Expect.equal shownOne (Ok "CheckCollisionLines[shapes] start_pos1:Vector2 end_pos1:Vector2 start_pos2:Vector2 end_pos2:Vector2 &collision_point:Vector2 -> LineCrossing") (oneLine header collisionLinesSnippet (entryFor "shapes" "CheckCollisionLines") [
+    recordFor "CheckCollisionLines" "LineCrossing" 1
+  ]),
+  Expect.equal asText "failed [the result of GetPoint cannot be a record: no parameter is an out parameter]" (planTextWith (extendedHeader header pointSnippet) (listing "window" "GetPoint") [
+    recordFor "GetPoint" "Point" 1
+  ]),
+  Expect.equal asText "failed [the result of GetCount cannot be a record: two of its values share the shim's int slot]" (planTextWith (extendedHeader header countSnippet) (listing "window" "GetCount") [
+    recordFor "GetCount" "Count" 1
+  ]),
+  Expect.equal asText "failed [the result of GetTwo cannot be a record: two of its values share the shim's int slot]" (planTextWith (extendedHeader header twoSnippet) (listing "window" "GetTwo") [
+    recordFor "GetTwo" "Two" 1
+  ]),
+  Expect.equal asText "failed [the result of GetPair cannot be a record: two of its values share the slot of Vector2]" (planTextWith (extendedHeader header pairSnippet) (listing "shapes" "GetPair") [
+    recordFor "GetPair" "Pair" 1
+  ]),
+  Expect.equal asText "failed [the result of Named cannot be part of a record: const char *]" (planTextWith (extendedHeader header namedSnippet) (listing "window" "Named") [
+    recordFor "Named" "Named" 1
+  ]),
+  Expect.equal asText "failed [the result of Measured cannot be part of a record: float]" (planTextWith (extendedHeader header measuredSnippet) (listing "window" "Measured") [
+    recordFor "Measured" "Measured" 1
+  ]),
+  Expect.equal asText "failed [the parameter SetF.out cannot be mapped: float *, an out parameter the FFI cannot carry; the result of SetF cannot be a record: no parameter is an out parameter]" (planTextWith (extendedHeader header setFSnippet) (listing "window" "SetF") [
+    recordFor "SetF" "F" 1
+  ]),
+  Expect.equal asText "failed [overrides line 1: imageanim is not a type name]" (planTextWith (replacedImageAnim header cleanImageAnimSnippet) (listing "textures" "LoadImageAnim") [
+    recordFor "LoadImageAnim" "imageanim" 1
+  ]),
+  Expect.equal asText "failed [overrides line 2: LoadImageAnim has two result directives]" (planTextWith (replacedImageAnim header intImageAnimSnippet) (listing "textures" "LoadImageAnim") [
+    resultCharFor "LoadImageAnim" 1,
+    recordFor "LoadImageAnim" "ImageAnim" 2
+  ])
+]
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the nine mapped structs with their leaves" case001,
@@ -879,5 +981,6 @@ let tests = Test.describe "plan" [
   Test.test "a const pointer to a leaf is an address" case017,
   Test.test "every problem of a declaration is reported at once" case018,
   Test.test "a text parameter is no other pointer" case019,
-  Test.test "a Color result, a glyph record and a flag set plan their bindings" case020
+  Test.test "a Color result, a glyph record and a flag set plan their bindings" case020,
+  Test.test "a record result plans its out leaf and its out struct" case021
 ]

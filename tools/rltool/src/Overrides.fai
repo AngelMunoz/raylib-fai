@@ -2,13 +2,16 @@ module Overrides
 
 // The parser for tools/overrides.txt (SPEC 9.1): one directive per line, with
 // every problem reported together. The directives say what the header cannot
-// express.
+// express: a parameter's enumeration, a dropped array, the result's
+// enumeration or codepoint, and the record a result and its out parameters
+// make together.
 /// One directive of the overrides (tools/overrides.txt). `line` is its 1-based line.
 public type Directive =
   | Drop { count : String, function : String, line : Int, pointer : String }
   | Param { enum : String, function : String, line : Int, parameter : String }
   | ResultChar { function : String, line : Int }
   | ResultEnum { enum : String, function : String, line : Int }
+  | ResultRecord { function : String, line : Int, name : String }
 
 /// Parse the overrides. Blank lines and `#` comments are ignored. Every
 /// problem is reported, each as `line <n>: <message>`, in file order.
@@ -112,13 +115,14 @@ let drop n line words acc =
     errors = problem n (needs "drop" "<function> <pointer> <count>" line) :: acc.errors
   }
 
-// A `result <function> Option <enum or Char>` line.
+// A `result <function> Option <enum or Char>` or `result <function> Record <name>` line.
 result : Int -> String -> List String -> Scan -> Scan
 let result n line words acc =
   match words with
   | function :: "Option" :: tail -> optionResult n line function tail acc
+  | function :: "Record" :: tail -> recordResult n line function tail acc
   | _ -> { acc with
-    errors = problem n (needs "result" "<function> Option <enum>" line) :: acc.errors
+    errors = problem n (needs "result" "<function> Option <enum> or Record <name>" line) :: acc.errors
   }
 
 // The result directive once its third word is `Option`: `Char` for a
@@ -135,6 +139,17 @@ let optionResult n line function tail acc =
       }
   | _ -> { acc with
     errors = problem n (needs "result" "<function> Option <enum>" line) :: acc.errors
+  }
+
+// The result directive once its third word is `Record`: the name of the record.
+recordResult : Int -> String -> String -> List String -> Scan -> Scan
+let recordResult n line function tail acc =
+  match tail with
+  | name :: [] -> { acc with
+    directives = ResultRecord { function = function, line = n, name = name } :: acc.directives
+  }
+  | _ -> { acc with
+    errors = problem n (needs "result" "<function> Record <name>" line) :: acc.errors
   }
 
 // The wrong-shape problem of one directive.
@@ -161,6 +176,9 @@ example: parse "drop F recs count\n" = Ok [
 ]
 example: parse "result F Option Key\n" = Ok [ResultEnum { enum = "Key", function = "F", line = 1 }]
 example: parse "result F Option Char\n" = Ok [ResultChar { function = "F", line = 1 }]
+example: parse "result F Record ImageAnim\n" = Ok [
+  ResultRecord { function = "F", line = 1, name = "ImageAnim" }
+]
 example: parse "flip F\n" = Err ["line 1: unknown directive 'flip'"]
 example: parse "param\n" = Err ["line 1: a directive needs at least two words, found 'param'"]
 example: parse "param F key\n" = Err [
@@ -170,7 +188,10 @@ example: parse "drop F recs\n" = Err [
   "line 1: drop needs <function> <pointer> <count>, found 'drop F recs'"
 ]
 example: parse "result F Enum Key\n" = Err [
-  "line 1: result needs <function> Option <enum>, found 'result F Enum Key'"
+  "line 1: result needs <function> Option <enum> or Record <name>, found 'result F Enum Key'"
+]
+example: parse "result F Record\n" = Err [
+  "line 1: result needs <function> Record <name>, found 'result F Record'"
 ]
 example: parse "result F Option\n" = Err [
   "line 1: result needs <function> Option <enum>, found 'result F Option'"

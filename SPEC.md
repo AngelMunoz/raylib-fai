@@ -46,13 +46,13 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `tests/ColorSpec.fai` | fifteen named cases: packing, and each color function with a value raylib returns, seen through `rgba` |
 | `tests/GeneratedSpec.fai` | fifteen named cases, one per generated module and region |
 | `tests/RecordSpec.fai` | ten named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (20), `c` (7), `fai` (7), `native` (18), `build` (16) and `fetch` (17) |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (21), `c` (8), `fai` (8), `native` (18), `build` (16) and `fetch` (17) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 14 named suites and 631 contracts, 792 tests, pass (2026-12-12;
+  for the tool: 14 named suites and 639 contracts, 803 tests, pass (2026-12-12;
   the 33 `forall`s of `src/Color.fai` also pass on ten runs at the default
   seed, on seven other seeds at 5,000 trials each, and at 20,000 trials).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
@@ -314,6 +314,12 @@ the same slot: the wrapper passes the record's fields, the shim builds the
 struct, calls with its address, stores the result and the wrapper rebuilds the
 record from the getters.
 
+**A result and its out-parameters together** (`LoadImageAnim` with its frame
+count, `CheckCollisionLines` with its collision point) return one Fai record:
+the export stores every value in its slot, an `int` or a `bool` in one `int`
+slot beside the struct slots, and the wrapper reads the whole record at once
+(9.3, record results).
+
 ### 6.5 Enumerations
 
 **Decision: an enumeration used in a bound signature becomes a Fai union**,
@@ -509,8 +515,8 @@ The hand-written modules are the type modules. Everything else is generated
 | `Color`, `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `Font`, `RenderTexture`, `NPatchInfo`, `GlyphInfo` | hand-written: the record types and the resource records, with their helper functions and contracts (`Color` also holds a generated region) |
 | `Key`, `MouseButton`, `GamepadButton`, `GamepadAxis`, `LogType`, `BlendMode`, `MouseCursor`, `PixelFormat`, `TextureFilter`, `TextureWrap`, `NPatchLayout` | generated enumeration unions with `toInt` and `fromInt` |
 | `Config`, `Gesture` | the generated flag sets |
-| `Window`, `Drawing`, `Timing`, `Input`, `Shapes`, `Textures`, `Text` | generated, one per area and always present: the private `foreign` declarations and the `internal` wrappers over Fai types |
-| `Slots` | generated: per struct that a bound function returns or writes, the getter `foreign`s and one `internal` reader of every leaf |
+| `Window`, `Drawing`, `Timing`, `Input`, `Shapes`, `Textures`, `Text` | generated, one per area and always present: the record types of its record results, the private `foreign` declarations and the `internal` wrappers over Fai types |
+| `Slots` | generated: per struct that a bound function returns or writes, the getter `foreign`s and one `internal` reader of every leaf; the `int` slot's readers when a record result needs them |
 | `Raylib` | generated whole: `version`, the public `Graphics` interface and the public instance `native` |
 
 A sibling module is reachable by its qualified name (`Color.rgba`) without an
@@ -887,6 +893,7 @@ P3. A name must be an `RLAPI` function in the header and may occur once.
 | `param <function> <parameter> <enum>` | the `int` parameter is that enumeration, or that flag set, in Fai |
 | `result <function> Option <enum>` | the `int` result is that enumeration, `0` meaning none |
 | `result <function> Option Char` | the `int` result is a codepoint, `0` meaning none |
+| `result <function> Record <name>` | the result and the pointer parameters come back as one Fai record of that name, generated into the area module (9.3, record results) |
 | `drop <function> <pointer> <count>` | the pointer parameter is always passed `NULL` and the `int` right after it `0`; neither is in the C or the Fai signature |
 
 The header erases enumerations to `int`, which is why their types live here.
@@ -905,8 +912,8 @@ record.
 |---|---|
 | `src/<Enum>.fai` | one module per bound enumeration (9.3): the union, `toInt`, `fromInt`, an `example` per member and a `forall` round trip |
 | `src/Config.fai`, `src/Gesture.fai` | the flag sets (9.3): opaque `Flags`, one value per flag, `none`, `combine`, `all`, `contains`, `toInt` and the internal `fromInt` |
-| `src/<Area>.fai` | one per area, always present: the private `foreign` declarations and the `internal` wrappers |
-| `src/Slots.fai` | always present: per struct that some function returns or rewrites, the private `foreign` getters and one `internal` reader of every field at once |
+| `src/<Area>.fai` | one per area, always present: the record types of its record results, the private `foreign` declarations and the `internal` wrappers |
+| `src/Slots.fai` | always present: per struct that some function returns or rewrites, the private `foreign` getters and one `internal` reader of every field at once; the readers of the `int` slot when a record result needs them |
 | `shim/raylib_fai_shim_gen.c` | result slots and getters, struct builders, one export per function |
 | `src/Raylib.fai` | generated whole: `version`, the `Graphics` interface and the instance `native` |
 | `src/Color.fai` | the named colors, the one region left, between marker comments |
@@ -1054,16 +1061,17 @@ other type is an error.
 | `const char *` | `String` | `String`; a `fai_rl_text` copy, as today |
 | `Color` | `Color.Color` | `Int`, unpacked by `Color.rgba` |
 | a mapped struct by value | its record | one scalar per leaf field, in header order, named `<parameter>_<path>` and rebuilt by a struct builder |
-| a pointer to a mapped struct that is not an array, when the result is `void` and no other pointer stays in the signature (a dropped one and a `const char *` do not count) | its record; the Fai result is the record as raylib left it | the leaf fields, as above; the shim passes a local's address and stores the result in the slot |
+| a pointer to a mapped struct that is not an array, when the function has a `result … Record` directive, or when the result is `void` and no other pointer stays in the signature (a dropped one and a `const char *` do not count) | its record; under a record directive a field of the record, otherwise the Fai result is the record as raylib left it | the leaf fields, as above; the shim passes a local's address and stores the result in the slot |
 | a pointer to a mapped struct that is an array: `const`, or followed by an `int` named `count` or ending in `Count` | error: `the parameter <Function>.<name> cannot be mapped: an array of <Record>, which the FFI cannot carry` | |
-| any other pointer to a mapped struct, beside another pointer or beside a result | error: `the parameter <Function>.<name> cannot be mapped: <type>, a pointer that is not the one out parameter of a function with a void result` | |
+| any other pointer to a mapped struct, beside another pointer or beside a result, without a `result … Record` directive | error: `the parameter <Function>.<name> cannot be mapped: <type>, a pointer that is not the one out parameter of a function with a void result` | |
 | a `const` pointer to anything else (`const void *`, `const unsigned char *`) | `Int`, the address | `Int`, `int64_t`, cast to the pointer type at the call |
-| a pointer to anything else that is not `const` (`int *`, `float *`) | error: `the parameter <Function>.<name> cannot be mapped: <type>, an out parameter the FFI cannot carry` | |
+| a pointer to an `int` type or to `bool` under a `result … Record` directive | not in the signature: a field of the record | not in the C signature; the export declares a zeroed local and passes its address |
+| a pointer to anything else that is not `const` (`float *`; an `int *` without the directive) | error: `the parameter <Function>.<name> cannot be mapped: <type>, an out parameter the FFI cannot carry` | |
 | dropped by a `drop` directive | not in the signature | not in the C signature; the call passes `NULL` and `0` |
 | anything else | error | |
 
-Every problem of a declaration is reported, in parameter order, with those of
-the other declarations.
+Every problem of a declaration is reported, in parameter order and then the
+result's, with those of the other declarations.
 
 Until P10 the planner mapped a pointer to a mapped struct that was not the one
 out parameter, and every other pointer, to an `Int` address, and could not tell
@@ -1081,6 +1089,7 @@ all nineteen now.
 
 | C result | Fai method | Shim |
 |---|---|---|
+| anything, under a `result … Record` directive | the record of that name, in the area module (below) | `void`; every value goes to its slot |
 | `void` | `Unit` | `void` |
 | `void`, with a record written through its pointer parameter | that record | the slot of that struct |
 | `int`, `unsigned int` | `Int` | `int64_t` |
@@ -1129,6 +1138,77 @@ internal readVector2 : Unit -> Vector2.Vector2 / { Raylib.Graphics }
 let readVector2 u = { x = lastVector2XRaw u, y = lastVector2YRaw u }
 ```
 
+**Record results.** A function that returns one value and writes others through
+pointer parameters returns one record when the overrides say so:
+`result <Function> Record <Name>`. The record type is generated into the area
+module, and the capability spells it with the area (`Shapes.LineCrossing`). The
+name must be a type name, an upper-case letter then letters and digits, else
+`overrides line <n>: <Name> is not a type name`; a second result directive of
+the function is reported as today.
+
+The record has one field for the C result when it is not `void`, then one per
+out parameter in header order. The result's field is `value` when it is a
+scalar, `Int` or `Bool`, and the record's module name in lower camel case when
+it is a struct (`Image` gives `image`); an out parameter's field keeps its
+name. One `int` slot carries the one scalar of the record, the result's own
+`int` or `bool` or the one out leaf, never two. The planner refuses what
+cannot share the slots:
+
+| Shape | Error |
+|---|---|
+| no out parameter | `the result of <Function> cannot be a record: no parameter is an out parameter` |
+| a scalar result and an out leaf, or two out leaves | `the result of <Function> cannot be a record: two of its values share the shim's int slot` |
+| the result struct and an out struct of one type, or two out structs of one type | `the result of <Function> cannot be a record: two of its values share the slot of <Record>` |
+| a result that is text, a color, a float or an unmapped type | `the result of <Function> cannot be part of a record: <type>` |
+
+Under the directive the export declares a zeroed local per out parameter
+(`int frames = 0;`, `Vector2 collision_point = { 0 };`), calls the function,
+and stores each value in its slot: the result's struct or scalar, then each out
+struct, then the out leaf. The `int` slot sits behind the struct slots in the
+result slots section, with one getter:
+
+```c
+// A record result's int or bool, in one slot read as either.
+
+static int64_t fai_rl_last_int;
+
+FAI_RL_EXPORT int64_t fai_rl_last_int_value(void) { return fai_rl_last_int; }
+
+FAI_RL_EXPORT void fai_rl_load_image_anim(const char *file_name, int64_t file_name_len) {
+  int frames = 0;
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Image = LoadImageAnim(t.text ? t.text : "", &frames);
+  fai_rl_last_int = (int64_t)frames;
+  fai_rl_text_free(&t);
+}
+```
+
+`Slots` gains a reader per scalar type the bindings need, `readInt` and
+`readBool`, both over that getter; the wrapper is the raw call and the record
+literal, every field read from its slot at once:
+
+```fai
+foreign "fai_rl_last_int_value" lastIntRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `int` in its slot.
+internal readInt : Unit -> Int / { Raylib.Graphics }
+let readInt u = lastIntRaw u
+```
+
+```fai
+/// What raylib's `LoadImageAnim` returns: its result and its out parameters together.
+public type ImageAnim = { frames : Int, image : Image.Image }
+
+internal loadImageAnim : String -> ImageAnim / { Raylib.Graphics }
+let loadImageAnim fileName =
+  let _ = loadImageAnimRaw fileName
+  { frames = Slots.readInt (), image = Slots.readImage () }
+```
+
+The type sits behind the area module's notice lines, one per distinct record
+result of the area, a blank line before the first `foreign`.
+
 **The Fai modules.** An area module holds, per binding in plan order, the
 `foreign` line and then the wrapper: a doc comment
 `/// raylib's `<Function>`: <the header's comment>.`, the `internal` signature
@@ -1137,7 +1217,8 @@ parameter crosses through its wrapper unchanged except a color
 (`Color.rgba`), an enumeration or flag set (`toInt`) and a struct, which opens
 into its leaves (`camera.offset.x`). A scalar or `Unit` result is the raw call;
 a color result is `Color.getColor (<call>)`.
-A struct result is two statements, the raw call and `Slots.read<Struct> ()`.
+A struct result is two statements, the raw call and `Slots.read<Struct> ()`;
+a record result is the raw call and the record literal of its slot reads.
 An enumeration with `0` for none is `let raw = <call>` and
 `if raw = 0 then None else <Module>.fromInt raw`; a codepoint uses
 `Char.fromCode`; a flag set is `Some (<Module>.fromInt raw)`, since its
@@ -1176,6 +1257,8 @@ through a pointer is rebuilt into a local named after the parameter, passed as
 statements: keep raylib's pointer, turn `NULL` into `""`, write `*out_len`
 with `strlen`, and return it. A color result is one statement,
 `return fai_rl_packed(<call>);`, on the same line rule as a `bool` result's.
+A record result always breaks the line: its out locals are declared first, then
+the text locals, the call, the stores into the slots and the text frees.
 
 **Errors.** One run reports every problem it can find: a name missing from the
 header, an unknown area, a stale override, a signature that cannot be mapped,
@@ -1339,7 +1422,7 @@ which phases took each task.
 | P7 | **Native tooling**, done on Windows in two steps. `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` (P7a); `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1` (P7b). | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
 | P8 | **P1 scope.** A first step fixed what a dry run of all 216 functions found in the generator and the build command: a crashed compiler reported as a successful build, a text result on a function without parameters, several `Color` parameters with one name, and a raw foreign taking a wrapper's name. Then six batches that each end with a commit: window and timing; textures; drawing (which needs the render textures); input; shapes; text. The gallery example grows with each. All six batches are done: 216 functions, `gallery: 79 passed, 0 failed`. What 8.3 blocks stays unbound and is listed in `README.md`; monitor information, the glyph records and the fixed-size variants belong to P2. | Every P1 function is bound, or listed in `README.md` as blocked or left to the owner; the gallery example calls each one that an unattended run can; section 10 passes for each batch. | T3 |
 | P9 | **Color math** in Fai, done: thirteen functions in `src/Color.fai` (7.3) with 38 `example`s that hold raylib's values and 32 `forall`s, fifteen named cases in `tests/ColorSpec.fai`, and ten checks and two swatches in the gallery. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law: `gallery: 89 passed, 0 failed` on both run paths, and the port compared with raylib's own functions on 55,018 calls. | T4 |
-| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in six steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`). (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions. (5) The image functions, checked pixel by pixel through `getImageColor`. (6) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
+| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in six steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`): done, with goldens for both and no binding using them until step 4. (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions. (5) The image functions, checked pixel by pixel through `getImageColor`. (6) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. | Written and reviewed. Each is verified by the owner on that system, because none can run here. | T6, T7 |
 | P12 | **Release hygiene.** License, `changelog.md`, CI for steps 1 to 4 of section 10, `README.md`. | CI is green on a fresh checkout. The tag `v0.1.0` is left to the owner. | T10 |
 | P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each. | T8, T9 |
