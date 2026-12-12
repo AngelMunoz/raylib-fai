@@ -8,3 +8,433 @@ foreign "fai_rl_draw_rectangle" drawRectangleRaw : Int -> Int -> Int -> Int -> I
 internal drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }
 let drawRectangle posX posY width height color =
   drawRectangleRaw posX posY width height (Color.rgba color)
+
+foreign "fai_rl_draw_pixel" drawPixelRaw : Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawPixel`: Draw a pixel using geometry [Can be slow, use with care].
+internal drawPixel : Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawPixel posX posY color = drawPixelRaw posX posY (Color.rgba color)
+
+foreign "fai_rl_draw_pixel_v" drawPixelVRaw : Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawPixelV`: Draw a pixel using geometry (Vector version) [Can be slow, use with care].
+internal drawPixelV : Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawPixelV position color = drawPixelVRaw position.x position.y (Color.rgba color)
+
+foreign "fai_rl_draw_line" drawLineRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLine`: Draw a line.
+internal drawLine : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLine startPosX startPosY endPosX endPosY color =
+  drawLineRaw startPosX startPosY endPosX endPosY (Color.rgba color)
+
+foreign "fai_rl_draw_line_v" drawLineVRaw : Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineV`: Draw a line (using gl lines).
+internal drawLineV : Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineV startPos endPos color =
+  drawLineVRaw startPos.x startPos.y endPos.x endPos.y (Color.rgba color)
+
+foreign "fai_rl_draw_line_ex" drawLineExRaw : Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineEx`: Draw a line (using triangles/quads).
+internal drawLineEx : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineEx startPos endPos thick color =
+  drawLineExRaw startPos.x startPos.y endPos.x endPos.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_line_bezier" drawLineBezierRaw : Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineBezier`: Draw line segment cubic-bezier in-out interpolation.
+internal drawLineBezier : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineBezier startPos endPos thick color =
+  drawLineBezierRaw startPos.x startPos.y endPos.x endPos.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_line_dashed" drawLineDashedRaw : Float -> Float -> Float -> Float -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineDashed`: Draw a dashed line.
+internal drawLineDashed : Vector2.Vector2 -> Vector2.Vector2 -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineDashed startPos endPos dashSize spaceSize color =
+  drawLineDashedRaw startPos.x startPos.y endPos.x endPos.y dashSize spaceSize (Color.rgba color)
+
+foreign "fai_rl_draw_triangle" drawTriangleRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangle`: Draw a color-filled triangle, counter-clockwise vertex order.
+internal drawTriangle : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangle v1 v2 v3 color = drawTriangleRaw v1.x v1.y v2.x v2.y v3.x v3.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_gradient" drawTriangleGradientRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleGradient`: Draw triangle with interpolated colors, counter-clockwise vertex/color order.
+internal drawTriangleGradient : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Color.Color -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleGradient v1 v2 v3 c1 c2 c3 =
+  drawTriangleGradientRaw v1.x v1.y v2.x v2.y v3.x v3.y (Color.rgba c1) (Color.rgba c2) (Color.rgba c3)
+
+foreign "fai_rl_draw_triangle_lines" drawTriangleLinesRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleLines`: Draw triangle outline, counter-clockwise vertex order.
+internal drawTriangleLines : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleLines v1 v2 v3 color =
+  drawTriangleLinesRaw v1.x v1.y v2.x v2.y v3.x v3.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_lines_ex" drawTriangleLinesExRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleLinesEx`: Draw triangle outline with line thickness, counter-clockwise vertex order.
+internal drawTriangleLinesEx : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleLinesEx v1 v2 v3 thick color =
+  drawTriangleLinesExRaw v1.x v1.y v2.x v2.y v3.x v3.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_rectangle_v" drawRectangleVRaw : Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleV`: Draw a color-filled rectangle (Vector version).
+internal drawRectangleV : Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleV position size color =
+  drawRectangleVRaw position.x position.y size.x size.y (Color.rgba color)
+
+foreign "fai_rl_draw_rectangle_rec" drawRectangleRecRaw : Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleRec`: Draw a color-filled rectangle.
+internal drawRectangleRec : Rectangle.Rectangle -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleRec rec color =
+  drawRectangleRecRaw rec.x rec.y rec.width rec.height (Color.rgba color)
+
+foreign "fai_rl_draw_rectangle_pro" drawRectangleProRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectanglePro`: Draw a color-filled rectangle with pro parameters.
+internal drawRectanglePro : Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectanglePro rec origin rotation color =
+  drawRectangleProRaw rec.x rec.y rec.width rec.height origin.x origin.y rotation (Color.rgba color)
+
+foreign "fai_rl_draw_rectangle_gradient_v" drawRectangleGradientVRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleGradientV`: Draw a vertical-gradient-filled rectangle.
+internal drawRectangleGradientV : Int -> Int -> Int -> Int -> Color.Color -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleGradientV posX posY width height top bottom =
+  drawRectangleGradientVRaw posX posY width height (Color.rgba top) (Color.rgba bottom)
+
+foreign "fai_rl_draw_rectangle_gradient_h" drawRectangleGradientHRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleGradientH`: Draw a horizontal-gradient-filled rectangle.
+internal drawRectangleGradientH : Int -> Int -> Int -> Int -> Color.Color -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleGradientH posX posY width height left right =
+  drawRectangleGradientHRaw posX posY width height (Color.rgba left) (Color.rgba right)
+
+foreign "fai_rl_draw_rectangle_gradient_ex" drawRectangleGradientExRaw : Float -> Float -> Float -> Float -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleGradientEx`: Draw a gradient-filled rectangle with custom vertex colors, counter-clockwise color order.
+internal drawRectangleGradientEx : Rectangle.Rectangle -> Color.Color -> Color.Color -> Color.Color -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleGradientEx rec col1 col2 col3 col4 =
+  drawRectangleGradientExRaw rec.x rec.y rec.width rec.height (Color.rgba col1) (Color.rgba col2) (Color.rgba col3) (Color.rgba col4)
+
+foreign "fai_rl_draw_rectangle_lines" drawRectangleLinesRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleLines`: Draw rectangle outline.
+internal drawRectangleLines : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleLines posX posY width height color =
+  drawRectangleLinesRaw posX posY width height (Color.rgba color)
+
+foreign "fai_rl_draw_rectangle_lines_ex" drawRectangleLinesExRaw : Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleLinesEx`: Draw rectangle outline with line thickness.
+internal drawRectangleLinesEx : Rectangle.Rectangle -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleLinesEx rec thick color =
+  drawRectangleLinesExRaw rec.x rec.y rec.width rec.height thick (Color.rgba color)
+
+foreign "fai_rl_draw_rectangle_rounded" drawRectangleRoundedRaw : Float -> Float -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleRounded`: Draw rectangle with rounded edges.
+internal drawRectangleRounded : Rectangle.Rectangle -> Float -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleRounded rec roundness segments color =
+  drawRectangleRoundedRaw rec.x rec.y rec.width rec.height roundness segments (Color.rgba color)
+
+foreign "fai_rl_draw_rectangle_rounded_lines" drawRectangleRoundedLinesRaw : Float -> Float -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleRoundedLines`: Draw rectangle lines with rounded edges.
+internal drawRectangleRoundedLines : Rectangle.Rectangle -> Float -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleRoundedLines rec roundness segments color =
+  drawRectangleRoundedLinesRaw rec.x rec.y rec.width rec.height roundness segments (Color.rgba color)
+
+foreign "fai_rl_draw_rectangle_rounded_lines_ex" drawRectangleRoundedLinesExRaw : Float -> Float -> Float -> Float -> Float -> Int -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRectangleRoundedLinesEx`: Draw rectangle lines with rounded edges outline and line thickness.
+internal drawRectangleRoundedLinesEx : Rectangle.Rectangle -> Float -> Int -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRectangleRoundedLinesEx rec roundness segments thick color =
+  drawRectangleRoundedLinesExRaw rec.x rec.y rec.width rec.height roundness segments thick (Color.rgba color)
+
+foreign "fai_rl_draw_poly" drawPolyRaw : Float -> Float -> Int -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawPoly`: Draw a polygon of n sides.
+internal drawPoly : Vector2.Vector2 -> Int -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawPoly center sides radius rotation color =
+  drawPolyRaw center.x center.y sides radius rotation (Color.rgba color)
+
+foreign "fai_rl_draw_poly_lines" drawPolyLinesRaw : Float -> Float -> Int -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawPolyLines`: Draw a polygon outline of n sides.
+internal drawPolyLines : Vector2.Vector2 -> Int -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawPolyLines center sides radius rotation color =
+  drawPolyLinesRaw center.x center.y sides radius rotation (Color.rgba color)
+
+foreign "fai_rl_draw_poly_lines_ex" drawPolyLinesExRaw : Float -> Float -> Int -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawPolyLinesEx`: Draw a polygon outline of n sides with line thickness.
+internal drawPolyLinesEx : Vector2.Vector2 -> Int -> Float -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawPolyLinesEx center sides radius rotation thick color =
+  drawPolyLinesExRaw center.x center.y sides radius rotation thick (Color.rgba color)
+
+foreign "fai_rl_draw_circle" drawCircleRaw : Int -> Int -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircle`: Draw a color-filled circle.
+internal drawCircle : Int -> Int -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircle centerX centerY radius color =
+  drawCircleRaw centerX centerY radius (Color.rgba color)
+
+foreign "fai_rl_draw_circle_v" drawCircleVRaw : Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircleV`: Draw a color-filled circle (Vector version).
+internal drawCircleV : Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircleV center radius color = drawCircleVRaw center.x center.y radius (Color.rgba color)
+
+foreign "fai_rl_draw_circle_gradient" drawCircleGradientRaw : Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircleGradient`: Draw a gradient-filled circle.
+internal drawCircleGradient : Vector2.Vector2 -> Float -> Color.Color -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircleGradient center radius inner outer =
+  drawCircleGradientRaw center.x center.y radius (Color.rgba inner) (Color.rgba outer)
+
+foreign "fai_rl_draw_circle_sector" drawCircleSectorRaw : Float -> Float -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircleSector`: Draw a piece of a circle.
+internal drawCircleSector : Vector2.Vector2 -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircleSector center radius startAngle endAngle segments color =
+  drawCircleSectorRaw center.x center.y radius startAngle endAngle segments (Color.rgba color)
+
+foreign "fai_rl_draw_circle_sector_lines" drawCircleSectorLinesRaw : Float -> Float -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircleSectorLines`: Draw circle sector outline.
+internal drawCircleSectorLines : Vector2.Vector2 -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircleSectorLines center radius startAngle endAngle segments color =
+  drawCircleSectorLinesRaw center.x center.y radius startAngle endAngle segments (Color.rgba color)
+
+foreign "fai_rl_draw_circle_sector_lines_ex" drawCircleSectorLinesExRaw : Float -> Float -> Float -> Float -> Float -> Int -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircleSectorLinesEx`: Draw circle sector outline with thickness.
+internal drawCircleSectorLinesEx : Vector2.Vector2 -> Float -> Float -> Float -> Int -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircleSectorLinesEx center radius startAngle endAngle segments thick color =
+  drawCircleSectorLinesExRaw center.x center.y radius startAngle endAngle segments thick (Color.rgba color)
+
+foreign "fai_rl_draw_circle_lines" drawCircleLinesRaw : Int -> Int -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircleLines`: Draw circle outline.
+internal drawCircleLines : Int -> Int -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircleLines centerX centerY radius color =
+  drawCircleLinesRaw centerX centerY radius (Color.rgba color)
+
+foreign "fai_rl_draw_circle_lines_v" drawCircleLinesVRaw : Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircleLinesV`: Draw circle outline (Vector version).
+internal drawCircleLinesV : Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircleLinesV center radius color =
+  drawCircleLinesVRaw center.x center.y radius (Color.rgba color)
+
+foreign "fai_rl_draw_circle_lines_ex" drawCircleLinesExRaw : Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawCircleLinesEx`: Draw circle outline with line thickness.
+internal drawCircleLinesEx : Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawCircleLinesEx center radius thick color =
+  drawCircleLinesExRaw center.x center.y radius thick (Color.rgba color)
+
+foreign "fai_rl_draw_ellipse" drawEllipseRaw : Int -> Int -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawEllipse`: Draw ellipse.
+internal drawEllipse : Int -> Int -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawEllipse centerX centerY radiusH radiusV color =
+  drawEllipseRaw centerX centerY radiusH radiusV (Color.rgba color)
+
+foreign "fai_rl_draw_ellipse_v" drawEllipseVRaw : Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawEllipseV`: Draw ellipse (Vector version).
+internal drawEllipseV : Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawEllipseV center radiusH radiusV color =
+  drawEllipseVRaw center.x center.y radiusH radiusV (Color.rgba color)
+
+foreign "fai_rl_draw_ellipse_lines" drawEllipseLinesRaw : Int -> Int -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawEllipseLines`: Draw ellipse outline.
+internal drawEllipseLines : Int -> Int -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawEllipseLines centerX centerY radiusH radiusV color =
+  drawEllipseLinesRaw centerX centerY radiusH radiusV (Color.rgba color)
+
+foreign "fai_rl_draw_ellipse_lines_v" drawEllipseLinesVRaw : Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawEllipseLinesV`: Draw ellipse outline (Vector version).
+internal drawEllipseLinesV : Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawEllipseLinesV center radiusH radiusV color =
+  drawEllipseLinesVRaw center.x center.y radiusH radiusV (Color.rgba color)
+
+foreign "fai_rl_draw_ellipse_lines_ex" drawEllipseLinesExRaw : Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawEllipseLinesEx`: Draw ellipse outline with line thickness.
+internal drawEllipseLinesEx : Vector2.Vector2 -> Float -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawEllipseLinesEx center radiusH radiusV thick color =
+  drawEllipseLinesExRaw center.x center.y radiusH radiusV thick (Color.rgba color)
+
+foreign "fai_rl_draw_ring" drawRingRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRing`: Draw ring.
+internal drawRing : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRing center innerRadius outerRadius startAngle endAngle segments color =
+  drawRingRaw center.x center.y innerRadius outerRadius startAngle endAngle segments (Color.rgba color)
+
+foreign "fai_rl_draw_ring_lines" drawRingLinesRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRingLines`: Draw ring outline.
+internal drawRingLines : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRingLines center innerRadius outerRadius startAngle endAngle segments color =
+  drawRingLinesRaw center.x center.y innerRadius outerRadius startAngle endAngle segments (Color.rgba color)
+
+foreign "fai_rl_draw_ring_lines_ex" drawRingLinesExRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawRingLinesEx`: Draw ring outline with line thickness.
+internal drawRingLinesEx : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawRingLinesEx center innerRadius outerRadius startAngle endAngle segments thick color =
+  drawRingLinesExRaw center.x center.y innerRadius outerRadius startAngle endAngle segments thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_segment_linear" drawSplineSegmentLinearRaw : Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineSegmentLinear`: Draw spline segment: Linear, 2 points.
+internal drawSplineSegmentLinear : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineSegmentLinear p1 p2 thick color =
+  drawSplineSegmentLinearRaw p1.x p1.y p2.x p2.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_segment_basis" drawSplineSegmentBasisRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineSegmentBasis`: Draw spline segment: B-Spline, 4 points.
+internal drawSplineSegmentBasis : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineSegmentBasis p1 p2 p3 p4 thick color =
+  drawSplineSegmentBasisRaw p1.x p1.y p2.x p2.y p3.x p3.y p4.x p4.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_segment_catmull_rom" drawSplineSegmentCatmullRomRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineSegmentCatmullRom`: Draw spline segment: Catmull-Rom, 4 points.
+internal drawSplineSegmentCatmullRom : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineSegmentCatmullRom p1 p2 p3 p4 thick color =
+  drawSplineSegmentCatmullRomRaw p1.x p1.y p2.x p2.y p3.x p3.y p4.x p4.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_segment_bezier_quadratic" drawSplineSegmentBezierQuadraticRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineSegmentBezierQuadratic`: Draw spline segment: Quadratic Bezier, 2 points, 1 control point.
+internal drawSplineSegmentBezierQuadratic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineSegmentBezierQuadratic p1 c2 p3 thick color =
+  drawSplineSegmentBezierQuadraticRaw p1.x p1.y c2.x c2.y p3.x p3.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_segment_bezier_cubic" drawSplineSegmentBezierCubicRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineSegmentBezierCubic`: Draw spline segment: Cubic Bezier, 2 points, 2 control points.
+internal drawSplineSegmentBezierCubic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineSegmentBezierCubic p1 c2 c3 p4 thick color =
+  drawSplineSegmentBezierCubicRaw p1.x p1.y c2.x c2.y c3.x c3.y p4.x p4.y thick (Color.rgba color)
+
+foreign "fai_rl_get_spline_point_linear" getSplinePointLinearRaw : Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetSplinePointLinear`: Get (evaluate) spline point: Linear.
+internal getSplinePointLinear : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Raylib.Graphics }
+let getSplinePointLinear startPos endPos t =
+  let _ = getSplinePointLinearRaw startPos.x startPos.y endPos.x endPos.y t
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_spline_point_basis" getSplinePointBasisRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetSplinePointBasis`: Get (evaluate) spline point: B-Spline.
+internal getSplinePointBasis : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Raylib.Graphics }
+let getSplinePointBasis p1 p2 p3 p4 t =
+  let _ = getSplinePointBasisRaw p1.x p1.y p2.x p2.y p3.x p3.y p4.x p4.y t
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_spline_point_catmull_rom" getSplinePointCatmullRomRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetSplinePointCatmullRom`: Get (evaluate) spline point: Catmull-Rom.
+internal getSplinePointCatmullRom : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Raylib.Graphics }
+let getSplinePointCatmullRom p1 p2 p3 p4 t =
+  let _ = getSplinePointCatmullRomRaw p1.x p1.y p2.x p2.y p3.x p3.y p4.x p4.y t
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_spline_point_bezier_quadratic" getSplinePointBezierQuadraticRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetSplinePointBezierQuadratic`: Get (evaluate) spline point: Quadratic Bezier.
+internal getSplinePointBezierQuadratic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Raylib.Graphics }
+let getSplinePointBezierQuadratic p1 c2 p3 t =
+  let _ = getSplinePointBezierQuadraticRaw p1.x p1.y c2.x c2.y p3.x p3.y t
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_spline_point_bezier_cubic" getSplinePointBezierCubicRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetSplinePointBezierCubic`: Get (evaluate) spline point: Cubic Bezier.
+internal getSplinePointBezierCubic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Raylib.Graphics }
+let getSplinePointBezierCubic p1 c2 c3 p4 t =
+  let _ = getSplinePointBezierCubicRaw p1.x p1.y c2.x c2.y c3.x c3.y p4.x p4.y t
+  Slots.readVector2 ()
+
+foreign "fai_rl_check_collision_recs" checkCollisionRecsRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionRecs`: Check collision between two rectangles.
+internal checkCollisionRecs : Rectangle.Rectangle -> Rectangle.Rectangle -> Bool / { Raylib.Graphics }
+let checkCollisionRecs rec1 rec2 =
+  checkCollisionRecsRaw rec1.x rec1.y rec1.width rec1.height rec2.x rec2.y rec2.width rec2.height
+
+foreign "fai_rl_check_collision_circles" checkCollisionCirclesRaw : Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionCircles`: Check collision between two circles.
+internal checkCollisionCircles : Vector2.Vector2 -> Float -> Vector2.Vector2 -> Float -> Bool / { Raylib.Graphics }
+let checkCollisionCircles center1 radius1 center2 radius2 =
+  checkCollisionCirclesRaw center1.x center1.y radius1 center2.x center2.y radius2
+
+foreign "fai_rl_check_collision_circle_rec" checkCollisionCircleRecRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionCircleRec`: Check collision between circle and rectangle.
+internal checkCollisionCircleRec : Vector2.Vector2 -> Float -> Rectangle.Rectangle -> Bool / { Raylib.Graphics }
+let checkCollisionCircleRec center radius rec =
+  checkCollisionCircleRecRaw center.x center.y radius rec.x rec.y rec.width rec.height
+
+foreign "fai_rl_check_collision_circle_line" checkCollisionCircleLineRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionCircleLine`: Check if circle collides with a line created between two points [p1] and [p2].
+internal checkCollisionCircleLine : Vector2.Vector2 -> Float -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionCircleLine center radius p1 p2 =
+  checkCollisionCircleLineRaw center.x center.y radius p1.x p1.y p2.x p2.y
+
+foreign "fai_rl_check_collision_point_rec" checkCollisionPointRecRaw : Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointRec`: Check if point is inside rectangle.
+internal checkCollisionPointRec : Vector2.Vector2 -> Rectangle.Rectangle -> Bool / { Raylib.Graphics }
+let checkCollisionPointRec point rec =
+  checkCollisionPointRecRaw point.x point.y rec.x rec.y rec.width rec.height
+
+foreign "fai_rl_check_collision_point_circle" checkCollisionPointCircleRaw : Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointCircle`: Check if point is inside circle.
+internal checkCollisionPointCircle : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Bool / { Raylib.Graphics }
+let checkCollisionPointCircle point center radius =
+  checkCollisionPointCircleRaw point.x point.y center.x center.y radius
+
+foreign "fai_rl_check_collision_point_triangle" checkCollisionPointTriangleRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointTriangle`: Check if point is inside a triangle.
+internal checkCollisionPointTriangle : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionPointTriangle point p1 p2 p3 =
+  checkCollisionPointTriangleRaw point.x point.y p1.x p1.y p2.x p2.y p3.x p3.y
+
+foreign "fai_rl_check_collision_point_line" checkCollisionPointLineRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointLine`: Check if point belongs to line created between two points [p1] and [p2] with defined margin in pixels [threshold].
+internal checkCollisionPointLine : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Int -> Bool / { Raylib.Graphics }
+let checkCollisionPointLine point p1 p2 threshold =
+  checkCollisionPointLineRaw point.x point.y p1.x p1.y p2.x p2.y threshold
+
+foreign "fai_rl_get_collision_rec" getCollisionRecRaw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetCollisionRec`: Get collision rectangle for two rectangles collision.
+internal getCollisionRec : Rectangle.Rectangle -> Rectangle.Rectangle -> Rectangle.Rectangle / { Raylib.Graphics }
+let getCollisionRec rec1 rec2 =
+  let _ =
+    getCollisionRecRaw rec1.x rec1.y rec1.width rec1.height rec2.x rec2.y rec2.width rec2.height
+  Slots.readRectangle ()

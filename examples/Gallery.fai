@@ -213,6 +213,59 @@ let inputScene r =
     passed "showCursor makes isCursorHidden false" (not shown)
   ]
 
+// The shape checks that need no frame.
+shapeScene : AppRuntime -> List Check / { Raylib.Graphics }
+let shapeScene r =
+  let a = { height = 10.0, width = 10.0, x = 0.0, y = 0.0 }
+  let b = { height = 10.0, width = 10.0, x = 5.0, y = 5.0 }
+  let far = { height = 5.0, width = 5.0, x = 20.0, y = 20.0 }
+  let center = { x = 0.0, y = 0.0 }
+  let beside = { x = 8.0, y = 0.0 }
+  let distant = { x = 20.0, y = 0.0 }
+  let inside = { x = 5.0, y = 5.0 }
+  let outside = { x = 20.0, y = 20.0 }
+  let corner = { x = 10.0, y = 0.0 }
+  let top = { x = 0.0, y = 10.0 }
+  let up = { x = 0.0, y = 3.0 }
+  let leftEnd = { x = -10.0, y = 0.0 }
+  let rightEnd = { x = 10.0, y = 0.0 }
+  let over = { x = -10.0, y = 8.0 }
+  let overEnd = { x = 10.0, y = 8.0 }
+  let nearLine = { x = 0.0, y = 3.0 }
+  let offLine = { x = 0.0, y = 8.0 }
+  let end = { x = 10.0, y = 20.0 }
+  let overlap = r.raylib.getCollisionRec a b
+  let linear = r.raylib.getSplinePointLinear center end 0.5
+  let basis = r.raylib.getSplinePointBasis center up center end 0.0
+  let catmull = r.raylib.getSplinePointCatmullRom center beside end up 0.0
+  let quadratic = r.raylib.getSplinePointBezierQuadratic center top end 0.0
+  let cubic = r.raylib.getSplinePointBezierCubic center top beside end 0.0
+  [
+    passed "checkCollisionRecs finds the overlap and the far rectangle" (r.raylib.checkCollisionRecs a b && not (r.raylib.checkCollisionRecs a far)),
+    passed "checkCollisionCircles tells touching from apart" (r.raylib.checkCollisionCircles center 5.0 beside 5.0 && not (r.raylib.checkCollisionCircles center 5.0 distant 5.0)),
+    passed "checkCollisionCircleRec tells the hit from the miss" (r.raylib.checkCollisionCircleRec center 5.0 a && not (r.raylib.checkCollisionCircleRec center 5.0 far)),
+    passed "checkCollisionCircleLine tells the crossing from the parallel" (r.raylib.checkCollisionCircleLine center 5.0 leftEnd rightEnd && not (r.raylib.checkCollisionCircleLine center 5.0 over overEnd)),
+    passed "checkCollisionPointRec tells inside from outside" (r.raylib.checkCollisionPointRec inside a && not (r.raylib.checkCollisionPointRec outside a)),
+    passed "checkCollisionPointCircle tells inside from outside" (r.raylib.checkCollisionPointCircle {
+      x = 3.0,
+      y = 0.0
+    } center 6.0 && not (r.raylib.checkCollisionPointCircle distant center 6.0)),
+    passed "checkCollisionPointTriangle tells inside from outside" (r.raylib.checkCollisionPointTriangle {
+      x = 2.0,
+      y = 2.0
+    } center corner top && not (r.raylib.checkCollisionPointTriangle {
+      x = 9.0,
+      y = 9.0
+    } center corner top)),
+    passed "checkCollisionPointLine tells near from far" (r.raylib.checkCollisionPointLine nearLine leftEnd rightEnd 4 && not (r.raylib.checkCollisionPointLine offLine leftEnd rightEnd 4)),
+    passed "getCollisionRec is the overlap" (overlap.x = 5.0 && overlap.y = 5.0 && overlap.width = 5.0 && overlap.height = 5.0),
+    passed "getSplinePointLinear gives the middle" (near linear 5.0 10.0),
+    passed "getSplinePointBasis weighs its three first points" (near basis 0.0 2.0),
+    passed "getSplinePointCatmullRom starts at its second point" (near catmull 8.0 0.0),
+    passed "getSplinePointBezierQuadratic starts at its first point" (near quadratic 0.0 0.0),
+    passed "getSplinePointBezierCubic starts at its first point" (near cubic 0.0 0.0)
+  ]
+
 // One frame that draws through every mode and the texture calls. It takes the
 // render target and the texture to draw with.
 draw : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Unit / { Raylib.Graphics }
@@ -274,6 +327,122 @@ let drawTextures r texture =
     } { x = 0.0, y = 0.0 } 0.0 Color.white
   ()
 
+// The shape draws of one frame, inside the 2D camera.
+drawShapes : AppRuntime -> Unit / { Raylib.Graphics }
+let drawShapes r =
+  let _ = r.raylib.drawPixel 5 5 Color.black
+  let _ = r.raylib.drawPixelV { x = 7.0, y = 5.0 } Color.black
+  let _ = r.raylib.drawLine 10 10 50 10 Color.black
+  let _ = r.raylib.drawLineV { x = 10.0, y = 14.0 } { x = 50.0, y = 14.0 } Color.black
+  let _ = r.raylib.drawLineEx { x = 10.0, y = 18.0 } { x = 50.0, y = 18.0 } 2.0 Color.black
+  let _ = r.raylib.drawLineBezier { x = 10.0, y = 22.0 } { x = 50.0, y = 22.0 } 2.0 Color.black
+  let _ = r.raylib.drawLineDashed { x = 10.0, y = 26.0 } { x = 50.0, y = 26.0 } 2 2 Color.black
+  let _ =
+    r.raylib.drawTriangle {
+      x = 60.0,
+      y = 30.0
+    } { x = 70.0, y = 10.0 } { x = 80.0, y = 30.0 } Color.red
+  let _ =
+    r.raylib.drawTriangleGradient {
+      x = 60.0,
+      y = 50.0
+    } { x = 70.0, y = 30.0 } { x = 80.0, y = 50.0 } Color.red Color.blue Color.green
+  let _ =
+    r.raylib.drawTriangleLines {
+      x = 60.0,
+      y = 70.0
+    } { x = 70.0, y = 50.0 } { x = 80.0, y = 70.0 } Color.black
+  let _ =
+    r.raylib.drawTriangleLinesEx {
+      x = 60.0,
+      y = 90.0
+    } { x = 70.0, y = 70.0 } { x = 80.0, y = 90.0 } 2.0 Color.black
+  let _ = r.raylib.drawRectangleV { x = 90.0, y = 10.0 } { x = 20.0, y = 8.0 } Color.gray
+  let _ = r.raylib.drawRectangleRec { height = 8.0, width = 20.0, x = 90.0, y = 22.0 } Color.gray
+  let _ =
+    r.raylib.drawRectanglePro {
+      height = 8.0,
+      width = 20.0,
+      x = 90.0,
+      y = 34.0
+    } { x = 10.0, y = 4.0 } 0.25 Color.gray
+  let _ = r.raylib.drawRectangleGradientV 90 46 20 8 Color.white Color.black
+  let _ = r.raylib.drawRectangleGradientH 90 58 20 8 Color.white Color.black
+  let _ =
+    r.raylib.drawRectangleGradientEx {
+      height = 8.0,
+      width = 20.0,
+      x = 90.0,
+      y = 70.0
+    } Color.white Color.black Color.black Color.white
+  let _ = r.raylib.drawRectangleLines 120 10 20 8 Color.gray
+  let _ =
+    r.raylib.drawRectangleLinesEx { height = 8.0, width = 20.0, x = 120.0, y = 22.0 } 2.0 Color.gray
+  let _ =
+    r.raylib.drawRectangleRounded {
+      height = 8.0,
+      width = 20.0,
+      x = 120.0,
+      y = 34.0
+    } 0.5 8 Color.gray
+  let _ =
+    r.raylib.drawRectangleRoundedLines {
+      height = 8.0,
+      width = 20.0,
+      x = 120.0,
+      y = 46.0
+    } 0.5 8 Color.gray
+  let _ =
+    r.raylib.drawRectangleRoundedLinesEx {
+      height = 8.0,
+      width = 20.0,
+      x = 120.0,
+      y = 58.0
+    } 0.5 8 2.0 Color.gray
+  let _ = r.raylib.drawPoly { x = 150.0, y = 80.0 } 6 20.0 0.0 Color.gray
+  let _ = r.raylib.drawPolyLines { x = 150.0, y = 130.0 } 6 20.0 0.0 Color.gray
+  let _ = r.raylib.drawPolyLinesEx { x = 150.0, y = 180.0 } 6 20.0 0.0 2.0 Color.gray
+  let _ = r.raylib.drawCircle 200 30 20.0 Color.gray
+  let _ = r.raylib.drawCircleV { x = 200.0, y = 80.0 } 20.0 Color.gray
+  let _ = r.raylib.drawCircleGradient { x = 200.0, y = 130.0 } 20.0 Color.white Color.black
+  let _ = r.raylib.drawCircleSector { x = 250.0, y = 30.0 } 20.0 0.0 90.0 8 Color.gray
+  let _ = r.raylib.drawCircleSectorLines { x = 250.0, y = 80.0 } 20.0 0.0 90.0 8 Color.gray
+  let _ = r.raylib.drawCircleSectorLinesEx { x = 250.0, y = 130.0 } 20.0 0.0 90.0 8 2.0 Color.gray
+  let _ = r.raylib.drawCircleLines 300 30 20.0 Color.gray
+  let _ = r.raylib.drawCircleLinesV { x = 300.0, y = 80.0 } 20.0 Color.gray
+  let _ = r.raylib.drawCircleLinesEx { x = 300.0, y = 130.0 } 20.0 2.0 Color.gray
+  let _ = r.raylib.drawEllipse 40 160 20.0 10.0 Color.gray
+  let _ = r.raylib.drawEllipseV { x = 90.0, y = 160.0 } 20.0 10.0 Color.gray
+  let _ = r.raylib.drawEllipseLines 140 160 20.0 10.0 Color.gray
+  let _ = r.raylib.drawEllipseLinesV { x = 190.0, y = 160.0 } 20.0 10.0 Color.gray
+  let _ = r.raylib.drawEllipseLinesEx { x = 240.0, y = 160.0 } 20.0 10.0 2.0 Color.gray
+  let _ = r.raylib.drawRing { x = 290.0, y = 160.0 } 10.0 20.0 0.0 360.0 8 Color.gray
+  let _ = r.raylib.drawRingLines { x = 290.0, y = 205.0 } 10.0 18.0 0.0 360.0 8 Color.gray
+  let _ = r.raylib.drawRingLinesEx { x = 290.0, y = 240.0 } 10.0 16.0 0.0 360.0 8 2.0 Color.gray
+  let _ =
+    r.raylib.drawSplineSegmentLinear { x = 10.0, y = 200.0 } { x = 60.0, y = 200.0 } 2.0 Color.gray
+  let _ =
+    r.raylib.drawSplineSegmentBasis {
+      x = 10.0,
+      y = 206.0
+    } { x = 30.0, y = 196.0 } { x = 50.0, y = 216.0 } { x = 70.0, y = 206.0 } 2.0 Color.gray
+  let _ =
+    r.raylib.drawSplineSegmentCatmullRom {
+      x = 80.0,
+      y = 206.0
+    } { x = 100.0, y = 196.0 } { x = 120.0, y = 216.0 } { x = 140.0, y = 206.0 } 2.0 Color.gray
+  let _ =
+    r.raylib.drawSplineSegmentBezierQuadratic {
+      x = 150.0,
+      y = 206.0
+    } { x = 180.0, y = 186.0 } { x = 210.0, y = 206.0 } 2.0 Color.gray
+  let _ =
+    r.raylib.drawSplineSegmentBezierCubic {
+      x = 10.0,
+      y = 230.0
+    } { x = 30.0, y = 210.0 } { x = 50.0, y = 250.0 } { x = 70.0, y = 230.0 } 2.0 Color.gray
+  ()
+
 // The frame loop: the drawing scene once per frame, until the window closes or
 // the frame limit is reached.
 go : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Int -> Unit / { Raylib.Graphics }
@@ -301,6 +470,7 @@ frameScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
 let frameScene r =
   let _ = r.raylib.beginDrawing ()
   let _ = r.raylib.clearBackground Color.maroon
+  let _ = drawShapes r
   let screen = r.raylib.loadImageFromScreen ()
   let _ = r.raylib.takeScreenshot "gallery-shot.png"
   let _ = r.raylib.endDrawing ()
@@ -374,11 +544,12 @@ let main r =
   let second = timingScene r
   let third = textureScene r
   let fourth = inputScene r
-  let fifth = drawn r
-  let sixth = lateScene r
+  let fifth = shapeScene r
+  let sixth = drawn r
+  let seventh = lateScene r
   let _ = cleanup r
   let _ = r.raylib.closeWindow ()
-  report r.console (List.concat [first, second, third, fourth, fifth, sixth])
+  report r.console (List.concat [first, second, third, fourth, fifth, sixth, seventh])
 
 // Unload `image` when it holds data.
 unloadIf : AppRuntime -> Image.Image -> Unit / { Raylib.Graphics }

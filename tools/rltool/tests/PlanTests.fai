@@ -3,7 +3,7 @@ module PlanTests
 import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the eight mapped
-// structs with their leaves, the 140 bindings of the committed inputs, every
+// structs with their leaves, the 201 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, and every problem
 // the plan reports. The test worker runs from the repository root.
 // The vendored header's text, read from the repository root.
@@ -61,7 +61,7 @@ let expectedRecords = [
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
 
-// The committed inputs' 140 bindings, in allowlist order.
+// The committed inputs' 201 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
@@ -174,6 +174,67 @@ let expectedBindings = [
   "DisableCursor[input] -> Unit",
   "IsCursorOnScreen[input] -> Bool",
   "DrawRectangle[shapes] pos_x:Int pos_y:Int width:Int height:Int color:Color -> Unit",
+  "DrawPixel[shapes] pos_x:Int pos_y:Int color:Color -> Unit",
+  "DrawPixelV[shapes] position:Vector2 color:Color -> Unit",
+  "DrawLine[shapes] start_pos_x:Int start_pos_y:Int end_pos_x:Int end_pos_y:Int color:Color -> Unit",
+  "DrawLineV[shapes] start_pos:Vector2 end_pos:Vector2 color:Color -> Unit",
+  "DrawLineEx[shapes] start_pos:Vector2 end_pos:Vector2 thick:Float color:Color -> Unit",
+  "DrawLineBezier[shapes] start_pos:Vector2 end_pos:Vector2 thick:Float color:Color -> Unit",
+  "DrawLineDashed[shapes] start_pos:Vector2 end_pos:Vector2 dash_size:Int space_size:Int color:Color -> Unit",
+  "DrawTriangle[shapes] v1:Vector2 v2:Vector2 v3:Vector2 color:Color -> Unit",
+  "DrawTriangleGradient[shapes] v1:Vector2 v2:Vector2 v3:Vector2 c1:Color c2:Color c3:Color -> Unit",
+  "DrawTriangleLines[shapes] v1:Vector2 v2:Vector2 v3:Vector2 color:Color -> Unit",
+  "DrawTriangleLinesEx[shapes] v1:Vector2 v2:Vector2 v3:Vector2 thick:Float color:Color -> Unit",
+  "DrawRectangleV[shapes] position:Vector2 size:Vector2 color:Color -> Unit",
+  "DrawRectangleRec[shapes] rec:Rectangle color:Color -> Unit",
+  "DrawRectanglePro[shapes] rec:Rectangle origin:Vector2 rotation:Float color:Color -> Unit",
+  "DrawRectangleGradientV[shapes] pos_x:Int pos_y:Int width:Int height:Int top:Color bottom:Color -> Unit",
+  "DrawRectangleGradientH[shapes] pos_x:Int pos_y:Int width:Int height:Int left:Color right:Color -> Unit",
+  "DrawRectangleGradientEx[shapes] rec:Rectangle col1:Color col2:Color col3:Color col4:Color -> Unit",
+  "DrawRectangleLines[shapes] pos_x:Int pos_y:Int width:Int height:Int color:Color -> Unit",
+  "DrawRectangleLinesEx[shapes] rec:Rectangle thick:Float color:Color -> Unit",
+  "DrawRectangleRounded[shapes] rec:Rectangle roundness:Float segments:Int color:Color -> Unit",
+  "DrawRectangleRoundedLines[shapes] rec:Rectangle roundness:Float segments:Int color:Color -> Unit",
+  "DrawRectangleRoundedLinesEx[shapes] rec:Rectangle roundness:Float segments:Int thick:Float color:Color -> Unit",
+  "DrawPoly[shapes] center:Vector2 sides:Int radius:Float rotation:Float color:Color -> Unit",
+  "DrawPolyLines[shapes] center:Vector2 sides:Int radius:Float rotation:Float color:Color -> Unit",
+  "DrawPolyLinesEx[shapes] center:Vector2 sides:Int radius:Float rotation:Float thick:Float color:Color -> Unit",
+  "DrawCircle[shapes] center_x:Int center_y:Int radius:Float color:Color -> Unit",
+  "DrawCircleV[shapes] center:Vector2 radius:Float color:Color -> Unit",
+  "DrawCircleGradient[shapes] center:Vector2 radius:Float inner:Color outer:Color -> Unit",
+  "DrawCircleSector[shapes] center:Vector2 radius:Float start_angle:Float end_angle:Float segments:Int color:Color -> Unit",
+  "DrawCircleSectorLines[shapes] center:Vector2 radius:Float start_angle:Float end_angle:Float segments:Int color:Color -> Unit",
+  "DrawCircleSectorLinesEx[shapes] center:Vector2 radius:Float start_angle:Float end_angle:Float segments:Int thick:Float color:Color -> Unit",
+  "DrawCircleLines[shapes] center_x:Int center_y:Int radius:Float color:Color -> Unit",
+  "DrawCircleLinesV[shapes] center:Vector2 radius:Float color:Color -> Unit",
+  "DrawCircleLinesEx[shapes] center:Vector2 radius:Float thick:Float color:Color -> Unit",
+  "DrawEllipse[shapes] center_x:Int center_y:Int radius_h:Float radius_v:Float color:Color -> Unit",
+  "DrawEllipseV[shapes] center:Vector2 radius_h:Float radius_v:Float color:Color -> Unit",
+  "DrawEllipseLines[shapes] center_x:Int center_y:Int radius_h:Float radius_v:Float color:Color -> Unit",
+  "DrawEllipseLinesV[shapes] center:Vector2 radius_h:Float radius_v:Float color:Color -> Unit",
+  "DrawEllipseLinesEx[shapes] center:Vector2 radius_h:Float radius_v:Float thick:Float color:Color -> Unit",
+  "DrawRing[shapes] center:Vector2 inner_radius:Float outer_radius:Float start_angle:Float end_angle:Float segments:Int color:Color -> Unit",
+  "DrawRingLines[shapes] center:Vector2 inner_radius:Float outer_radius:Float start_angle:Float end_angle:Float segments:Int color:Color -> Unit",
+  "DrawRingLinesEx[shapes] center:Vector2 inner_radius:Float outer_radius:Float start_angle:Float end_angle:Float segments:Int thick:Float color:Color -> Unit",
+  "DrawSplineSegmentLinear[shapes] p1:Vector2 p2:Vector2 thick:Float color:Color -> Unit",
+  "DrawSplineSegmentBasis[shapes] p1:Vector2 p2:Vector2 p3:Vector2 p4:Vector2 thick:Float color:Color -> Unit",
+  "DrawSplineSegmentCatmullRom[shapes] p1:Vector2 p2:Vector2 p3:Vector2 p4:Vector2 thick:Float color:Color -> Unit",
+  "DrawSplineSegmentBezierQuadratic[shapes] p1:Vector2 c2:Vector2 p3:Vector2 thick:Float color:Color -> Unit",
+  "DrawSplineSegmentBezierCubic[shapes] p1:Vector2 c2:Vector2 c3:Vector2 p4:Vector2 thick:Float color:Color -> Unit",
+  "GetSplinePointLinear[shapes] start_pos:Vector2 end_pos:Vector2 t:Float -> Vector2",
+  "GetSplinePointBasis[shapes] p1:Vector2 p2:Vector2 p3:Vector2 p4:Vector2 t:Float -> Vector2",
+  "GetSplinePointCatmullRom[shapes] p1:Vector2 p2:Vector2 p3:Vector2 p4:Vector2 t:Float -> Vector2",
+  "GetSplinePointBezierQuadratic[shapes] p1:Vector2 c2:Vector2 p3:Vector2 t:Float -> Vector2",
+  "GetSplinePointBezierCubic[shapes] p1:Vector2 c2:Vector2 c3:Vector2 p4:Vector2 t:Float -> Vector2",
+  "CheckCollisionRecs[shapes] rec1:Rectangle rec2:Rectangle -> Bool",
+  "CheckCollisionCircles[shapes] center1:Vector2 radius1:Float center2:Vector2 radius2:Float -> Bool",
+  "CheckCollisionCircleRec[shapes] center:Vector2 radius:Float rec:Rectangle -> Bool",
+  "CheckCollisionCircleLine[shapes] center:Vector2 radius:Float p1:Vector2 p2:Vector2 -> Bool",
+  "CheckCollisionPointRec[shapes] point:Vector2 rec:Rectangle -> Bool",
+  "CheckCollisionPointCircle[shapes] point:Vector2 center:Vector2 radius:Float -> Bool",
+  "CheckCollisionPointTriangle[shapes] point:Vector2 p1:Vector2 p2:Vector2 p3:Vector2 -> Bool",
+  "CheckCollisionPointLine[shapes] point:Vector2 p1:Vector2 p2:Vector2 threshold:Int -> Bool",
+  "GetCollisionRec[shapes] rec1:Rectangle rec2:Rectangle -> Rectangle",
   "DrawText[text] text:String pos_x:Int pos_y:Int font_size:Int color:Color -> Unit",
   "GenImageColor[textures] width:Int height:Int color:Color -> Image",
   "IsImageValid[textures] image:Image -> Bool",
@@ -652,7 +713,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the eight mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 140 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 201 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,

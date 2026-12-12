@@ -58,6 +58,15 @@ static Vector2 fai_rl_vector2(double x, double y) {
   return v;
 }
 
+static Rectangle fai_rl_rectangle(double x, double y, double width, double height) {
+  Rectangle v;
+  v.x = (float)x;
+  v.y = (float)y;
+  v.width = (float)width;
+  v.height = (float)height;
+  return v;
+}
+
 static Texture fai_rl_texture(int64_t id, int64_t width, int64_t height, int64_t mipmaps, int64_t format) {
   Texture v;
   v.id = (unsigned int)id;
@@ -65,15 +74,6 @@ static Texture fai_rl_texture(int64_t id, int64_t width, int64_t height, int64_t
   v.height = (int)height;
   v.mipmaps = (int)mipmaps;
   v.format = (int)format;
-  return v;
-}
-
-static Rectangle fai_rl_rectangle(double x, double y, double width, double height) {
-  Rectangle v;
-  v.x = (float)x;
-  v.y = (float)y;
-  v.width = (float)width;
-  v.height = (float)height;
   return v;
 }
 
@@ -104,6 +104,13 @@ static Vector2 fai_rl_last_Vector2;
 
 FAI_RL_EXPORT double fai_rl_last_vector2_x(void) { return (double)fai_rl_last_Vector2.x; }
 FAI_RL_EXPORT double fai_rl_last_vector2_y(void) { return (double)fai_rl_last_Vector2.y; }
+
+static Rectangle fai_rl_last_Rectangle;
+
+FAI_RL_EXPORT double fai_rl_last_rectangle_x(void) { return (double)fai_rl_last_Rectangle.x; }
+FAI_RL_EXPORT double fai_rl_last_rectangle_y(void) { return (double)fai_rl_last_Rectangle.y; }
+FAI_RL_EXPORT double fai_rl_last_rectangle_width(void) { return (double)fai_rl_last_Rectangle.width; }
+FAI_RL_EXPORT double fai_rl_last_rectangle_height(void) { return (double)fai_rl_last_Rectangle.height; }
 
 static Image fai_rl_last_Image;
 
@@ -422,6 +429,246 @@ FAI_RL_EXPORT int64_t fai_rl_is_cursor_on_screen(void) { return IsCursorOnScreen
 
 FAI_RL_EXPORT void fai_rl_draw_rectangle(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t color) {
   DrawRectangle((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_pixel(int64_t pos_x, int64_t pos_y, int64_t color) { DrawPixel((int)pos_x, (int)pos_y, fai_rl_color(color)); }
+
+FAI_RL_EXPORT void fai_rl_draw_pixel_v(double position_x, double position_y, int64_t color) { DrawPixelV(fai_rl_vector2(position_x, position_y), fai_rl_color(color)); }
+
+FAI_RL_EXPORT void fai_rl_draw_line(int64_t start_pos_x, int64_t start_pos_y, int64_t end_pos_x, int64_t end_pos_y, int64_t color) {
+  DrawLine((int)start_pos_x, (int)start_pos_y, (int)end_pos_x, (int)end_pos_y, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_v(double start_pos_x, double start_pos_y, double end_pos_x, double end_pos_y, int64_t color) {
+  DrawLineV(fai_rl_vector2(start_pos_x, start_pos_y), fai_rl_vector2(end_pos_x, end_pos_y), fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_ex(double start_pos_x, double start_pos_y, double end_pos_x, double end_pos_y, double thick, int64_t color) {
+  DrawLineEx(fai_rl_vector2(start_pos_x, start_pos_y), fai_rl_vector2(end_pos_x, end_pos_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_bezier(double start_pos_x, double start_pos_y, double end_pos_x, double end_pos_y, double thick, int64_t color) {
+  DrawLineBezier(fai_rl_vector2(start_pos_x, start_pos_y), fai_rl_vector2(end_pos_x, end_pos_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_dashed(double start_pos_x, double start_pos_y, double end_pos_x, double end_pos_y, int64_t dash_size, int64_t space_size, int64_t color) {
+  DrawLineDashed(fai_rl_vector2(start_pos_x, start_pos_y), fai_rl_vector2(end_pos_x, end_pos_y), (int)dash_size, (int)space_size, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle(double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, int64_t color) {
+  DrawTriangle(fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_gradient(double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, int64_t c1, int64_t c2, int64_t c3) {
+  DrawTriangleGradient(fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(c1), fai_rl_color(c2), fai_rl_color(c3));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_lines(double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, int64_t color) {
+  DrawTriangleLines(fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_lines_ex(double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, double thick, int64_t color) {
+  DrawTriangleLinesEx(fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_v(double position_x, double position_y, double size_x, double size_y, int64_t color) {
+  DrawRectangleV(fai_rl_vector2(position_x, position_y), fai_rl_vector2(size_x, size_y), fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_rec(double rec_x, double rec_y, double rec_width, double rec_height, int64_t color) {
+  DrawRectangleRec(fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_pro(double rec_x, double rec_y, double rec_width, double rec_height, double origin_x, double origin_y, double rotation, int64_t color) {
+  DrawRectanglePro(fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), fai_rl_vector2(origin_x, origin_y), (float)rotation, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_gradient_v(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t top, int64_t bottom) {
+  DrawRectangleGradientV((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(top), fai_rl_color(bottom));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_gradient_h(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t left, int64_t right) {
+  DrawRectangleGradientH((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(left), fai_rl_color(right));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_gradient_ex(double rec_x, double rec_y, double rec_width, double rec_height, int64_t col1, int64_t col2, int64_t col3, int64_t col4) {
+  DrawRectangleGradientEx(fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), fai_rl_color(col1), fai_rl_color(col2), fai_rl_color(col3), fai_rl_color(col4));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_lines(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t color) {
+  DrawRectangleLines((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_lines_ex(double rec_x, double rec_y, double rec_width, double rec_height, double thick, int64_t color) {
+  DrawRectangleLinesEx(fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_rounded(double rec_x, double rec_y, double rec_width, double rec_height, double roundness, int64_t segments, int64_t color) {
+  DrawRectangleRounded(fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), (float)roundness, (int)segments, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_rounded_lines(double rec_x, double rec_y, double rec_width, double rec_height, double roundness, int64_t segments, int64_t color) {
+  DrawRectangleRoundedLines(fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), (float)roundness, (int)segments, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_rectangle_rounded_lines_ex(double rec_x, double rec_y, double rec_width, double rec_height, double roundness, int64_t segments, double thick, int64_t color) {
+  DrawRectangleRoundedLinesEx(fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), (float)roundness, (int)segments, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_poly(double center_x, double center_y, int64_t sides, double radius, double rotation, int64_t color) {
+  DrawPoly(fai_rl_vector2(center_x, center_y), (int)sides, (float)radius, (float)rotation, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_poly_lines(double center_x, double center_y, int64_t sides, double radius, double rotation, int64_t color) {
+  DrawPolyLines(fai_rl_vector2(center_x, center_y), (int)sides, (float)radius, (float)rotation, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_poly_lines_ex(double center_x, double center_y, int64_t sides, double radius, double rotation, double thick, int64_t color) {
+  DrawPolyLinesEx(fai_rl_vector2(center_x, center_y), (int)sides, (float)radius, (float)rotation, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle(int64_t center_x, int64_t center_y, double radius, int64_t color) {
+  DrawCircle((int)center_x, (int)center_y, (float)radius, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle_v(double center_x, double center_y, double radius, int64_t color) {
+  DrawCircleV(fai_rl_vector2(center_x, center_y), (float)radius, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle_gradient(double center_x, double center_y, double radius, int64_t inner, int64_t outer) {
+  DrawCircleGradient(fai_rl_vector2(center_x, center_y), (float)radius, fai_rl_color(inner), fai_rl_color(outer));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle_sector(double center_x, double center_y, double radius, double start_angle, double end_angle, int64_t segments, int64_t color) {
+  DrawCircleSector(fai_rl_vector2(center_x, center_y), (float)radius, (float)start_angle, (float)end_angle, (int)segments, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle_sector_lines(double center_x, double center_y, double radius, double start_angle, double end_angle, int64_t segments, int64_t color) {
+  DrawCircleSectorLines(fai_rl_vector2(center_x, center_y), (float)radius, (float)start_angle, (float)end_angle, (int)segments, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle_sector_lines_ex(double center_x, double center_y, double radius, double start_angle, double end_angle, int64_t segments, double thick, int64_t color) {
+  DrawCircleSectorLinesEx(fai_rl_vector2(center_x, center_y), (float)radius, (float)start_angle, (float)end_angle, (int)segments, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle_lines(int64_t center_x, int64_t center_y, double radius, int64_t color) {
+  DrawCircleLines((int)center_x, (int)center_y, (float)radius, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle_lines_v(double center_x, double center_y, double radius, int64_t color) {
+  DrawCircleLinesV(fai_rl_vector2(center_x, center_y), (float)radius, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_circle_lines_ex(double center_x, double center_y, double radius, double thick, int64_t color) {
+  DrawCircleLinesEx(fai_rl_vector2(center_x, center_y), (float)radius, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_ellipse(int64_t center_x, int64_t center_y, double radius_h, double radius_v, int64_t color) {
+  DrawEllipse((int)center_x, (int)center_y, (float)radius_h, (float)radius_v, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_ellipse_v(double center_x, double center_y, double radius_h, double radius_v, int64_t color) {
+  DrawEllipseV(fai_rl_vector2(center_x, center_y), (float)radius_h, (float)radius_v, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_ellipse_lines(int64_t center_x, int64_t center_y, double radius_h, double radius_v, int64_t color) {
+  DrawEllipseLines((int)center_x, (int)center_y, (float)radius_h, (float)radius_v, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_ellipse_lines_v(double center_x, double center_y, double radius_h, double radius_v, int64_t color) {
+  DrawEllipseLinesV(fai_rl_vector2(center_x, center_y), (float)radius_h, (float)radius_v, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_ellipse_lines_ex(double center_x, double center_y, double radius_h, double radius_v, double thick, int64_t color) {
+  DrawEllipseLinesEx(fai_rl_vector2(center_x, center_y), (float)radius_h, (float)radius_v, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_ring(double center_x, double center_y, double inner_radius, double outer_radius, double start_angle, double end_angle, int64_t segments, int64_t color) {
+  DrawRing(fai_rl_vector2(center_x, center_y), (float)inner_radius, (float)outer_radius, (float)start_angle, (float)end_angle, (int)segments, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_ring_lines(double center_x, double center_y, double inner_radius, double outer_radius, double start_angle, double end_angle, int64_t segments, int64_t color) {
+  DrawRingLines(fai_rl_vector2(center_x, center_y), (float)inner_radius, (float)outer_radius, (float)start_angle, (float)end_angle, (int)segments, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_ring_lines_ex(double center_x, double center_y, double inner_radius, double outer_radius, double start_angle, double end_angle, int64_t segments, double thick, int64_t color) {
+  DrawRingLinesEx(fai_rl_vector2(center_x, center_y), (float)inner_radius, (float)outer_radius, (float)start_angle, (float)end_angle, (int)segments, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_segment_linear(double p1_x, double p1_y, double p2_x, double p2_y, double thick, int64_t color) {
+  DrawSplineSegmentLinear(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_segment_basis(double p1_x, double p1_y, double p2_x, double p2_y, double p3_x, double p3_y, double p4_x, double p4_y, double thick, int64_t color) {
+  DrawSplineSegmentBasis(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y), fai_rl_vector2(p3_x, p3_y), fai_rl_vector2(p4_x, p4_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_segment_catmull_rom(double p1_x, double p1_y, double p2_x, double p2_y, double p3_x, double p3_y, double p4_x, double p4_y, double thick, int64_t color) {
+  DrawSplineSegmentCatmullRom(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y), fai_rl_vector2(p3_x, p3_y), fai_rl_vector2(p4_x, p4_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_segment_bezier_quadratic(double p1_x, double p1_y, double c2_x, double c2_y, double p3_x, double p3_y, double thick, int64_t color) {
+  DrawSplineSegmentBezierQuadratic(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(c2_x, c2_y), fai_rl_vector2(p3_x, p3_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_segment_bezier_cubic(double p1_x, double p1_y, double c2_x, double c2_y, double c3_x, double c3_y, double p4_x, double p4_y, double thick, int64_t color) {
+  DrawSplineSegmentBezierCubic(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(c2_x, c2_y), fai_rl_vector2(c3_x, c3_y), fai_rl_vector2(p4_x, p4_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_get_spline_point_linear(double start_pos_x, double start_pos_y, double end_pos_x, double end_pos_y, double t) {
+  fai_rl_last_Vector2 = GetSplinePointLinear(fai_rl_vector2(start_pos_x, start_pos_y), fai_rl_vector2(end_pos_x, end_pos_y), (float)t);
+}
+
+FAI_RL_EXPORT void fai_rl_get_spline_point_basis(double p1_x, double p1_y, double p2_x, double p2_y, double p3_x, double p3_y, double p4_x, double p4_y, double t) {
+  fai_rl_last_Vector2 = GetSplinePointBasis(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y), fai_rl_vector2(p3_x, p3_y), fai_rl_vector2(p4_x, p4_y), (float)t);
+}
+
+FAI_RL_EXPORT void fai_rl_get_spline_point_catmull_rom(double p1_x, double p1_y, double p2_x, double p2_y, double p3_x, double p3_y, double p4_x, double p4_y, double t) {
+  fai_rl_last_Vector2 = GetSplinePointCatmullRom(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y), fai_rl_vector2(p3_x, p3_y), fai_rl_vector2(p4_x, p4_y), (float)t);
+}
+
+FAI_RL_EXPORT void fai_rl_get_spline_point_bezier_quadratic(double p1_x, double p1_y, double c2_x, double c2_y, double p3_x, double p3_y, double t) {
+  fai_rl_last_Vector2 = GetSplinePointBezierQuadratic(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(c2_x, c2_y), fai_rl_vector2(p3_x, p3_y), (float)t);
+}
+
+FAI_RL_EXPORT void fai_rl_get_spline_point_bezier_cubic(double p1_x, double p1_y, double c2_x, double c2_y, double c3_x, double c3_y, double p4_x, double p4_y, double t) {
+  fai_rl_last_Vector2 = GetSplinePointBezierCubic(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(c2_x, c2_y), fai_rl_vector2(c3_x, c3_y), fai_rl_vector2(p4_x, p4_y), (float)t);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_recs(double rec1_x, double rec1_y, double rec1_width, double rec1_height, double rec2_x, double rec2_y, double rec2_width, double rec2_height) {
+  return CheckCollisionRecs(fai_rl_rectangle(rec1_x, rec1_y, rec1_width, rec1_height), fai_rl_rectangle(rec2_x, rec2_y, rec2_width, rec2_height)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_circles(double center1_x, double center1_y, double radius1, double center2_x, double center2_y, double radius2) {
+  return CheckCollisionCircles(fai_rl_vector2(center1_x, center1_y), (float)radius1, fai_rl_vector2(center2_x, center2_y), (float)radius2) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_circle_rec(double center_x, double center_y, double radius, double rec_x, double rec_y, double rec_width, double rec_height) {
+  return CheckCollisionCircleRec(fai_rl_vector2(center_x, center_y), (float)radius, fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_circle_line(double center_x, double center_y, double radius, double p1_x, double p1_y, double p2_x, double p2_y) {
+  return CheckCollisionCircleLine(fai_rl_vector2(center_x, center_y), (float)radius, fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_rec(double point_x, double point_y, double rec_x, double rec_y, double rec_width, double rec_height) {
+  return CheckCollisionPointRec(fai_rl_vector2(point_x, point_y), fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_circle(double point_x, double point_y, double center_x, double center_y, double radius) {
+  return CheckCollisionPointCircle(fai_rl_vector2(point_x, point_y), fai_rl_vector2(center_x, center_y), (float)radius) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_triangle(double point_x, double point_y, double p1_x, double p1_y, double p2_x, double p2_y, double p3_x, double p3_y) {
+  return CheckCollisionPointTriangle(fai_rl_vector2(point_x, point_y), fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y), fai_rl_vector2(p3_x, p3_y)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_line(double point_x, double point_y, double p1_x, double p1_y, double p2_x, double p2_y, int64_t threshold) {
+  return CheckCollisionPointLine(fai_rl_vector2(point_x, point_y), fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y), (int)threshold) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_get_collision_rec(double rec1_x, double rec1_y, double rec1_width, double rec1_height, double rec2_x, double rec2_y, double rec2_width, double rec2_height) {
+  fai_rl_last_Rectangle = GetCollisionRec(fai_rl_rectangle(rec1_x, rec1_y, rec1_width, rec1_height), fai_rl_rectangle(rec2_x, rec2_y, rec2_width, rec2_height));
 }
 
 // --- textures -----------------------------------------------------------

@@ -14,6 +14,23 @@ foreign "fai_rl_last_vector2_y" lastVector2YRaw : Unit -> Float / { Raylib.Graph
 internal readVector2 : Unit -> Vector2.Vector2 / { Raylib.Graphics }
 let readVector2 u = { x = lastVector2XRaw u, y = lastVector2YRaw u }
 
+foreign "fai_rl_last_rectangle_x" lastRectangleXRaw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_rectangle_y" lastRectangleYRaw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_rectangle_width" lastRectangleWidthRaw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_rectangle_height" lastRectangleHeightRaw : Unit -> Float / { Raylib.Graphics }
+
+/// The `Rectangle` in its slot, every leaf read at once.
+internal readRectangle : Unit -> Rectangle.Rectangle / { Raylib.Graphics }
+let readRectangle u = {
+  height = lastRectangleHeightRaw u,
+  width = lastRectangleWidthRaw u,
+  x = lastRectangleXRaw u,
+  y = lastRectangleYRaw u
+}
+
 foreign "fai_rl_last_image_data" lastImageDataRaw : Unit -> Int / { Raylib.Graphics }
 
 foreign "fai_rl_last_image_width" lastImageWidthRaw : Unit -> Int / { Raylib.Graphics }

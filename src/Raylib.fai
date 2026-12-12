@@ -17,12 +17,63 @@ public interface Graphics =
   beginMode2D : Camera2d.Camera2d -> Unit / { Graphics }
   beginScissorMode : Int -> Int -> Int -> Int -> Unit / { Graphics }
   beginTextureMode : RenderTexture.RenderTexture -> Unit / { Graphics }
+  checkCollisionCircleLine : Vector2.Vector2 -> Float -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
+  checkCollisionCircleRec : Vector2.Vector2 -> Float -> Rectangle.Rectangle -> Bool / { Graphics }
+  checkCollisionCircles : Vector2.Vector2 -> Float -> Vector2.Vector2 -> Float -> Bool / { Graphics }
+  checkCollisionPointCircle : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Bool / { Graphics }
+  checkCollisionPointLine : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Int -> Bool / { Graphics }
+  checkCollisionPointRec : Vector2.Vector2 -> Rectangle.Rectangle -> Bool / { Graphics }
+  checkCollisionPointTriangle : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
+  checkCollisionRecs : Rectangle.Rectangle -> Rectangle.Rectangle -> Bool / { Graphics }
   clearBackground : Color.Color -> Unit / { Graphics }
   clearWindowState : Config.Flags -> Unit / { Graphics }
   closeWindow : Unit -> Unit / { Graphics }
   disableCursor : Unit -> Unit / { Graphics }
   disableEventWaiting : Unit -> Unit / { Graphics }
+  drawCircle : Int -> Int -> Float -> Color.Color -> Unit / { Graphics }
+  drawCircleGradient : Vector2.Vector2 -> Float -> Color.Color -> Color.Color -> Unit / { Graphics }
+  drawCircleLines : Int -> Int -> Float -> Color.Color -> Unit / { Graphics }
+  drawCircleLinesEx : Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Graphics }
+  drawCircleLinesV : Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawCircleSector : Vector2.Vector2 -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Graphics }
+  drawCircleSectorLines : Vector2.Vector2 -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Graphics }
+  drawCircleSectorLinesEx : Vector2.Vector2 -> Float -> Float -> Float -> Int -> Float -> Color.Color -> Unit / { Graphics }
+  drawCircleV : Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawEllipse : Int -> Int -> Float -> Float -> Color.Color -> Unit / { Graphics }
+  drawEllipseLines : Int -> Int -> Float -> Float -> Color.Color -> Unit / { Graphics }
+  drawEllipseLinesEx : Vector2.Vector2 -> Float -> Float -> Float -> Color.Color -> Unit / { Graphics }
+  drawEllipseLinesV : Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Graphics }
+  drawEllipseV : Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Graphics }
+  drawLine : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
+  drawLineBezier : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawLineDashed : Vector2.Vector2 -> Vector2.Vector2 -> Int -> Int -> Color.Color -> Unit / { Graphics }
+  drawLineEx : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawLineV : Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawPixel : Int -> Int -> Color.Color -> Unit / { Graphics }
+  drawPixelV : Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawPoly : Vector2.Vector2 -> Int -> Float -> Float -> Color.Color -> Unit / { Graphics }
+  drawPolyLines : Vector2.Vector2 -> Int -> Float -> Float -> Color.Color -> Unit / { Graphics }
+  drawPolyLinesEx : Vector2.Vector2 -> Int -> Float -> Float -> Float -> Color.Color -> Unit / { Graphics }
   drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
+  drawRectangleGradientEx : Rectangle.Rectangle -> Color.Color -> Color.Color -> Color.Color -> Color.Color -> Unit / { Graphics }
+  drawRectangleGradientH : Int -> Int -> Int -> Int -> Color.Color -> Color.Color -> Unit / { Graphics }
+  drawRectangleGradientV : Int -> Int -> Int -> Int -> Color.Color -> Color.Color -> Unit / { Graphics }
+  drawRectangleLines : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
+  drawRectangleLinesEx : Rectangle.Rectangle -> Float -> Color.Color -> Unit / { Graphics }
+  drawRectanglePro : Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawRectangleRec : Rectangle.Rectangle -> Color.Color -> Unit / { Graphics }
+  drawRectangleRounded : Rectangle.Rectangle -> Float -> Int -> Color.Color -> Unit / { Graphics }
+  drawRectangleRoundedLines : Rectangle.Rectangle -> Float -> Int -> Color.Color -> Unit / { Graphics }
+  drawRectangleRoundedLinesEx : Rectangle.Rectangle -> Float -> Int -> Float -> Color.Color -> Unit / { Graphics }
+  drawRectangleV : Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawRing : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Graphics }
+  drawRingLines : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Graphics }
+  drawRingLinesEx : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineSegmentBasis : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineSegmentBezierCubic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineSegmentBezierQuadratic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineSegmentCatmullRom : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineSegmentLinear : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
   drawTexture : Texture.Texture -> Int -> Int -> Color.Color -> Unit / { Graphics }
   drawTextureEx : Texture.Texture -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Graphics }
@@ -30,6 +81,10 @@ public interface Graphics =
   drawTexturePro : Texture.Texture -> Rectangle.Rectangle -> Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawTextureRec : Texture.Texture -> Rectangle.Rectangle -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTextureV : Texture.Texture -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangle : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleGradient : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Color.Color -> Color.Color -> Unit / { Graphics }
+  drawTriangleLines : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleLinesEx : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   enableCursor : Unit -> Unit / { Graphics }
   enableEventWaiting : Unit -> Unit / { Graphics }
   endBlendMode : Unit -> Unit / { Graphics }
@@ -44,6 +99,7 @@ public interface Graphics =
   getCharPressed : Unit -> Option Char / { Graphics }
   getClipboardImage : Unit -> Image.Image / { Graphics }
   getClipboardText : Unit -> String / { Graphics }
+  getCollisionRec : Rectangle.Rectangle -> Rectangle.Rectangle -> Rectangle.Rectangle / { Graphics }
   getFps : Unit -> Int / { Graphics }
   getFrameTime : Unit -> Float / { Graphics }
   getGamepadAxisCount : Int -> Int / { Graphics }
@@ -67,6 +123,11 @@ public interface Graphics =
   getScreenHeight : Unit -> Int / { Graphics }
   getScreenToWorld2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Graphics }
   getScreenWidth : Unit -> Int / { Graphics }
+  getSplinePointBasis : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
+  getSplinePointBezierCubic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
+  getSplinePointBezierQuadratic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
+  getSplinePointCatmullRom : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
+  getSplinePointLinear : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
   getTime : Unit -> Float / { Graphics }
   getTouchPointCount : Unit -> Int / { Graphics }
   getTouchPointId : Int -> Int / { Graphics }
@@ -161,12 +222,63 @@ let native = { Graphics with
   beginMode2D camera = Drawing.beginMode2D camera,
   beginScissorMode x y width height = Drawing.beginScissorMode x y width height,
   beginTextureMode target = Drawing.beginTextureMode target,
+  checkCollisionCircleLine center radius p1 p2 = Shapes.checkCollisionCircleLine center radius p1 p2,
+  checkCollisionCircleRec center radius rec = Shapes.checkCollisionCircleRec center radius rec,
+  checkCollisionCircles center1 radius1 center2 radius2 = Shapes.checkCollisionCircles center1 radius1 center2 radius2,
+  checkCollisionPointCircle point center radius = Shapes.checkCollisionPointCircle point center radius,
+  checkCollisionPointLine point p1 p2 threshold = Shapes.checkCollisionPointLine point p1 p2 threshold,
+  checkCollisionPointRec point rec = Shapes.checkCollisionPointRec point rec,
+  checkCollisionPointTriangle point p1 p2 p3 = Shapes.checkCollisionPointTriangle point p1 p2 p3,
+  checkCollisionRecs rec1 rec2 = Shapes.checkCollisionRecs rec1 rec2,
   clearBackground color = Drawing.clearBackground color,
   clearWindowState flags = Window.clearWindowState flags,
   closeWindow u = Window.closeWindow u,
   disableCursor u = Input.disableCursor u,
   disableEventWaiting u = Window.disableEventWaiting u,
+  drawCircle centerX centerY radius color = Shapes.drawCircle centerX centerY radius color,
+  drawCircleGradient center radius inner outer = Shapes.drawCircleGradient center radius inner outer,
+  drawCircleLines centerX centerY radius color = Shapes.drawCircleLines centerX centerY radius color,
+  drawCircleLinesEx center radius thick color = Shapes.drawCircleLinesEx center radius thick color,
+  drawCircleLinesV center radius color = Shapes.drawCircleLinesV center radius color,
+  drawCircleSector center radius startAngle endAngle segments color = Shapes.drawCircleSector center radius startAngle endAngle segments color,
+  drawCircleSectorLines center radius startAngle endAngle segments color = Shapes.drawCircleSectorLines center radius startAngle endAngle segments color,
+  drawCircleSectorLinesEx center radius startAngle endAngle segments thick color = Shapes.drawCircleSectorLinesEx center radius startAngle endAngle segments thick color,
+  drawCircleV center radius color = Shapes.drawCircleV center radius color,
+  drawEllipse centerX centerY radiusH radiusV color = Shapes.drawEllipse centerX centerY radiusH radiusV color,
+  drawEllipseLines centerX centerY radiusH radiusV color = Shapes.drawEllipseLines centerX centerY radiusH radiusV color,
+  drawEllipseLinesEx center radiusH radiusV thick color = Shapes.drawEllipseLinesEx center radiusH radiusV thick color,
+  drawEllipseLinesV center radiusH radiusV color = Shapes.drawEllipseLinesV center radiusH radiusV color,
+  drawEllipseV center radiusH radiusV color = Shapes.drawEllipseV center radiusH radiusV color,
+  drawLine startPosX startPosY endPosX endPosY color = Shapes.drawLine startPosX startPosY endPosX endPosY color,
+  drawLineBezier startPos endPos thick color = Shapes.drawLineBezier startPos endPos thick color,
+  drawLineDashed startPos endPos dashSize spaceSize color = Shapes.drawLineDashed startPos endPos dashSize spaceSize color,
+  drawLineEx startPos endPos thick color = Shapes.drawLineEx startPos endPos thick color,
+  drawLineV startPos endPos color = Shapes.drawLineV startPos endPos color,
+  drawPixel posX posY color = Shapes.drawPixel posX posY color,
+  drawPixelV position color = Shapes.drawPixelV position color,
+  drawPoly center sides radius rotation color = Shapes.drawPoly center sides radius rotation color,
+  drawPolyLines center sides radius rotation color = Shapes.drawPolyLines center sides radius rotation color,
+  drawPolyLinesEx center sides radius rotation thick color = Shapes.drawPolyLinesEx center sides radius rotation thick color,
   drawRectangle posX posY width height color = Shapes.drawRectangle posX posY width height color,
+  drawRectangleGradientEx rec col1 col2 col3 col4 = Shapes.drawRectangleGradientEx rec col1 col2 col3 col4,
+  drawRectangleGradientH posX posY width height left right = Shapes.drawRectangleGradientH posX posY width height left right,
+  drawRectangleGradientV posX posY width height top bottom = Shapes.drawRectangleGradientV posX posY width height top bottom,
+  drawRectangleLines posX posY width height color = Shapes.drawRectangleLines posX posY width height color,
+  drawRectangleLinesEx rec thick color = Shapes.drawRectangleLinesEx rec thick color,
+  drawRectanglePro rec origin rotation color = Shapes.drawRectanglePro rec origin rotation color,
+  drawRectangleRec rec color = Shapes.drawRectangleRec rec color,
+  drawRectangleRounded rec roundness segments color = Shapes.drawRectangleRounded rec roundness segments color,
+  drawRectangleRoundedLines rec roundness segments color = Shapes.drawRectangleRoundedLines rec roundness segments color,
+  drawRectangleRoundedLinesEx rec roundness segments thick color = Shapes.drawRectangleRoundedLinesEx rec roundness segments thick color,
+  drawRectangleV position size color = Shapes.drawRectangleV position size color,
+  drawRing center innerRadius outerRadius startAngle endAngle segments color = Shapes.drawRing center innerRadius outerRadius startAngle endAngle segments color,
+  drawRingLines center innerRadius outerRadius startAngle endAngle segments color = Shapes.drawRingLines center innerRadius outerRadius startAngle endAngle segments color,
+  drawRingLinesEx center innerRadius outerRadius startAngle endAngle segments thick color = Shapes.drawRingLinesEx center innerRadius outerRadius startAngle endAngle segments thick color,
+  drawSplineSegmentBasis p1 p2 p3 p4 thick color = Shapes.drawSplineSegmentBasis p1 p2 p3 p4 thick color,
+  drawSplineSegmentBezierCubic p1 c2 c3 p4 thick color = Shapes.drawSplineSegmentBezierCubic p1 c2 c3 p4 thick color,
+  drawSplineSegmentBezierQuadratic p1 c2 p3 thick color = Shapes.drawSplineSegmentBezierQuadratic p1 c2 p3 thick color,
+  drawSplineSegmentCatmullRom p1 p2 p3 p4 thick color = Shapes.drawSplineSegmentCatmullRom p1 p2 p3 p4 thick color,
+  drawSplineSegmentLinear p1 p2 thick color = Shapes.drawSplineSegmentLinear p1 p2 thick color,
   drawText text posX posY fontSize color = Text.drawText text posX posY fontSize color,
   drawTexture texture posX posY tint = Textures.drawTexture texture posX posY tint,
   drawTextureEx texture position rotation scale tint = Textures.drawTextureEx texture position rotation scale tint,
@@ -174,6 +286,10 @@ let native = { Graphics with
   drawTexturePro texture srcrec dstrec origin rotation tint = Textures.drawTexturePro texture srcrec dstrec origin rotation tint,
   drawTextureRec texture rec position tint = Textures.drawTextureRec texture rec position tint,
   drawTextureV texture position tint = Textures.drawTextureV texture position tint,
+  drawTriangle v1 v2 v3 color = Shapes.drawTriangle v1 v2 v3 color,
+  drawTriangleGradient v1 v2 v3 c1 c2 c3 = Shapes.drawTriangleGradient v1 v2 v3 c1 c2 c3,
+  drawTriangleLines v1 v2 v3 color = Shapes.drawTriangleLines v1 v2 v3 color,
+  drawTriangleLinesEx v1 v2 v3 thick color = Shapes.drawTriangleLinesEx v1 v2 v3 thick color,
   enableCursor u = Input.enableCursor u,
   enableEventWaiting u = Window.enableEventWaiting u,
   endBlendMode u = Drawing.endBlendMode u,
@@ -188,6 +304,7 @@ let native = { Graphics with
   getCharPressed u = Input.getCharPressed u,
   getClipboardImage u = Textures.getClipboardImage u,
   getClipboardText u = Window.getClipboardText u,
+  getCollisionRec rec1 rec2 = Shapes.getCollisionRec rec1 rec2,
   getFps u = Timing.getFps u,
   getFrameTime u = Timing.getFrameTime u,
   getGamepadAxisCount gamepad = Input.getGamepadAxisCount gamepad,
@@ -211,6 +328,11 @@ let native = { Graphics with
   getScreenHeight u = Window.getScreenHeight u,
   getScreenToWorld2D position camera = Drawing.getScreenToWorld2D position camera,
   getScreenWidth u = Window.getScreenWidth u,
+  getSplinePointBasis p1 p2 p3 p4 t = Shapes.getSplinePointBasis p1 p2 p3 p4 t,
+  getSplinePointBezierCubic p1 c2 c3 p4 t = Shapes.getSplinePointBezierCubic p1 c2 c3 p4 t,
+  getSplinePointBezierQuadratic p1 c2 p3 t = Shapes.getSplinePointBezierQuadratic p1 c2 p3 t,
+  getSplinePointCatmullRom p1 p2 p3 p4 t = Shapes.getSplinePointCatmullRom p1 p2 p3 p4 t,
+  getSplinePointLinear startPos endPos t = Shapes.getSplinePointLinear startPos endPos t,
   getTime u = Timing.getTime u,
   getTouchPointCount u = Input.getTouchPointCount u,
   getTouchPointId index = Input.getTouchPointId index,
