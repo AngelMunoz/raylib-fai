@@ -27,17 +27,28 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 
 | Piece | State |
 |---|---|
-| `fai.toml` | library `raylib-fai` 0.1.0, `fai-version = "^0.1.0"`, `test-dir`, one executable `hello-world`, native requirements for `windows/aarch64` |
+| `fai.toml` | library `raylib-fai` 0.1.0, `fai-version = "^0.1.0"`, `test-dir`, one executable `hello-world`, native requirements for `windows/aarch64`; the workspace root, with `tools/rltool` as its member |
 | `shim/raylib_fai_shim.c` | 14 exports: window (4), drawing and timing (5), keyboard (2), shapes (2), text (1) |
-| `src/Raylib.fai` | the `Graphics` interface (14 methods) and the instance `native` |
-| `src/Color.fai` | opaque `Color`, `make`, `rgba`, four named colors, two contracts |
-| `examples/HelloWorld.fai` | opens a window, draws 120 frames, closes |
+| `src/Raylib.fai` | the `Graphics` interface (14 methods) and the instance `native`; `isKeyPressed` and `setExitKey` take `Key.Key` and `setTraceLogLevel` takes `LogType.LogType`; the generated `version` region |
+| `src/Color.fai` | opaque `Color`, `make`, `rgba`, and the 26 named colors of the header in the generated `named colors` region |
+| `src/Key.fai` and ten siblings | generated from the header: the enumeration unions `Key`, `MouseButton`, `GamepadButton`, `GamepadAxis`, `LogType`, `BlendMode`, `MouseCursor`, `PixelFormat`, `TextureFilter`, `TextureWrap` and `NPatchLayout`, each with `toInt` and `fromInt` |
+| `src/Config.fai` | generated: the `ConfigFlags` set as opaque `Flags` with `none`, one value per flag, `combine`, `all`, `contains` and `toInt` |
+| `tools/rltool` | the generator, in Fai: `Cli`, `Host`, `Commands` and `FakeHost` around the pure core (`Header` over `Model`, `Text` and `Naming`; `Tables`, `Emit`, `Files`, `Gen`). Commands: `help`, `version`, `header`, `gen`, `gen --check` |
+| `third-party/raylib/raylib.h` | the vendored 6.2 header the generator reads, with its zlib license |
+| `examples/HelloWorld.fai` | opens a window, draws 120 frames, closes; sets `LogType.Warning` and `Key.Escape` |
 | `tests/ColorSpec.fai` | three named cases |
-| `tools/` | `fetch-raylib.ps1`, `build-shim.ps1`, `build-exe.ps1`, `vsenv.ps1` |
+| `tests/GeneratedSpec.fai` | fourteen named cases, one per generated module and region |
+| `tools/` | `fetch-raylib.ps1`, `build-shim.ps1`, `build-exe.ps1`, `vsenv.ps1`, until P7 |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
-- `fai check`, `fai fmt` and `fai test` are clean; five tests pass.
+- `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
+  for the tool: the six named suites pass, and so does every `example` and
+  `forall` of the generated modules.
+- `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
+  reports a hand-made change as `error: drift: <path>`.
+- `fai run -C . --no-daemon --bin hello-world` draws the same 120 frames and
+  exits 0 with the typed `Key` and `LogType` methods.
 - `fai run -C . --no-daemon` (JIT) loads the shim DLL, opens the window, draws
   120 frames and exits 0 in about 2.7 s.
 - `tools\build-exe.ps1` (AOT) links the shim's import library. The executable,
@@ -47,8 +58,10 @@ Verified with the installed `fai 0.1.0` on the reference machine:
 
 ### 2.2 Not built
 
-Every other raylib function, every other target, and the generator. Section 12
-is the plan: each phase lists what it delivers and how it is verified.
+Every other raylib function, every other target, and the function side of the
+generator: the records, the allowlist and overrides, the generated C shim and
+the area modules. Section 12 is the plan: each phase lists what it delivers and
+how it is verified.
 
 ## 3. Environment
 
@@ -460,6 +473,12 @@ Each of these cost a debugging round; all are verified.
   file makes the suite `Test.Suite Test.Context { FileSystem }`, and a test
   worker's working directory is the directory given to `fai test`, so a test
   that reads a repository file runs from the repository root.
+- **A fake `Host` lives in `src`, never in a test module.** A `Host`-typed
+  binding defined in a test file and used by more than one test (or twice in
+  one) crashes `fai test` with `Fixpoint iteration doesn't support accumulated
+  values`, and `fai check` does not type-check test modules, so nothing else is
+  reported. The same binding in a `src` module (rltool's `FakeHost`) is used
+  freely by tests.
 - **The formatter wraps two things and nothing else.** It sorts record fields
   and puts one constructor, match arm or list element per line when the line
   would pass 100 columns. Beyond that: a `let` line over 100 columns puts its
@@ -469,6 +488,16 @@ Each of these cost a debugging round; all are verified.
   binding with no blank line, and a `//` block directly above a `///` doc
   comment stays glued to it. The generator writes that shape (9.3), so
   `fai fmt --check` holds after a regeneration.
+- **A region needs code after it, and its body ends with one empty line.**
+  `fai fmt` glues a closing marker onto the declaration above it when only
+  comments or the end of the file follow (at the end of a file it becomes a
+  trailing comment on the last line), so `src/Color.fai` keeps `rgba` below its
+  region. It removes the empty line between a region's header comment and the
+  first `///` doc, and the one between a closing marker and the `///` doc that
+  follows; it keeps one empty line before the closing marker. So a generated
+  body starts with its comment glued to the first doc and ends with one empty
+  line. It also merges comment blocks a blank line apart, so a hand-written
+  comment above an opening marker joins the module comment above it.
 - Run `fai fmt` after edits; the formatter owns the layout.
 - **Verify with the compiler, not by reading.** `fai query api <Module>` lists a
   project or dependency module with signatures and contracts;
@@ -601,7 +630,10 @@ misspelled one is an error.
 | `src/Color.fai` | the named colors between marker comments |
 
 A generated file is rewritten whole and starts with a "do not edit" line. A
-region is the text between its two marker lines, which stay. `fai fmt` is run
+region is the text between its two marker lines, which stay. Its body is its
+lines each with their line end, so a body ending in `\n` adds no empty line of
+its own; the emitters end a body with one empty line because that is the shape
+`fai fmt` keeps (7.6). `fai fmt` is run
 after a regeneration; the emitter writes the shape it keeps. The hand-written
 `shim/raylib_fai_shim.h` holds the export macro and the text and color helpers.
 

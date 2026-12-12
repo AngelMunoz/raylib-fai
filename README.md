@@ -6,9 +6,10 @@ implemented over a small C shim.
 
 **Status: a verified vertical slice.** Fourteen raylib functions (window, drawing,
 timing, keyboard, rectangles, text) work through both run paths of `fai 0.1.0` on
-Windows on ARM. Everything else is specified, not built. Read [SPEC.md](SPEC.md)
-before changing anything; it holds the design, the verified facts, the scope and
-the work breakdown.
+Windows on ARM, and the enumerations, the named colors and the version are
+generated from `raylib.h`. Everything else is specified, not built. Read
+[SPEC.md](SPEC.md) before changing anything; it holds the design, the verified
+facts, the scope and the work breakdown.
 
 ```fai
 // examples/HelloWorld.fai
@@ -33,14 +34,31 @@ tools\build-exe.ps1      # AOT: fai build inside the MSVC environment, exe besid
 
 `fai check`, `fai fmt` and `fai test` need no native artifacts.
 
+### Generated code
+
+`tools/rltool` is the generator, written in Fai. It reads the vendored
+`third-party/raylib/raylib.h` and writes the enumeration modules (`src/Key.fai`,
+`src/LogType.fai`, …), `src/Config.fai`, and the marked regions of `src/Color.fai`
+and `src/Raylib.fai`:
+
+```powershell
+fai run -C . -p rltool --no-daemon -- gen          # rewrite what differs, then: fai fmt -C .
+fai run -C . -p rltool --no-daemon -- gen --check  # writes nothing; `ok`, or one `error: drift: <path>` per stale file
+```
+
+A Fai program cannot set an exit code, so every `rltool` command ends with one
+line, `ok` or `failed`.
+
 ## Layout
 
 | Path | What |
 |---|---|
 | `src/Raylib.fai` | the `Graphics` capability interface and its native instance |
-| `src/Color.fai` | the `Color` type |
+| `src/Color.fai` | the `Color` type and its generated named colors |
+| `src/<Enum>.fai` | generated enumeration unions (`Key`, `LogType`, …) and the `Config` flag set |
 | `shim/raylib_fai_shim.c` | the C shim between Fai's marshalled ABI and raylib |
 | `tools/` | fetch raylib, build the shim, build an executable inside the MSVC environment |
+| `tools/rltool/` | the generator and tooling, a Fai workspace member |
 | `examples/` | package executables (declared in `fai.toml`) |
 | `tests/` | named test suites for the pure Fai side |
 | `native/` | fetched and built artifacts; not committed |

@@ -1,0 +1,66 @@
+module FakeHost
+
+import errorhandling.Results as Results
+
+// An in-memory `Host` for the command tests. It lives in `src` on purpose: a
+// `Host` value defined in a test module and used by more than one test crashes
+// the compiler with `Fixpoint iteration does not support accumulated values`
+// instead of failing a test (SPEC.md, 7.6).
+/// The files a fake host holds, as path and content pairs.
+public type Files = List (String * String)
+
+/// The content of `path` in `files`: `Ok (Some text)`, `Ok None` when the file is absent.
+public lookup : Files -> String -> Result (Option String) String
+let lookup files path = Ok (Option.map contentOf (List.find (holdsPath path) files))
+example: lookup [("a", "one"), ("b", "two")] "b" = Ok (Some "two")
+example: lookup [("a", "one")] "c" = Ok None
+
+/// A host over `files`. A read of a missing file is the error `no file <path>`;
+/// a write succeeds and is forgotten.
+public fake : Files -> Host.Host { }
+let fake files = {
+  fileExists = existsIn files,
+  print = fun _ -> (),
+  printError = fun _ -> (),
+  readFile = readIn files,
+  removeFile = fun _ -> Ok (),
+  writeFile = fun _ _ -> Ok ()
+}
+
+/// A host over `files` whose `writeFile` reports `wrote <path>` instead of writing, so a test sees every file a command writes.
+public reportingWrites : Files -> Host.Host { }
+let reportingWrites files = {
+  fileExists = existsIn files,
+  print = fun _ -> (),
+  printError = fun _ -> (),
+  readFile = readIn files,
+  removeFile = fun _ -> Ok (),
+  writeFile = fun path _ -> Err ("wrote " ++ path)
+}
+
+// Whether `pair` is the entry for `path`.
+holdsPath : String -> String * String -> Bool
+let holdsPath path pair =
+  match pair with
+  | (name, _) -> name = path
+
+// The content of one entry.
+contentOf : String * String -> String
+let contentOf pair =
+  match pair with
+  | (_, content) -> content
+
+// The `fileExists` of both fake hosts: whether the fake holds the file.
+existsIn : Files -> String -> Result Bool String
+let existsIn files path = Results.map Option.isSome (lookup files path)
+
+// The `readFile` of both fake hosts: the content, or `no file <path>`.
+readIn : Files -> String -> Result String String
+let readIn files path = Results.bind (fileAt path) (lookup files path)
+
+// The read result for `path`: its content when the fake holds it, otherwise the error.
+fileAt : String -> Option String -> Result String String
+let fileAt path maybe =
+  match maybe with
+  | Some text -> Ok text
+  | None -> Err ("no file " ++ path)

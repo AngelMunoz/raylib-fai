@@ -1,0 +1,205 @@
+module Gen
+
+import errorhandling.Results as Results
+import errorhandling.Traverse as Traverse
+
+// The pure plan of a `gen` run: the outputs for a parsed header, and which of
+// them differ from the files on disk. Only `Commands` touches the host.
+/// One file `gen` has to write, with the whole content it must have.
+public type Change = { content : String, path : String }
+
+/// Everything `gen` owns for `header`, in the order it is written: one file per
+/// bound enumeration of `Tables.enums` (`src/<module>.fai`), then the `named
+/// colors` region of `src/Color.fai`, then the `version` region of
+/// `src/Raylib.fai`. A bound enumeration the header lacks is one error, `the
+/// header has no enumeration <raylib>`; every such problem is reported, in
+/// table order, together with the emitter's own errors.
+public outputs : String -> Model.Header -> Result (List Files.Output) (List String)
+let outputs version header =
+  Traverse.traverseResultA (tableOutput version header) Tables.enums |> Results.map (appendRegions version header)
+example: showPlan (outputs "6.2" fullHeader) = Ok [
+  "file src/Key.fai module Key",
+  "file src/MouseButton.fai module MouseButton",
+  "file src/GamepadButton.fai module GamepadButton",
+  "file src/GamepadAxis.fai module GamepadAxis",
+  "file src/LogType.fai module LogType",
+  "file src/BlendMode.fai module BlendMode",
+  "file src/MouseCursor.fai module MouseCursor",
+  "file src/PixelFormat.fai module PixelFormat",
+  "file src/TextureFilter.fai module TextureFilter",
+  "file src/TextureWrap.fai module TextureWrap",
+  "file src/NPatchLayout.fai module NPatchLayout",
+  "file src/Config.fai module Config",
+  "region named colors src/Color.fai",
+  "region version src/Raylib.fai"
+]
+example: showPlan (outputs "6.2" headerWithoutFlags) = Err [
+  "the header has no enumeration ConfigFlags"
+]
+
+/// The files of `outputs` that differ from what `read` returns for their paths,
+/// in the order of `outputs`. `Ok None` says a file does not exist: a file
+/// written whole is then new, and a region has nowhere to go (`no file <path>`
+/// for the region '<marker>'`). Every problem is reported at once: a reader
+/// error as it is, a marker problem as `Files.replaceRegion` gives it.
+public decide : List Files.Output -> (String -> Result (Option String) String / 'e) -> Result (List Change) (List String) / 'e
+let decide planned read =
+  Traverse.traverseResultA (outputChange read) planned |> Results.map List.concat
+
+/// The outcome of `gen --check`: `Ok` when nothing differs, otherwise one
+/// `drift: <path>` per differing file, in order.
+public check : List Change -> Result String (List String)
+let check changes =
+  if List.isEmpty changes then
+    Ok "generated files are up to date"
+  else
+    Err (List.map driftOf changes)
+example: check [] = Ok "generated files are up to date"
+example: check [{ content = "module Key", path = "src/Key.fai" }] = Err ["drift: src/Key.fai"]
+
+/// The outcome of a write run: `wrote <n> file(s)`, or `nothing to do` for `0`.
+public wrote : Int -> String
+let wrote count =
+  if count = 0 then "nothing to do" else "wrote " ++ Int.toString count ++ " file(s)"
+example: wrote 0 = "nothing to do"
+example: wrote 1 = "wrote 1 file(s)"
+example: wrote 2 = "wrote 2 file(s)"
+
+// One table row's output: the whole file for its enumeration, or the error when
+// the header lacks it.
+tableOutput : String -> Model.Header -> Tables.EnumTable -> Result Files.Output String
+let tableOutput version header table =
+  Results.ofOption ("the header has no enumeration " ++ table.raylib) (findEnumeration table.raylib header.enums) |> Results.bind (fun enum ->
+    emitText version table enum) |> Results.map (wholeFile table)
+
+// The enumeration named `name` in a header's list; `None` when there is none.
+findEnumeration : String -> List Model.Enum -> Option Model.Enum
+let findEnumeration name enums = List.find (fun item -> item.name = name) enums
+
+// The module text for one row and its enumeration, chosen by the row's kind.
+emitText : String -> Tables.EnumTable -> Model.Enum -> Result String String
+let emitText version table enum =
+  match table.kind with
+  | Tables.Union -> Emit.unionModule version table enum
+  | Tables.Flags -> Emit.flagsModule version table enum
+
+// A module text as the whole file at the row's path.
+wholeFile : Tables.EnumTable -> String -> Files.Output
+let wholeFile table content = Files.File {
+  content = content,
+  path = "src/" ++ table.faiModule ++ ".fai"
+}
+
+// The two regions appended to the enumeration files: the named colors of
+// `src/Color.fai` and the version of `src/Raylib.fai`.
+appendRegions : String -> Model.Header -> List Files.Output -> List Files.Output
+let appendRegions version header files = List.append files [
+  Files.Region {
+    body = Emit.colorsRegion version header.colors,
+    marker = "named colors",
+    path = "src/Color.fai"
+  },
+  Files.Region { body = Emit.versionRegion version, marker = "version", path = "src/Raylib.fai" }
+]
+
+// One output's changes: none or one, with at most one problem, by its constructor.
+outputChange : (String -> Result (Option String) String / 'e) -> Files.Output -> Result (List Change) String / 'e
+let outputChange read output =
+  match output with
+  | Files.File file -> fileChange read file
+  | Files.Region region -> regionChange read region
+
+// A whole file's change: none when the disk already holds this text, otherwise
+// one change with the planned content (a missing file is new).
+fileChange : (String -> Result (Option String) String / 'e) -> { content : String, path : String } -> Result (List Change) String / 'e
+let fileChange read file =
+  read file.path |> Results.map (fun current ->
+    if holdsText current file.content then [] else [{ content = file.content, path = file.path }])
+
+// Whether `current` is the text already on disk for `content`.
+holdsText : Option String -> String -> Bool
+let holdsText current content =
+  match current with
+  | Some text -> text = content
+  | None -> false
+
+// A region's change: read the file, then replace the region in it.
+regionChange : (String -> Result (Option String) String / 'e) -> { body : String, marker : String, path : String } -> Result (List Change) String / 'e
+let regionChange read region = read region.path |> Results.bind (regionChangeOn region)
+
+// The region step once the disk text is known: `no file <path> for the region
+// '<marker>'` when there is none, otherwise the replacement.
+regionChangeOn : { body : String, marker : String, path : String } -> Option String -> Result (List Change) String
+let regionChangeOn region current =
+  match current with
+  | None -> Err ("no file " ++ region.path ++ " for the region '" ++ region.marker ++ "'")
+  | Some text -> replacedChange region text
+
+// The change for a region over the disk text: none when the replacement leaves
+// the text as it is, otherwise one change with the whole new file.
+replacedChange : { body : String, marker : String, path : String } -> String -> Result (List Change) String
+let replacedChange region text =
+  Files.replaceRegion region.marker region.body text |> Results.map (fun replaced ->
+    if replaced = text then [] else [{ content = replaced, path = region.path }])
+
+// One drift line naming the change's path.
+driftOf : Change -> String
+let driftOf change = "drift: " ++ change.path
+
+// One output as text, so examples can speak of a plan: a whole file as its path
+// and first line, a region as its marker and path.
+showOutput : Files.Output -> String
+let showOutput output =
+  match output with
+  | Files.File file -> "file " ++ file.path ++ " " ++ firstLine file.content
+  | Files.Region region -> "region " ++ region.marker ++ " " ++ region.path
+
+// The text up to its first line end.
+firstLine : String -> String
+let firstLine text =
+  match String.split "\n" text with
+  | line :: _ -> line
+  | [] -> ""
+
+// A plan result as its shown outputs, or its errors.
+showPlan : Result (List Files.Output) (List String) -> Result (List String) (List String)
+let showPlan plan = Results.map (fun planned -> List.map showOutput planned) plan
+
+// A hand-made header with every bound enumeration, one member each, and one
+// color: the plan for it has all fourteen outputs.
+fullHeader : Model.Header
+let fullHeader = {
+  aliases = [],
+  callbacks = [],
+  colors = [{ name = "RAYWHITE", value = { a = 255, b = 245, g = 245, r = 245 } }],
+  decls = [],
+  enums = [
+    { members = [{ name = "KEY_ESCAPE", value = 256 }], name = "KeyboardKey" },
+    { members = [{ name = "MOUSE_BUTTON_LEFT", value = 0 }], name = "MouseButton" },
+    { members = [{ name = "GAMEPAD_BUTTON_LEFT_FACE_UP", value = 0 }], name = "GamepadButton" },
+    { members = [{ name = "GAMEPAD_AXIS_LEFT_X", value = 0 }], name = "GamepadAxis" },
+    { members = [{ name = "LOG_NONE", value = 0 }], name = "TraceLogLevel" },
+    { members = [{ name = "BLEND_ALPHA", value = 0 }], name = "BlendMode" },
+    { members = [{ name = "MOUSE_CURSOR_DEFAULT", value = 0 }], name = "MouseCursor" },
+    {
+      members = [{ name = "PIXELFORMAT_UNCOMPRESSED_GRAYSCALE", value = 1 }],
+      name = "PixelFormat"
+    },
+    { members = [{ name = "TEXTURE_FILTER_POINT", value = 0 }], name = "TextureFilter" },
+    { members = [{ name = "TEXTURE_WRAP_REPEAT", value = 0 }], name = "TextureWrap" },
+    { members = [{ name = "NPATCH_NINE_PATCH", value = 0 }], name = "NPatchLayout" },
+    { members = [{ name = "FLAG_VSYNC_HINT", value = 64 }], name = "ConfigFlags" }
+  ],
+  structs = [],
+  version = "6.2"
+}
+
+// The full header without `ConfigFlags`, so exactly one row is an error.
+headerWithoutFlags : Model.Header
+let headerWithoutFlags = { fullHeader with
+  enums = List.filter (isNotNamed "ConfigFlags") fullHeader.enums
+}
+
+// Whether an enumeration is not named `name`.
+isNotNamed : String -> Model.Enum -> Bool
+let isNotNamed name item = item.name <> name

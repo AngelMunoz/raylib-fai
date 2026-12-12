@@ -26,8 +26,8 @@ let go r frames =
 public main : AppRuntime -> Unit / { Console, Raylib.Graphics }
 let main r =
   let _ = r.console.writeLine "raylib-fai: opening a window"
-  let _ = r.raylib.setTraceLogLevel 4
+  let _ = r.raylib.setTraceLogLevel LogType.Warning
   let _ = r.raylib.initWindow 800 450 "raylib-fai"
   let _ = r.raylib.setTargetFps 60
-  let _ = r.raylib.setExitKey 256
+  let _ = r.raylib.setExitKey Key.Escape
   go r 0

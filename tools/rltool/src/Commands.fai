@@ -1,9 +1,10 @@
 module Commands
 
 import errorhandling.Results as Results
+import errorhandling.Traverse as Traverse
 
-// Run one command against the host. This phase implements `help`, `version`
-// and `header`, and reports `gen` as not implemented yet.
+// Run one command against the host. This phase implements `help`, `version`,
+// `header` and `gen`.
 /// Run one command. `Ok` carries the text to print, `Err` every problem found.
 public run : Host.Host 'e -> Cli.Command -> Result String (List String) / 'e
 let run host command =
@@ -14,15 +15,28 @@ let run host command =
     host.readFile path |> Results.mapError (fun message -> [
       message
     ]) |> Results.bind (fun text -> summarize path (Header.parse text))
-  | Cli.Gen _ -> Err ["gen is not implemented yet: it arrives with phase P4"]
+  | Cli.Gen options ->
+    host.readFile options.header |> Results.mapError (fun message -> [
+      message
+    ]) |> Results.bind (fun text -> generate host options (Header.parse text))
+
+// Run `gen`: plan against the parsed header, then write what differs or only check it.
+generate : Host.Host 'e -> Cli.GenOptions -> Result Model.Header (List Model.ParseError) -> Result String (List String) / 'e
+let generate host options parsed =
+  parseProblems parsed |> Results.bind (fun header ->
+    Gen.outputs header.version header |> Results.bind (fun planned ->
+      Gen.decide planned (readOptional host) |> Results.bind (fun changes ->
+        if options.check then Gen.check changes else writeChanges host changes)))
+
+// The parsed header, with every parse problem as `line <n>: <message>`.
+parseProblems : Result Model.Header (List Model.ParseError) -> Result Model.Header (List String)
+let parseProblems parsed = Results.mapError (fun errors -> List.map showError errors) parsed
 
 // The summary of one parsed header: every parse error as `line <n>: <message>`,
 // the `no declaration` error, or the counts as the `Ok` text.
 summarize : String -> Result Model.Header (List Model.ParseError) -> Result String (List String)
 let summarize path parsed =
-  match parsed with
-  | Err errors -> Err (List.map showError errors)
-  | Ok header ->
+  parseProblems parsed |> Results.bind (fun header ->
     if List.isEmpty header.decls then
       Err ["no RLAPI declaration in " ++ path]
     else
@@ -33,7 +47,23 @@ let summarize path parsed =
         "enums " ++ Int.toString (List.length header.enums),
         "callbacks " ++ Int.toString (List.length header.callbacks),
         "colors " ++ Int.toString (List.length header.colors)
-      ])
+      ]))
+
+// The file `path` holds, `Ok None` when it does not exist.
+readOptional : Host.Host 'e -> String -> Result (Option String) String / 'e
+let readOptional host path = host.fileExists path |> Results.bind (readExisting host path)
+
+// The read once existence is known: the text, or `None` for a missing file.
+readExisting : Host.Host 'e -> String -> Bool -> Result (Option String) String / 'e
+let readExisting host path exists =
+  if exists then host.readFile path |> Results.map (fun text -> Some text) else Ok None
+
+// Write every change, attempting all of them and reporting every failure.
+writeChanges : Host.Host 'e -> List Gen.Change -> Result String (List String) / 'e
+let writeChanges host changes =
+  Traverse.traverseResultA (fun change ->
+    host.writeFile change.path change.content) changes |> Results.map (fun _ ->
+    Gen.wrote (List.length changes))
 
 // One parse error as `line <n>: <message>`.
 showError : Model.ParseError -> String

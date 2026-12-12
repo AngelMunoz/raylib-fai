@@ -1,0 +1,77 @@
+module GeneratedSpec
+
+// The generated modules and regions, with the values the header gives: one case
+// per module, so a regeneration that changes a value is seen here.
+let case001 _ = Expect.all [
+  Expect.isTrue "Key.toInt Key.Escape = 256" (Key.toInt Key.Escape = 256),
+  Expect.isTrue "Key.fromInt 256 = Some Key.Escape" (Key.fromInt 256 = Some Key.Escape),
+  Expect.isTrue "Key.fromInt 0 = Some Key.Null" (Key.fromInt 0 = Some Key.Null),
+  Expect.isTrue "Key.fromInt (-1) = None" (Key.fromInt (-1) = None)
+]
+
+let case002 _ = Expect.all [
+  Expect.isTrue "MouseButton.toInt MouseButton.Back = 6" (MouseButton.toInt MouseButton.Back = 6),
+  Expect.isTrue "MouseButton.fromInt 0 = Some MouseButton.Left" (MouseButton.fromInt 0 = Some MouseButton.Left)
+]
+
+let case003 _ =
+  Expect.isTrue "GamepadButton.toInt GamepadButton.Unknown = 0" (GamepadButton.toInt GamepadButton.Unknown = 0)
+
+let case004 _ =
+  Expect.isTrue "GamepadAxis.toInt GamepadAxis.RightTrigger = 5" (GamepadAxis.toInt GamepadAxis.RightTrigger = 5)
+
+let case005 _ = Expect.all [
+  Expect.isTrue "LogType.toInt LogType.Warning = 4" (LogType.toInt LogType.Warning = 4),
+  Expect.isTrue "LogType.fromInt 7 = Some LogType.LogNone" (LogType.fromInt 7 = Some LogType.LogNone)
+]
+
+let case006 _ =
+  Expect.isTrue "BlendMode.toInt BlendMode.Alpha = 0" (BlendMode.toInt BlendMode.Alpha = 0)
+
+let case007 _ =
+  Expect.isTrue "MouseCursor.toInt MouseCursor.NotAllowed = 10" (MouseCursor.toInt MouseCursor.NotAllowed = 10)
+
+let case008 _ =
+  Expect.isTrue "PixelFormat.toInt PixelFormat.UncompressedGrayscale = 1" (PixelFormat.toInt PixelFormat.UncompressedGrayscale = 1)
+
+let case009 _ =
+  Expect.isTrue "TextureFilter.toInt TextureFilter.Point = 0" (TextureFilter.toInt TextureFilter.Point = 0)
+
+let case010 _ =
+  Expect.isTrue "TextureWrap.toInt TextureWrap.Repeat = 0" (TextureWrap.toInt TextureWrap.Repeat = 0)
+
+let case011 _ =
+  Expect.isTrue "NPatchLayout.toInt NPatchLayout.NinePatch = 0" (NPatchLayout.toInt NPatchLayout.NinePatch = 0)
+
+let case012 _ = Expect.all [
+  Expect.isTrue "Config.toInt Config.vsyncHint = 0x40" (Config.toInt Config.vsyncHint = 0x40),
+  Expect.isTrue "Config.toInt (Config.combine Config.vsyncHint Config.msaa4xHint) = 0x60" (Config.toInt (Config.combine Config.vsyncHint Config.msaa4xHint) = 0x60),
+  Expect.isTrue "Config.contains (Config.combine Config.vsyncHint Config.msaa4xHint) Config.msaa4xHint = true" (Config.contains (Config.combine Config.vsyncHint Config.msaa4xHint) Config.msaa4xHint = true),
+  Expect.isTrue "Config.all [] = Config.none" (Config.all [] = Config.none)
+]
+
+let case013 _ = Expect.isTrue "Raylib.version = \"6.2\"" (Raylib.version = "6.2")
+
+let case014 _ = Expect.all [
+  Expect.isTrue "Color.raywhite = Color.make 245 245 245 255" (Color.raywhite = Color.make 245 245 245 255),
+  Expect.isTrue "Color.blank = Color.make 0 0 0 0" (Color.blank = Color.make 0 0 0 0),
+  Expect.isTrue "Color.lightgray = Color.make 200 200 200 255" (Color.lightgray = Color.make 200 200 200 255)
+]
+
+tests : Test.Suite Test.Context { }
+let tests = Test.describe "GeneratedSpec" [
+  Test.test "Key crosses Escape, Null and rejects -1" case001,
+  Test.test "MouseButton names Back 6 and Left 0" case002,
+  Test.test "GamepadButton names Unknown 0" case003,
+  Test.test "GamepadAxis names RightTrigger 5" case004,
+  Test.test "LogType names Warning 4 and LogNone 7" case005,
+  Test.test "BlendMode names Alpha 0" case006,
+  Test.test "MouseCursor names NotAllowed 10" case007,
+  Test.test "PixelFormat names UncompressedGrayscale 1" case008,
+  Test.test "TextureFilter names Point 0" case009,
+  Test.test "TextureWrap names Repeat 0" case010,
+  Test.test "NPatchLayout names NinePatch 0" case011,
+  Test.test "Config combines, contains and folds its flags" case012,
+  Test.test "the version region carries the header's version" case013,
+  Test.test "the named colors region carries raywhite, blank and lightgray" case014
+]

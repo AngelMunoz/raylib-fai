@@ -1,0 +1,459 @@
+module GenTests
+
+import errorhandling.Results as Results
+
+// The `gen` plan and command against the vendored header: the outputs it plans,
+// what `decide` reports over a fake disk, and what `run` prints in check and
+// write mode. The fake disk holds `raylib.h` beside the planned paths, so the
+// worker must run from the repository root.
+// The vendored header's text, read relative to the repository root.
+readHeaderText : Test.Context -> Result String String / { FileSystem }
+let readHeaderText ctx =
+  Path.fromString "third-party/raylib/raylib.h" |> Results.mapError Path.errorToString |> Results.bind (fun path ->
+    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile path))
+
+// The parsed vendored header, with every problem joined into one text.
+parsedHeader : Test.Context -> Result Model.Header String / { FileSystem }
+let parsedHeader ctx =
+  readHeaderText ctx |> Results.bind (fun text ->
+    Header.parse text |> Results.mapError (fun errors ->
+      String.join "; " (List.map showError errors)))
+
+// One parse problem as `line <n>: <message>`.
+showError : Model.ParseError -> String
+let showError problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message
+
+// A list of texts as one text, so list results compare with one renderer.
+showList : List String -> String
+let showList items = String.join "; " items
+
+// One output as text: a whole file as its path and first line, a region as its marker and path.
+showOutput : Files.Output -> String
+let showOutput output =
+  match output with
+  | Files.File file -> "file " ++ file.path ++ " " ++ firstLine file.content
+  | Files.Region region -> "region " ++ region.marker ++ " " ++ region.path
+
+// The text up to its first line end.
+firstLine : String -> String
+let firstLine text =
+  match String.split "\n" text with
+  | line :: _ -> line
+  | [] -> ""
+
+// A plan result as its shown outputs, or its errors.
+showPlan : Result (List Files.Output) (List String) -> Result (List String) (List String)
+let showPlan plan = Results.map (fun planned -> List.map showOutput planned) plan
+
+// A shown result as one text, for `Expect.equal` on plan and change results.
+showShown : Result (List String) (List String) -> String
+let showShown result =
+  match result with
+  | Ok items -> "ok [" ++ String.join "; " items ++ "]"
+  | Err problems -> "failed [" ++ String.join "; " problems ++ "]"
+
+// A decided result as the change paths, or its errors.
+showChanges : Result (List Gen.Change) (List String) -> Result (List String) (List String)
+let showChanges decided = Results.map (fun changes -> List.map pathOfChange changes) decided
+
+// A change's path.
+pathOfChange : Gen.Change -> String
+let pathOfChange change = change.path
+
+// A command outcome as one text.
+showOutcome : Result String (List String) -> String
+let showOutcome result =
+  match result with
+  | Ok text -> "ok: " ++ text
+  | Err problems -> "failed: " ++ String.join "; " problems
+
+// The 14 outputs of the vendored header, in order, with each module line.
+expectedOutputs : List String
+let expectedOutputs = [
+  "file src/Key.fai module Key",
+  "file src/MouseButton.fai module MouseButton",
+  "file src/GamepadButton.fai module GamepadButton",
+  "file src/GamepadAxis.fai module GamepadAxis",
+  "file src/LogType.fai module LogType",
+  "file src/BlendMode.fai module BlendMode",
+  "file src/MouseCursor.fai module MouseCursor",
+  "file src/PixelFormat.fai module PixelFormat",
+  "file src/TextureFilter.fai module TextureFilter",
+  "file src/TextureWrap.fai module TextureWrap",
+  "file src/NPatchLayout.fai module NPatchLayout",
+  "file src/Config.fai module Config",
+  "region named colors src/Color.fai",
+  "region version src/Raylib.fai"
+]
+
+// The plan of the parsed header.
+planned : Model.Header -> Result (List Files.Output) (List String)
+let planned header = Gen.outputs header.version header
+
+// The header's plan outputs, `[]` when planning fails.
+planOutputs : Model.Header -> List Files.Output
+let planOutputs header = Results.valueOr (fun _ -> []) (planned header)
+
+// `decide` for the header's plan over the fake disk.
+decided : Model.Header -> FakeHost.Files -> Result (List Gen.Change) (List String)
+let decided header disk =
+  planned header |> Results.bind (fun plan -> Gen.decide plan (FakeHost.lookup disk))
+
+// `decide` for the header's plan over its own fixed-point disk.
+decidedAtFixedPoint : Model.Header -> Result (List Gen.Change) (List String)
+let decidedAtFixedPoint header =
+  planned header |> Results.bind (fun plan -> Gen.decide plan (FakeHost.lookup (fixedDisk plan)))
+
+// `decide` for the header's plan over the drifted disk built from the plan.
+decidedOnDriftedDisk : Model.Header -> Result (List Gen.Change) (List String)
+let decidedOnDriftedDisk header =
+  planned header |> Results.bind (fun plan ->
+    Gen.decide plan (FakeHost.lookup (driftedPlanDisk plan)))
+
+// `decide` for the header's plan over `read`.
+decidedWith : Model.Header -> (String -> Result (Option String) String) -> Result (List Gen.Change) (List String)
+let decidedWith header read = planned header |> Results.bind (fun plan -> Gen.decide plan read)
+
+// The disk entry of one output: a whole file as itself, a region as its two
+// marker lines around its body.
+diskEntry : Files.Output -> String * String
+let diskEntry output =
+  match output with
+  | Files.File file -> (file.path, file.content)
+  | Files.Region region ->
+    (region.path, Files.openMarker region.marker ++ "\n" ++ region.body ++ Files.closeMarker region.marker)
+
+// The fixed-point disk for a plan: every entry as `decide` would leave it.
+fixedDisk : List Files.Output -> FakeHost.Files
+let fixedDisk plan = List.map diskEntry plan
+
+// The fixed-point disk of the header's plan, `[]` when planning fails.
+fixedDiskFor : Model.Header -> FakeHost.Files
+let fixedDiskFor header = fixedDisk (planOutputs header)
+
+// The disk with the content of `path` replaced by `content`.
+withEntry : String -> String -> FakeHost.Files -> FakeHost.Files
+let withEntry path content files = List.map (replaceEntry path content) files
+
+// The disk with `path` holding `content`, replacing or adding the entry.
+holding : String -> String -> FakeHost.Files -> FakeHost.Files
+let holding path content files = List.append (List.filter (notAt path) files) [(path, content)]
+
+// Whether an entry is not at `path`.
+notAt : String -> String * String -> Bool
+let notAt path entry =
+  match entry with
+  | (name, _) -> name <> path
+
+// One entry with its content replaced when it is `path`.
+replaceEntry : String -> String -> (String * String) -> (String * String)
+let replaceEntry path content entry =
+  match entry with
+  | (name, text) -> if name = path then (path, content) else entry
+
+// The disk with one extra line appended to the entry at `path`.
+extendedEntry : String -> FakeHost.Files -> FakeHost.Files
+let extendedEntry path files = List.map (extendEntry path) files
+
+// One entry with one extra line after its last line when it is `path`.
+extendEntry : String -> (String * String) -> (String * String)
+let extendEntry path entry =
+  match entry with
+  | (name, text) -> if name = path then (name, text ++ "\n// extra") else entry
+
+// The fixed-point disk with the Key module extended and one extra line inside
+// the version region.
+driftedDiskFor : Model.Header -> FakeHost.Files
+let driftedDiskFor header =
+  withEntry "src/Raylib.fai" (driftedVersionFile (planOutputs header)) (extendedEntry "src/Key.fai" (fixedDiskFor header))
+
+// The whole Raylib.fai at the fixed point with one extra line inside its
+// version region, `""` when the plan has no such region.
+driftedVersionFile : List Files.Output -> String
+let driftedVersionFile plan =
+  match plannedRegion "version" plan with
+  | Some (Files.Region region) ->
+    Files.openMarker region.marker ++ "\n" ++ region.body ++ "// extra\n" ++ Files.closeMarker region.marker
+  | _ -> ""
+
+// The fixed-point disk of `plan` with the Key module extended and the named
+// colors region emptied.
+driftedPlanDisk : List Files.Output -> FakeHost.Files
+let driftedPlanDisk plan =
+  extendedEntry "src/Key.fai" (withEntry "src/Color.fai" (emptyRegionFile "named colors") (fixedDisk plan))
+
+// The text of a file whose region named `marker` is empty.
+emptyRegionFile : String -> String
+let emptyRegionFile marker = Files.openMarker marker ++ "\n" ++ Files.closeMarker marker
+
+// The changes of a decided result, `[]` when it failed.
+changesOf : Result (List Gen.Change) (List String) -> List Gen.Change
+let changesOf result =
+  match result with
+  | Ok changes -> changes
+  | Err _ -> []
+
+// The contents of the changes `decide` reports for the drifted disk, `[]` on failure.
+driftedContents : Model.Header -> List String
+let driftedContents header = List.map contentOfChange (changesOf (decidedOnDriftedDisk header))
+
+// The contents the two drifted changes must hold: the whole planned Key module
+// and the whole planned Color.fai, `[]` when planning fails.
+expectedDriftContents : Model.Header -> List String
+let expectedDriftContents header =
+  Results.valueOr (fun _ -> []) (Results.map expectedPlanContents (planned header))
+
+// The whole-file contents the two drifted changes must hold for `plan`.
+expectedPlanContents : List Files.Output -> List String
+let expectedPlanContents plan = [plannedFileContent plan "src/Key.fai", expectedColorFile plan]
+
+// The content of one change.
+contentOfChange : Gen.Change -> String
+let contentOfChange change = change.content
+
+// The planned content of the whole file at `path`, `""` when there is none.
+plannedFileContent : List Files.Output -> String -> String
+let plannedFileContent plan path =
+  Option.withDefault "" (Option.map fileContent (List.find (isFileAt path) plan))
+
+// The content of a whole-file output, `""` for a region.
+fileContent : Files.Output -> String
+let fileContent output =
+  match output with
+  | Files.File file -> file.content
+  | Files.Region region -> ""
+
+// Whether `output` is a whole file at `path`.
+isFileAt : String -> Files.Output -> Bool
+let isFileAt path output =
+  match output with
+  | Files.File file -> file.path = path
+  | Files.Region region -> false
+
+// The whole Color.fai a change must hold: the planned region body written over
+// the emptied region, `""` when the plan has no such region.
+expectedColorFile : List Files.Output -> String
+let expectedColorFile plan =
+  match plannedRegion "named colors" plan with
+  | Some (Files.Region region) ->
+    Results.valueOr (fun _ ->
+      "") (Files.replaceRegion region.marker region.body (emptyRegionFile region.marker))
+  | _ -> ""
+
+// The planned region output named `marker`.
+plannedRegion : String -> List Files.Output -> Option Files.Output
+let plannedRegion marker plan = List.find (isRegionNamed marker) plan
+
+// Whether `output` is a region named `marker`.
+isRegionNamed : String -> Files.Output -> Bool
+let isRegionNamed marker output =
+  match output with
+  | Files.Region region -> region.marker = marker
+  | Files.File file -> false
+
+// The header with every enumeration named in `names` removed.
+withoutEnums : List String -> Model.Header -> Model.Header
+let withoutEnums names header = { header with enums = List.filter (notNamed names) header.enums }
+
+// Whether an enumeration is named none of `names`.
+notNamed : List String -> Model.Enum -> Bool
+let notNamed names item = Option.isNone (List.find (fun name -> name = item.name) names)
+
+// The fixed-point disk with `src/Raylib.fai` holding no markers at all.
+withoutVersionMarkers : List Files.Output -> FakeHost.Files
+let withoutVersionMarkers plan = withEntry "src/Raylib.fai" "module Raylib" (fixedDisk plan)
+
+// A reader that fails for every path.
+failingReader : String -> Result (Option String) String
+let failingReader path = Err ("cannot read " ++ path)
+
+// The failing reader's error for one path.
+cannotRead : String -> String
+let cannotRead path = "cannot read " ++ path
+
+// The failing reader's error for every path of the plan, in plan order.
+cannotReadAll : List Files.Output -> List String
+let cannotReadAll plan = List.map cannotRead (List.map pathOf plan)
+
+// A plan output's path.
+pathOf : Files.Output -> String
+let pathOf output =
+  match output with
+  | Files.File file -> file.path
+  | Files.Region region -> region.path
+
+// The outcome of `gen --check` over `disk` with the header text read by `ctx`.
+checkOutcome : Test.Context -> FakeHost.Files -> Result String (List String) / { FileSystem }
+let checkOutcome ctx disk =
+  readHeaderText ctx |> Results.mapError (fun message -> [
+    message
+  ]) |> Results.bind (fun text ->
+    Commands.run (FakeHost.fake (holding "raylib.h" text disk)) (Cli.Gen {
+      check = true,
+      header = "raylib.h"
+    }))
+
+// The outcome of a write run over `disk`; `reporting` chooses the host whose
+// `writeFile` records every write as an error instead of writing.
+writeOutcome : Test.Context -> Bool -> FakeHost.Files -> Result String (List String) / { FileSystem }
+let writeOutcome ctx reporting disk =
+  readHeaderText ctx |> Results.mapError (fun message -> [
+    message
+  ]) |> Results.bind (fun text ->
+    Commands.run (writeHost reporting (holding "raylib.h" text disk)) (Cli.Gen {
+      check = false,
+      header = "raylib.h"
+    }))
+
+// The fake host for a write run: remembering or reporting writes.
+writeHost : Bool -> FakeHost.Files -> Host.Host { }
+let writeHost reporting disk =
+  if reporting then FakeHost.reportingWrites disk else FakeHost.fake disk
+
+// The outcome of a write run with no header file on the disk.
+missingHeaderOutcome : Model.Header -> Result String (List String)
+let missingHeaderOutcome header =
+  Commands.run (FakeHost.fake (fixedDiskFor header)) (Cli.Gen {
+    check = false,
+    header = "raylib.h"
+  })
+
+// The outcome of a write run over an unparsable header file.
+unparsableOutcome : Model.Header -> Result String (List String)
+let unparsableOutcome header =
+  Commands.run (FakeHost.fake (holding "raylib.h" "typedef enum {\n  KEY_A = 1" (fixedDiskFor header))) (Cli.Gen {
+    check = false,
+    header = "raylib.h"
+  })
+
+// Whether the outcome's first problem starts with `prefix`.
+firstProblemStarts : String -> Result String (List String) -> Bool
+let firstProblemStarts prefix outcome = startsWithHead prefix (problemsOf outcome)
+
+// The problems of a failed outcome, or `[]` for `Ok`.
+problemsOf : Result String (List String) -> List String
+let problemsOf result =
+  match result with
+  | Ok _ -> []
+  | Err problems -> problems
+
+// Whether the first text of the list starts with `prefix`.
+startsWithHead : String -> List String -> Bool
+let startsWithHead prefix problems =
+  match problems with
+  | problem :: _ -> Text.startsWith prefix problem
+  | [] -> false
+
+let case001 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkPlan)
+
+// The plan of the header against the expected 14 outputs.
+checkPlan : Model.Header -> Test.Check
+let checkPlan header =
+  Expect.equal showShown (Ok expectedOutputs) (showPlan (Gen.outputs header.version header))
+
+let case002 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkMissingEnums)
+
+// The missing-enumeration errors of headers without one or two bound rows.
+checkMissingEnums : Model.Header -> Test.Check
+let checkMissingEnums header = Expect.all [
+  Expect.equal showShown (Err [
+    "the header has no enumeration ConfigFlags"
+  ]) (showPlan (Gen.outputs header.version (withoutEnums ["ConfigFlags"] header))),
+  Expect.equal showShown (Err [
+    "the header has no enumeration KeyboardKey",
+    "the header has no enumeration ConfigFlags"
+  ]) (showPlan (Gen.outputs header.version (withoutEnums ["KeyboardKey", "ConfigFlags"] header)))
+]
+
+let case003 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkEmptyDisk)
+
+// The errors of `decide` over an empty disk.
+checkEmptyDisk : Model.Header -> Test.Check
+let checkEmptyDisk header =
+  Expect.equal showShown (Err [
+    "no file src/Color.fai for the region 'named colors'",
+    "no file src/Raylib.fai for the region 'version'"
+  ]) (showChanges (decided header []))
+
+let case004 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkFixedPoint)
+
+// `decide` at the fixed point wants no change.
+checkFixedPoint : Model.Header -> Test.Check
+let checkFixedPoint header =
+  Expect.equal showShown (Ok []) (showChanges (decidedAtFixedPoint header))
+
+let case005 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkDrifts)
+
+// The two drifted changes: their paths and their planned whole-file contents.
+checkDrifts : Model.Header -> Test.Check
+let checkDrifts header = Expect.all [
+  Expect.equal showShown (Ok [
+    "src/Key.fai",
+    "src/Color.fai"
+  ]) (showChanges (decidedOnDriftedDisk header)),
+  Expect.equal showList (expectedDriftContents header) (driftedContents header)
+]
+
+let case006 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkReader)
+
+// A failing reader errors once per path; a markerless file fails its region.
+checkReader : Model.Header -> Test.Check
+let checkReader header = Expect.all [
+  Expect.equal showShown (Err (cannotReadAll (planOutputs header))) (showChanges (decidedWith header failingReader)),
+  Expect.equal showShown (Err [
+    "no region 'version' in the text"
+  ]) (showChanges (decidedWith header (FakeHost.lookup (withoutVersionMarkers (planOutputs header)))))
+]
+
+let case007 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkUpToDate ctx)
+
+// `run --check` over the fixed-point disk is up to date.
+checkUpToDate : Test.Context -> Model.Header -> Test.Check / { FileSystem }
+let checkUpToDate ctx header =
+  Expect.equal showOutcome (Ok "generated files are up to date") (checkOutcome ctx (fixedDiskFor header))
+
+let case008 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkRunDrift ctx)
+
+// `run --check` names the two drifted files in plan order.
+checkRunDrift : Test.Context -> Model.Header -> Test.Check / { FileSystem }
+let checkRunDrift ctx header =
+  Expect.equal showOutcome (Err [
+    "drift: src/Key.fai",
+    "drift: src/Raylib.fai"
+  ]) (checkOutcome ctx (driftedDiskFor header))
+
+let case009 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkWrites ctx)
+
+// A write run at the fixed point does nothing; over drifts it writes both files.
+checkWrites : Test.Context -> Model.Header -> Test.Check / { FileSystem }
+let checkWrites ctx header = Expect.all [
+  Expect.equal showOutcome (Ok "nothing to do") (writeOutcome ctx false (fixedDiskFor header)),
+  Expect.equal showOutcome (Err [
+    "wrote src/Key.fai",
+    "wrote src/Raylib.fai"
+  ]) (writeOutcome ctx true (driftedDiskFor header)),
+  Expect.equal showOutcome (Ok "wrote 2 file(s)") (writeOutcome ctx false (driftedDiskFor header))
+]
+
+let case010 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) (checkMissingHeader)
+
+// A missing header file is one error; an unparsable one reports a line.
+checkMissingHeader : Model.Header -> Test.Check
+let checkMissingHeader header = Expect.all [
+  Expect.equal showOutcome (Err ["no file raylib.h"]) (missingHeaderOutcome header),
+  Expect.isTrue "the first problem starts with 'line '" (firstProblemStarts "line " (unparsableOutcome header))
+]
+
+tests : Test.Suite Test.Context { FileSystem }
+let tests = Test.describe "gen" [
+  Test.test "outputs plans the 14 files of the vendored header in order" case001,
+  Test.test "a header without a bound enumeration reports every missing row in table order" case002,
+  Test.test "decide on an empty disk reports both regions' missing files" case003,
+  Test.test "decide at the fixed point wants no change" case004,
+  Test.test "decide reports exactly the drifted files with the planned contents" case005,
+  Test.test "decide reports a failing reader once per path and a markerless region" case006,
+  Test.test "run --check at the fixed point is up to date" case007,
+  Test.test "run --check names every drifted file in plan order" case008,
+  Test.test "run writes what differs and nothing else" case009,
+  Test.test "run reports a missing header and a parse problem with its line" case010
+]
