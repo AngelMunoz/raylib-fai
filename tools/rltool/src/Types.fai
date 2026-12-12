@@ -1,0 +1,127 @@
+module Types
+
+// How a C type is shown and questioned: its text as the header spells it, its
+// aliases followed, and the shape questions the plan asks of a parameter or a
+// result.
+/// `type` as C spells it: `int`, `unsigned char`, `const char *`, `Vector2 **`.
+public show : Model.CType -> String
+let show ctype =
+  match ctype with
+  | Model.Base base -> baseText base
+  | Model.Pointer pointer -> pointerText pointer
+
+// A base type as C spells it.
+baseText : Model.Base -> String
+let baseText base =
+  match base with
+  | Model.Bool -> "bool"
+  | Model.Char -> "char"
+  | Model.Double -> "double"
+  | Model.Float -> "float"
+  | Model.Int -> "int"
+  | Model.Named name -> name
+  | Model.UChar -> "unsigned char"
+  | Model.UInt -> "unsigned int"
+  | Model.Void -> "void"
+
+// A pointer as `const <inner> *` when read-only, `<inner> *` otherwise; a star
+// behind a star stays adjacent, so a pointer to `char *` is `char **`.
+pointerText : { inner : Model.CType, readOnly : Bool } -> String
+let pointerText pointer =
+  let inner = show pointer.inner
+  let star = if Text.endsWith "*" inner then "*" else " *"
+  if pointer.readOnly then "const " ++ inner ++ star else inner ++ star
+example: show (Model.Base Model.Int) = "int"
+example: show (Model.Base Model.UChar) = "unsigned char"
+example: show (Model.Base (Model.Named "Vector2")) = "Vector2"
+example: show (Model.Pointer { inner = Model.Base Model.Char, readOnly = true }) = "const char *"
+example: show (Model.Pointer {
+  inner = Model.Pointer { inner = Model.Base (Model.Named "Vector2"), readOnly = false },
+  readOnly = false
+}) = "Vector2 **"
+
+/// `type` with every alias of `aliases` followed: `Texture2D` is `Texture`. An
+/// alias to itself, or a chain longer than the list, ends as it is.
+public resolve : List Model.Alias -> Model.CType -> Model.CType
+let resolve aliases ctype = follow aliases (List.length aliases) ctype
+
+// `type` with at most `left` alias links followed, so a self-alias or a cycle
+// stops.
+follow : List Model.Alias -> Int -> Model.CType -> Model.CType
+let follow aliases left ctype =
+  match ctype with
+  | Model.Base (Model.Named name) -> Model.Base (Model.Named (nameFrom aliases left name))
+  | Model.Pointer pointer -> Model.Pointer {
+    inner = follow aliases left pointer.inner,
+    readOnly = pointer.readOnly
+  }
+  | other -> other
+
+// The name `name` stands for after at most `left` alias links.
+nameFrom : List Model.Alias -> Int -> String -> String
+let nameFrom aliases left name =
+  if left <= 0 then name else nextName aliases left name (targetOf aliases name)
+
+// The target of the alias named `name`, `None` when there is none.
+targetOf : List Model.Alias -> String -> Option String
+let targetOf aliases name =
+  Option.map (fun alias -> alias.target) (List.find (fun alias -> alias.name = name) aliases)
+
+// The name to go on with: the alias target, or `name` itself when there is none.
+nextName : List Model.Alias -> Int -> String -> Option String -> String
+let nextName aliases left name found =
+  match found with
+  | Some target -> nameFrom aliases (left - 1) target
+  | None -> name
+example: resolve [
+  textureAlias
+] (Model.Base (Model.Named "Texture2D")) = Model.Base (Model.Named "Texture")
+example: resolve [
+  textureAlias
+] (Model.Pointer {
+  inner = Model.Base (Model.Named "Texture2D"),
+  readOnly = false
+}) = Model.Pointer { inner = Model.Base (Model.Named "Texture"), readOnly = false }
+example: resolve [textureAlias] (Model.Base Model.Int) = Model.Base Model.Int
+example: resolve [] (Model.Base (Model.Named "Texture2D")) = Model.Base (Model.Named "Texture2D")
+
+// One alias, as the vendored header defines `Texture2D`.
+textureAlias : Model.Alias
+let textureAlias = { name = "Texture2D", target = "Texture" }
+
+/// Whether `type` is the named type `name`, once aliases are followed.
+public isNamed : List Model.Alias -> String -> Model.CType -> Bool
+let isNamed aliases name ctype = namedOf name (resolve aliases ctype)
+
+// Whether the resolved type is `Base (Named name)`.
+namedOf : String -> Model.CType -> Bool
+let namedOf name ctype =
+  match ctype with
+  | Model.Base (Model.Named found) -> found = name
+  | _ -> false
+example: isNamed [textureAlias] "Texture" (Model.Base (Model.Named "Texture2D")) = true
+example: isNamed [] "Color" (Model.Base (Model.Named "Color")) = true
+example: isNamed [] "Color" (Model.Base Model.Int) = false
+
+/// Whether `type` is the base type `base`.
+public isBase : Model.Base -> Model.CType -> Bool
+let isBase base ctype =
+  match ctype with
+  | Model.Base found -> found = base
+  | _ -> false
+example: isBase Model.Int (Model.Base Model.Int) = true
+example: isBase Model.Int (Model.Base Model.UInt) = false
+example: isBase Model.Int (Model.Pointer { inner = Model.Base Model.Int, readOnly = false }) = false
+
+/// Whether `type` is a pointer whose inner type is `base`.
+public isPointerTo : Model.Base -> Model.CType -> Bool
+let isPointerTo base ctype =
+  match ctype with
+  | Model.Pointer pointer -> isBase base pointer.inner
+  | _ -> false
+example: isPointerTo Model.Char (Model.Pointer {
+  inner = Model.Base Model.Char,
+  readOnly = true
+}) = true
+example: isPointerTo Model.Char (Model.Base Model.Char) = false
+example: isPointerTo Model.Void (Model.Base Model.Void) = false

@@ -1,0 +1,147 @@
+module AllowlistTests
+
+import errorhandling.Results as Results
+
+// The parsers of `tools/allowlist.txt` and `tools/overrides.txt`: pure cases on
+// small texts, plus two on the committed files read from the repository root.
+// A result renders to one text, so `Expect.equal` shows both sides.
+// A parse result as its shown lines or its problems.
+showShown : Result (List String) (List String) -> String
+let showShown result =
+  match result with
+  | Ok items -> "ok [" ++ String.join "; " items ++ "]"
+  | Err problems -> "failed [" ++ String.join "; " problems ++ "]"
+
+// A parse result with every entry shown by `show`.
+showWith : (Allowlist.Entry -> String) -> Result (List Allowlist.Entry) (List String) -> Result (List String) (List String)
+let showWith show parsed = Results.map (fun entries -> List.map show entries) parsed
+
+// One entry as `function area line`.
+showEntryWithLine : Allowlist.Entry -> String
+let showEntryWithLine entry = entry.function ++ " " ++ entry.area ++ " " ++ Int.toString entry.line
+
+// One entry as `function area`.
+showEntry : Allowlist.Entry -> String
+let showEntry entry = entry.function ++ " " ++ entry.area
+
+// One directive as the line it parsed from.
+showDirective : Overrides.Directive -> String
+let showDirective directive =
+  match directive with
+  | Overrides.Drop d -> "drop " ++ d.function ++ " " ++ d.pointer ++ " " ++ d.count
+  | Overrides.Param d -> "param " ++ d.function ++ " " ++ d.parameter ++ " " ++ d.enum
+  | Overrides.ResultChar d -> "result " ++ d.function ++ " Option Char"
+  | Overrides.ResultEnum d -> "result " ++ d.function ++ " Option " ++ d.enum
+
+// A directives result with every directive shown.
+shownDirectives : Result (List Overrides.Directive) (List String) -> Result (List String) (List String)
+let shownDirectives parsed =
+  Results.map (fun directives -> List.map showDirective directives) parsed
+
+// The text of a repository file, read from the worker's root.
+readText : Test.Context -> String -> Result String String / { FileSystem }
+let readText ctx path =
+  Path.fromString path |> Results.mapError Path.errorToString |> Results.bind (fun location ->
+    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile location))
+
+// The committed allowlist.
+committedAllowlist : Test.Context -> Result String String / { FileSystem }
+let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
+
+// The committed overrides.
+committedOverrides : Test.Context -> Result String String / { FileSystem }
+let committedOverrides ctx = readText ctx "tools/overrides.txt"
+
+// The committed allowlist's 14 entries, in order.
+expectedCommitted : List String
+let expectedCommitted = [
+  "InitWindow window",
+  "CloseWindow window",
+  "WindowShouldClose window",
+  "SetTraceLogLevel window",
+  "BeginDrawing drawing",
+  "EndDrawing drawing",
+  "ClearBackground drawing",
+  "SetTargetFPS timing",
+  "GetFPS timing",
+  "GetFrameTime timing",
+  "IsKeyPressed input",
+  "SetExitKey input",
+  "DrawRectangle shapes",
+  "DrawText text"
+]
+
+// The committed overrides' three directives, in order.
+expectedOverrides : List String
+let expectedOverrides = [
+  "param IsKeyPressed key KeyboardKey",
+  "param SetExitKey key KeyboardKey",
+  "param SetTraceLogLevel logLevel TraceLogLevel"
+]
+
+let case001 ctx =
+  Expect.equal showShown (Ok [
+    "InitWindow window 4",
+    "GetFPS timing 7"
+  ]) (showWith showEntryWithLine (Allowlist.parse "# c\n\n[window]\nInitWindow\n\n[timing]\nGetFPS\n"))
+
+let case002 ctx = Expect.all [
+  Expect.equal showShown (Err [
+    "line 1: unknown area 'models'"
+  ]) (showWith showEntry (Allowlist.parse "[models]\n")),
+  Expect.equal showShown (Err [
+    "line 1: InitWindow is listed outside a section"
+  ]) (showWith showEntry (Allowlist.parse "InitWindow\n")),
+  Expect.equal showShown (Err [
+    "line 2: one function per line, not 'Init Window'"
+  ]) (showWith showEntry (Allowlist.parse "[window]\nInit Window\n")),
+  Expect.equal showShown (Err [
+    "line 3: InitWindow is listed twice"
+  ]) (showWith showEntry (Allowlist.parse "[window]\nInitWindow\nInitWindow\n"))
+]
+
+let case003 ctx = Expect.all [
+  Expect.equal showShown (Ok [
+    "param F key KeyboardKey",
+    "drop F data count",
+    "result F Option Key",
+    "result F Option Char"
+  ]) (shownDirectives (Overrides.parse "param F key KeyboardKey\ndrop F data count\nresult F Option Key\nresult F Option Char\n")),
+  Expect.equal showShown (Err [
+    "line 2: unknown directive 'reverse'"
+  ]) (shownDirectives (Overrides.parse "# c\nreverse F key KeyboardKey\n")),
+  Expect.equal showShown (Err [
+    "line 1: a directive needs at least two words, found 'param'"
+  ]) (shownDirectives (Overrides.parse "param\n")),
+  Expect.equal showShown (Err [
+    "line 1: param needs <function> <parameter> <enum>, found 'param F key'"
+  ]) (shownDirectives (Overrides.parse "param F key\n")),
+  Expect.equal showShown (Err [
+    "line 1: drop needs <function> <pointer> <count>, found 'drop F data'"
+  ]) (shownDirectives (Overrides.parse "drop F data\n")),
+  Expect.equal showShown (Err [
+    "line 1: result needs <function> Option <enum>, found 'result F Enum KeyboardKey'"
+  ]) (shownDirectives (Overrides.parse "result F Enum KeyboardKey\n")),
+  Expect.equal showShown (Err [
+    "line 1: result needs <function> Option <enum>, found 'result F Option'"
+  ]) (shownDirectives (Overrides.parse "result F Option\n"))
+]
+
+let case004 ctx =
+  committedAllowlist ctx |> Expect.ok (fun message ->
+    message) (fun text ->
+    Expect.equal showShown (Ok expectedCommitted) (showWith showEntry (Allowlist.parse text)))
+
+let case005 ctx =
+  committedOverrides ctx |> Expect.ok (fun message ->
+    message) (fun text ->
+    Expect.equal showShown (Ok expectedOverrides) (shownDirectives (Overrides.parse text)))
+
+tests : Test.Suite Test.Context { FileSystem }
+let tests = Test.describe "allowlist" [
+  Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
+  Test.test "each of the four allowlist problems is reported with its line" case002,
+  Test.test "the four directive kinds parse and every overrides problem is reported with its line" case003,
+  Test.test "the committed allowlist parses to its 14 entries in order" case004,
+  Test.test "the committed overrides parse to their three directives in order" case005
+]

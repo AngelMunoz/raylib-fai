@@ -1,0 +1,123 @@
+module Allowlist
+
+// The parser for tools/allowlist.txt (SPEC 9.1): `[area]` sections, `#`
+// comments and blank lines, and one function name per line, with every problem
+// reported together.
+/// One function of the allowlist: the area it stands under and the 1-based line it was read on.
+public type Entry = { area : String, function : String, line : Int }
+
+/// Parse the allowlist (tools/allowlist.txt). Blank lines and `#` comments are
+/// ignored; `[area]` opens a section; any other line is one function name.
+/// Every problem is reported, each as `line <n>: <message>`, in file order.
+public parse : String -> Result (List Entry) (List String)
+let parse text = finish (walk (numbered 1 (String.split "\n" text) []) initial)
+
+// The parse state: the open section's name and the entries and problems collected, each in reverse.
+type Scan = { area : Option String, entries : List Entry, errors : List String }
+
+// The state every parse starts from.
+initial : Scan
+let initial = { area = None, entries = [], errors = [] }
+
+// The lines with their 1-based numbers, in order.
+numbered : Int -> List String -> List (Int * String) -> List (Int * String)
+let numbered n lines acc =
+  match lines with
+  | [] -> List.reverse acc
+  | line :: rest -> numbered (n + 1) rest ((n, line) :: acc)
+
+// Walk every numbered line through one parse step.
+walk : List (Int * String) -> Scan -> Scan
+let walk lines acc =
+  match lines with
+  | [] -> acc
+  | numberedLine :: rest ->
+    let (n, line) = numberedLine
+    walk rest (step n (String.trim (withoutCr line)) acc)
+
+// `line` without a trailing carriage return.
+withoutCr : String -> String
+let withoutCr line =
+  if Text.endsWith "\r" line then String.take (String.length line - 1) line else line
+
+// One trimmed line: blank or a comment is skipped, a bracketed one opens a
+// section, and anything else is one function entry.
+step : Int -> String -> Scan -> Scan
+let step n line acc =
+  if line = "" || Text.startsWith "#" line then
+    acc
+  else if Text.startsWith "[" line then section n line acc else entry n line acc
+
+// A `[area]` line: it opens the section when the area is known, and is one
+// problem otherwise.
+section : Int -> String -> Scan -> Scan
+let section n line acc =
+  let name = insideBrackets line
+  match Tables.findArea name with
+  | Some area -> { acc with area = Some area.allowlist }
+  | None -> { acc with errors = problem n ("unknown area '" ++ name ++ "'") :: acc.errors }
+
+// The text between the brackets of a section line: the line without its `[`
+// and without a trailing `]`.
+insideBrackets : String -> String
+let insideBrackets line = dropLast "]" (String.drop 1 line)
+
+// `text` without a trailing `suffix`, when it has one.
+dropLast : String -> String -> String
+let dropLast suffix text =
+  if Text.endsWith suffix text then
+    String.take (String.length text - String.length suffix) text
+  else
+    text
+
+// A function line: outside a section it is one problem; inside one it must be
+// a single word not seen before.
+entry : Int -> String -> Scan -> Scan
+let entry n line acc =
+  match acc.area with
+  | None -> { acc with errors = problem n (line ++ " is listed outside a section") :: acc.errors }
+  | Some area -> worded n line area acc
+
+// The entry once its section is known: one word, or the shape problem.
+worded : Int -> String -> String -> Scan -> Scan
+let worded n line area acc =
+  if isSingleWord line then
+    again n line area acc
+  else
+    { acc with errors = problem n ("one function per line, not '" ++ line ++ "'") :: acc.errors }
+
+// The entry once it is one word: the second sighting of a name is a problem.
+again : Int -> String -> String -> Scan -> Scan
+let again n line area acc =
+  if List.member line (List.map entryName acc.entries) then
+    { acc with errors = problem n (line ++ " is listed twice") :: acc.errors }
+  else
+    { acc with entries = { area = area, function = line, line = n } :: acc.entries }
+
+// An entry's function name.
+entryName : Entry -> String
+let entryName entry = entry.function
+
+// Whether `line` is exactly one word.
+isSingleWord : String -> Bool
+let isSingleWord line = List.length (Text.wordsOf line) = 1
+
+// One problem with its line number.
+problem : Int -> String -> String
+let problem n message = "line " ++ Int.toString n ++ ": " ++ message
+
+// The end of the walk: any problem fails the parse, and the entries come back
+// in file order.
+finish : Scan -> Result (List Entry) (List String)
+let finish acc =
+  if List.isEmpty acc.errors then Ok (List.reverse acc.entries) else Err (List.reverse acc.errors)
+example: parse "[window]\nInitWindow\n" = Ok [
+  { area = "window", function = "InitWindow", line = 2 }
+]
+example: parse "# note\n\n[shapes]\nDrawRectangle\n" = Ok [
+  { area = "shapes", function = "DrawRectangle", line = 4 }
+]
+example: parse "InitWindow\n" = Err ["line 1: InitWindow is listed outside a section"]
+example: parse "[models]\n" = Err ["line 1: unknown area 'models'"]
+example: parse "[window]\nInit Window\n" = Err ["line 2: one function per line, not 'Init Window'"]
+example: parse "[window]\nInitWindow\nInitWindow\n" = Err ["line 3: InitWindow is listed twice"]

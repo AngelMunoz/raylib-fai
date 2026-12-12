@@ -1,0 +1,180 @@
+module Overrides
+
+// The parser for tools/overrides.txt (SPEC 9.1): one directive per line, with
+// every problem reported together. The directives say what the header cannot
+// express.
+/// One directive of the overrides (tools/overrides.txt). `line` is its 1-based line.
+public type Directive =
+  | Drop { count : String, function : String, line : Int, pointer : String }
+  | Param { enum : String, function : String, line : Int, parameter : String }
+  | ResultChar { function : String, line : Int }
+  | ResultEnum { enum : String, function : String, line : Int }
+
+/// Parse the overrides. Blank lines and `#` comments are ignored. Every
+/// problem is reported, each as `line <n>: <message>`, in file order.
+public parse : String -> Result (List Directive) (List String)
+let parse text = finish (walk (numbered 1 (String.split "\n" text) []) initial)
+
+// The parse state: the directives and problems collected, each in reverse.
+type Scan = { directives : List Directive, errors : List String }
+
+// The state every parse starts from.
+initial : Scan
+let initial = { directives = [], errors = [] }
+
+// The lines with their 1-based numbers, in order.
+numbered : Int -> List String -> List (Int * String) -> List (Int * String)
+let numbered n lines acc =
+  match lines with
+  | [] -> List.reverse acc
+  | line :: rest -> numbered (n + 1) rest ((n, line) :: acc)
+
+// Walk every numbered line through one parse step.
+walk : List (Int * String) -> Scan -> Scan
+let walk lines acc =
+  match lines with
+  | [] -> acc
+  | numberedLine :: rest ->
+    let (n, line) = numberedLine
+    walk rest (step n (String.trim (withoutCr line)) acc)
+
+// `line` without a trailing carriage return.
+withoutCr : String -> String
+let withoutCr line =
+  if Text.endsWith "\r" line then String.take (String.length line - 1) line else line
+
+// One trimmed line: blank or a comment is skipped, anything else is one
+// directive read from its words.
+step : Int -> String -> Scan -> Scan
+let step n line acc =
+  if line = "" || Text.startsWith "#" line then acc else directive n line (Text.wordsOf line) acc
+
+// One directive line, by its first word.
+directive : Int -> String -> List String -> Scan -> Scan
+let directive n line words acc =
+  match words with
+  | kind :: rest -> known n line kind rest acc
+  | [] -> acc
+
+// The directive once its first word is known: one word is too few for any
+// directive, anything else dispatches on the kind.
+known : Int -> String -> String -> List String -> Scan -> Scan
+let known n line kind rest acc =
+  if isKind kind && List.isEmpty rest then
+    { acc with
+      errors = problem n ("a directive needs at least two words, found '" ++ line ++ "'") :: acc.errors
+    }
+  else
+    dispatch n line kind rest acc
+
+// Whether `kind` names a directive.
+isKind : String -> Bool
+let isKind kind = kind = "drop" || kind = "param" || kind = "result"
+
+// The directive by its kind, or the unknown-kind problem.
+dispatch : Int -> String -> String -> List String -> Scan -> Scan
+let dispatch n line kind rest acc =
+  match kind with
+  | "drop" -> drop n line rest acc
+  | "param" -> param n line rest acc
+  | "result" -> result n line rest acc
+  | other -> { acc with errors = problem n ("unknown directive '" ++ other ++ "'") :: acc.errors }
+
+// A `param <function> <parameter> <enum>` line.
+param : Int -> String -> List String -> Scan -> Scan
+let param n line words acc =
+  match words with
+  | function :: parameter :: enum :: [] -> { acc with
+    directives = Param {
+      enum = enum,
+      function = function,
+      line = n,
+      parameter = parameter
+    } :: acc.directives
+  }
+  | _ -> { acc with
+    errors = problem n (needs "param" "<function> <parameter> <enum>" line) :: acc.errors
+  }
+
+// A `drop <function> <pointer> <count>` line.
+drop : Int -> String -> List String -> Scan -> Scan
+let drop n line words acc =
+  match words with
+  | function :: pointer :: count :: [] -> { acc with
+    directives = Drop {
+      count = count,
+      function = function,
+      line = n,
+      pointer = pointer
+    } :: acc.directives
+  }
+  | _ -> { acc with
+    errors = problem n (needs "drop" "<function> <pointer> <count>" line) :: acc.errors
+  }
+
+// A `result <function> Option <enum or Char>` line.
+result : Int -> String -> List String -> Scan -> Scan
+let result n line words acc =
+  match words with
+  | function :: "Option" :: tail -> optionResult n line function tail acc
+  | _ -> { acc with
+    errors = problem n (needs "result" "<function> Option <enum>" line) :: acc.errors
+  }
+
+// The result directive once its third word is `Option`: `Char` for a
+// codepoint, anything else an enumeration name.
+optionResult : Int -> String -> String -> List String -> Scan -> Scan
+let optionResult n line function tail acc =
+  match tail with
+  | kind :: [] ->
+    if kind = "Char" then
+      { acc with directives = ResultChar { function = function, line = n } :: acc.directives }
+    else
+      { acc with
+        directives = ResultEnum { enum = kind, function = function, line = n } :: acc.directives
+      }
+  | _ -> { acc with
+    errors = problem n (needs "result" "<function> Option <enum>" line) :: acc.errors
+  }
+
+// The wrong-shape problem of one directive.
+needs : String -> String -> String -> String
+let needs directive what line = directive ++ " needs " ++ what ++ ", found '" ++ line ++ "'"
+
+// One problem with its line number.
+problem : Int -> String -> String
+let problem n message = "line " ++ Int.toString n ++ ": " ++ message
+
+// The end of the walk: any problem fails the parse, and the directives come
+// back in file order.
+finish : Scan -> Result (List Directive) (List String)
+let finish acc =
+  if List.isEmpty acc.errors then
+    Ok (List.reverse acc.directives)
+  else
+    Err (List.reverse acc.errors)
+example: parse "param F key KeyboardKey\n" = Ok [
+  Param { enum = "KeyboardKey", function = "F", line = 1, parameter = "key" }
+]
+example: parse "drop F recs count\n" = Ok [
+  Drop { count = "count", function = "F", line = 1, pointer = "recs" }
+]
+example: parse "result F Option Key\n" = Ok [ResultEnum { enum = "Key", function = "F", line = 1 }]
+example: parse "result F Option Char\n" = Ok [ResultChar { function = "F", line = 1 }]
+example: parse "flip F\n" = Err ["line 1: unknown directive 'flip'"]
+example: parse "param\n" = Err ["line 1: a directive needs at least two words, found 'param'"]
+example: parse "param F key\n" = Err [
+  "line 1: param needs <function> <parameter> <enum>, found 'param F key'"
+]
+example: parse "drop F recs\n" = Err [
+  "line 1: drop needs <function> <pointer> <count>, found 'drop F recs'"
+]
+example: parse "result F Enum Key\n" = Err [
+  "line 1: result needs <function> Option <enum>, found 'result F Enum Key'"
+]
+example: parse "result F Option\n" = Err [
+  "line 1: result needs <function> Option <enum>, found 'result F Option'"
+]
+example: parse "result F Option Key extra\n" = Err [
+  "line 1: result needs <function> Option <enum>, found 'result F Option Key extra'"
+]

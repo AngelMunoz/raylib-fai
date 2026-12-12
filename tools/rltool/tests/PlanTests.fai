@@ -1,0 +1,478 @@
+module PlanTests
+
+import errorhandling.Results as Results
+
+// The records and the plan against the vendored header: the eight mapped
+// structs with their leaves, the 14 bindings of the committed inputs, every
+// shape of parameter and result on one appended declaration, and every problem
+// the plan reports. The test worker runs from the repository root.
+// The vendored header's text, read from the repository root.
+readHeaderText : Test.Context -> Result String String / { FileSystem }
+let readHeaderText ctx =
+  Path.fromString "third-party/raylib/raylib.h" |> Results.mapError Path.errorToString |> Results.bind (fun location ->
+    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile location))
+
+// The parsed vendored header, with every problem joined into one text.
+parsedHeader : Test.Context -> Result Model.Header String / { FileSystem }
+let parsedHeader ctx =
+  readHeaderText ctx |> Results.bind (fun text ->
+    Header.parse text |> Results.mapError (fun problems ->
+      String.join "; " (List.map problemText problems)))
+
+// One parse problem as `line <n>: <message>`.
+problemText : Model.ParseError -> String
+let problemText problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message
+
+// A result as one text, so list results compare with one renderer.
+showShown : Result (List String) (List String) -> String
+let showShown result =
+  match result with
+  | Ok items -> "ok [" ++ String.join "; " items ++ "]"
+  | Err problems -> "failed [" ++ String.join "; " problems ++ "]"
+
+// A plan result as one shown line per binding.
+shownPlan : Result (List Plan.Binding) (List String) -> Result (List String) (List String)
+let shownPlan planned = Results.map (fun bindings -> List.map Plan.show bindings) planned
+
+// One record as `<name> <leaves>`, as the records case reads it.
+showRecord : Records.Record -> String
+let showRecord record = record.name ++ " " ++ Records.showLeaves record
+
+// One record with the module its record lives in, as the payload cases read it.
+showRecordFull : Records.Record -> String
+let showRecordFull record =
+  record.faiModule ++ "." ++ record.name ++ " " ++ Records.showLeaves record
+
+// The records of `header`, shown.
+shownRecords : Model.Header -> Result (List String) (List String)
+let shownRecords header =
+  Results.map (fun records -> List.map showRecord records) (Records.records header)
+
+// The eight records of the vendored header, in table order.
+expectedRecords : List String
+let expectedRecords = [
+  "Vector2 x:Float y:Float",
+  "Rectangle x:Float y:Float width:Float height:Float",
+  "Image data width height mipmaps format",
+  "Texture id width height mipmaps format",
+  "RenderTexture id texture_id texture_width texture_height texture_mipmaps texture_format depth_id depth_width depth_height depth_mipmaps depth_format",
+  "NPatchInfo source_x:Float source_y:Float source_width:Float source_height:Float left top right bottom layout",
+  "Font baseSize glyphCount glyphPadding texture_id texture_width texture_height texture_mipmaps texture_format recs glyphs",
+  "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
+]
+
+// The 14 bindings of the committed inputs, in allowlist order.
+expectedBindings : List String
+let expectedBindings = [
+  "InitWindow[window] width:Int height:Int title:String -> Unit",
+  "CloseWindow[window] -> Unit",
+  "WindowShouldClose[window] -> Bool",
+  "SetTraceLogLevel[window] log_level:LogType -> Unit",
+  "BeginDrawing[drawing] -> Unit",
+  "EndDrawing[drawing] -> Unit",
+  "ClearBackground[drawing] rgba:Color -> Unit",
+  "SetTargetFPS[timing] fps:Int -> Unit",
+  "GetFPS[timing] -> Int",
+  "GetFrameTime[timing] -> Float",
+  "IsKeyPressed[input] key:Key -> Bool",
+  "SetExitKey[input] key:Key -> Unit",
+  "DrawRectangle[shapes] pos_x:Int pos_y:Int width:Int height:Int rgba:Color -> Unit",
+  "DrawText[text] text:String pos_x:Int pos_y:Int font_size:Int rgba:Color -> Unit"
+]
+
+// The committed allowlist, parsed; its problems joined into one text.
+parsedAllowlist : Test.Context -> Result (List Allowlist.Entry) String / { FileSystem }
+let parsedAllowlist ctx =
+  readText ctx "tools/allowlist.txt" |> Results.bind (fun text ->
+    Allowlist.parse text |> Results.mapError (String.join "; "))
+
+// The committed overrides, parsed; their problems joined into one text.
+parsedOverrides : Test.Context -> Result (List Overrides.Directive) String / { FileSystem }
+let parsedOverrides ctx =
+  readText ctx "tools/overrides.txt" |> Results.bind (fun text ->
+    Overrides.parse text |> Results.mapError (String.join "; "))
+
+// The text of a repository file, read from the worker's root.
+readText : Test.Context -> String -> Result String String / { FileSystem }
+let readText ctx path =
+  Path.fromString path |> Results.mapError Path.errorToString |> Results.bind (fun location ->
+    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile location))
+
+// The plan over the committed inputs, shown as one line per binding.
+committedPlan : Test.Context -> Result (List String) String / { FileSystem }
+let committedPlan ctx =
+  parsedHeader ctx |> Results.bind (fun header ->
+    parsedAllowlist ctx |> Results.bind (fun entries ->
+      parsedOverrides ctx |> Results.bind (fun directives ->
+        shownPlan (Plan.plan header entries directives) |> Results.mapError (String.join "; "))))
+
+// One entry as the allowlist writes it: a section line and the function.
+listing : String -> String -> String
+let listing area function = "[" ++ area ++ "]\n" ++ function ++ "\n"
+
+// The allowlist `text` planned against `header`, shown.
+plannedFromText : Model.Header -> String -> List Overrides.Directive -> Result (List String) (List String)
+let plannedFromText header text directives =
+  Allowlist.parse text |> Results.bind (fun entries ->
+    shownPlan (Plan.plan header entries directives))
+
+// The problems of planning the allowlist `text` against `header`, as one text.
+planText : Model.Header -> String -> String
+let planText header text = showShown (plannedFromText header text [])
+
+// The problems of planning with directives, as one text.
+planTextWith : Model.Header -> String -> List Overrides.Directive -> String
+let planTextWith header text directives = showShown (plannedFromText header text directives)
+
+// The header extended with the declarations of one `RLAPI` snippet.
+extendedHeader : Model.Header -> String -> Model.Header
+let extendedHeader header snippet = { header with
+  decls = List.append header.decls (declsOf snippet)
+}
+
+// The declarations of an `RLAPI` snippet, `[]` when it cannot parse.
+declsOf : String -> List Model.Decl
+let declsOf snippet = Results.valueOr (fun _ -> []) (Results.map structDecls (Header.parse snippet))
+
+// A parsed header's declarations.
+structDecls : Model.Header -> List Model.Decl
+let structDecls parsed = parsed.decls
+
+// One entry planned against `header` extended with one snippet, as its one
+// shown line.
+oneLine : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> Result String (List String)
+let oneLine header snippet entry directives =
+  shownPlan (Plan.plan (extendedHeader header snippet) [entry] directives) |> Results.map oneShown
+
+// The shown line of a one-binding plan.
+oneShown : List String -> String
+let oneShown lines =
+  match lines with
+  | line :: [] -> line
+  | [] -> "no binding"
+  | _ -> "several bindings"
+
+// A result as one text, for one-line plans.
+shownOne : Result String (List String) -> String
+let shownOne result =
+  match result with
+  | Ok line -> "ok " ++ line
+  | Err problems -> "failed [" ++ String.join "; " problems ++ "]"
+
+// The one binding planned for `entry`, or the problems.
+oneBinding : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> Result Plan.Binding (List String)
+let oneBinding header snippet entry directives =
+  Plan.plan (extendedHeader header snippet) [entry] directives |> Results.bind singleOf
+
+// The single binding of a one-entry plan.
+singleOf : List Plan.Binding -> Result Plan.Binding (List String)
+let singleOf bindings =
+  match bindings with
+  | binding :: [] -> Ok binding
+  | _ -> Err ["no single binding"]
+
+// The parameters of the one binding, `[]` when planning fails.
+plannedParams : Model.Header -> String -> Allowlist.Entry -> List Plan.ParamPlan
+let plannedParams header snippet entry =
+  Results.valueOr (fun _ -> []) (Results.map paramsOf (oneBinding header snippet entry []))
+
+// A binding's parameters.
+paramsOf : Plan.Binding -> List Plan.ParamPlan
+let paramsOf binding = binding.params
+
+// The result of the one binding, shown as `Unit` when planning fails.
+plannedResult : Model.Header -> String -> Allowlist.Entry -> String
+let plannedResult header snippet entry =
+  showResultPlan (Results.valueOr (fun _ ->
+    Plan.UnitResult) (Results.map resultOf (oneBinding header snippet entry [])))
+
+// A binding's result.
+resultOf : Plan.Binding -> Plan.ResultPlan
+let resultOf binding = binding.result
+
+// One parameter plan with the details `Plan.show` hides.
+showParamPlan : Plan.ParamPlan -> String
+let showParamPlan plan =
+  match plan with
+  | Plan.BoolParam name -> "bool " ++ name
+  | Plan.ColorParam -> "color rgba"
+  | Plan.DroppedParam dropped -> "drop " ++ dropped.pointer ++ "," ++ dropped.count
+  | Plan.EnumParam enum -> "enum " ++ enum.cName ++ " " ++ enum.table.faiModule
+  | Plan.FlagsParam flags -> "flags " ++ flags.cName ++ " " ++ flags.table.faiModule
+  | Plan.FloatParam name -> "float " ++ name
+  | Plan.IntParam name -> "int " ++ name
+  | Plan.OutStructParam out -> "out " ++ out.cName ++ " " ++ showRecordFull out.record
+  | Plan.PointerParam pointer -> "pointer " ++ pointer.cName ++ " (" ++ pointer.cType ++ ")"
+  | Plan.StructParam struct -> "struct " ++ struct.cName ++ " " ++ showRecordFull struct.record
+  | Plan.TextParam name -> "text " ++ name
+
+// One result plan with the details `Plan.show` hides.
+showResultPlan : Plan.ResultPlan -> String
+let showResultPlan plan =
+  match plan with
+  | Plan.BoolResult -> "Bool"
+  | Plan.FloatResult -> "Float"
+  | Plan.IntResult -> "Int"
+  | Plan.OptionCharResult -> "Option Char"
+  | Plan.OptionEnumResult table -> "Option " ++ table.faiModule
+  | Plan.OutStructResult record -> "out " ++ showRecordFull record
+  | Plan.StructResult record -> "struct " ++ showRecordFull record
+  | Plan.TextResult -> "String"
+  | Plan.UnitResult -> "Unit"
+
+// An allowlist entry on line 2 of its text.
+entryFor : String -> String -> Allowlist.Entry
+let entryFor area function = { area = area, function = function, line = 2 }
+
+// A `param` directive on a chosen line.
+paramFor : String -> String -> String -> Int -> Overrides.Directive
+let paramFor function parameter enum line = Overrides.Param {
+  enum = enum,
+  function = function,
+  line = line,
+  parameter = parameter
+}
+
+// A `drop` directive on a chosen line.
+dropFor : String -> String -> String -> Int -> Overrides.Directive
+let dropFor function pointer count line = Overrides.Drop {
+  count = count,
+  function = function,
+  line = line,
+  pointer = pointer
+}
+
+// A `result Option <enum>` directive on a chosen line.
+resultEnumFor : String -> String -> Int -> Overrides.Directive
+let resultEnumFor function enum line = Overrides.ResultEnum {
+  enum = enum,
+  function = function,
+  line = line
+}
+
+// A `result Option Char` directive on a chosen line.
+resultCharFor : String -> Int -> Overrides.Directive
+let resultCharFor function line = Overrides.ResultChar { function = function, line = line }
+
+// One `RLAPI` declaration snippet per shape.
+updateSnippet : String
+let updateSnippet = "RLAPI void UpdateTexture(Texture2D texture, const void *pixels);"
+
+mode2dSnippet : String
+let mode2dSnippet = "RLAPI void BeginMode2D(Camera2D camera);"
+
+mipmapsSnippet : String
+let mipmapsSnippet = "RLAPI void GenTextureMipmaps(Texture2D *texture);"
+
+monitorSnippet : String
+let monitorSnippet = "RLAPI Vector2 GetMonitorPosition(int monitor);"
+
+gamepadSnippet : String
+let gamepadSnippet = "RLAPI const char *GetGamepadName(int gamepad);"
+
+keyPressedSnippet : String
+let keyPressedSnippet = "RLAPI int GetKeyPressed(void);"
+
+charPressedSnippet : String
+let charPressedSnippet = "RLAPI int GetCharPressed(void);"
+
+fontExSnippet : String
+let fontExSnippet =
+  "RLAPI Font LoadFontEx(const char *fileName, int fontSize, int *codepoints, int codepointCount);"
+
+configSnippet : String
+let configSnippet = "RLAPI void SetConfigFlags(unsigned int flags);"
+
+// The key-queue result of `GetKeyPressed`.
+keyResult : Overrides.Directive
+let keyResult = resultEnumFor "GetKeyPressed" "KeyboardKey" 2
+
+// The codepoint result of `GetCharPressed`.
+charResultDirective : Overrides.Directive
+let charResultDirective = resultCharFor "GetCharPressed" 2
+
+// The dropped codepoint list of `LoadFontEx`.
+codepointsDirective : Overrides.Directive
+let codepointsDirective = dropFor "LoadFontEx" "codepoints" "codepointCount" 2
+
+// The configuration flags of `SetConfigFlags`.
+configDirective : Overrides.Directive
+let configDirective = paramFor "SetConfigFlags" "flags" "ConfigFlags" 2
+
+// The header with `Image` redefined over an unmappable field; `Image` is the
+// one mapped struct no other mapped struct nests.
+headerWithBrokenImage : Model.Header -> Model.Header
+let headerWithBrokenImage header = { header with
+  structs = brokenImage :: List.filter keepsImage header.structs
+}
+
+// Whether a struct is not the `Image` being replaced.
+keepsImage : Model.Struct -> Bool
+let keepsImage struct = struct.name <> "Image"
+
+// An `Image` whose one field is the unmapped `GlyphInfo`.
+brokenImage : Model.Struct
+let brokenImage = {
+  fields = [{ ctype = Model.Base (Model.Named "GlyphInfo"), name = "glyph" }],
+  name = "Image"
+}
+
+let case001 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkRecords
+
+// The eight records of the vendored header, in table order.
+checkRecords : Model.Header -> Test.Check
+let checkRecords header = Expect.equal showShown (Ok expectedRecords) (shownRecords header)
+
+let case002 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkRecordProblems
+
+// A field that cannot be mapped is one problem, reported before any entry's.
+checkRecordProblems : Model.Header -> Test.Check
+let checkRecordProblems header = Expect.all [
+  Expect.equal showShown (Err [
+    "the field Image.glyph cannot be mapped: GlyphInfo"
+  ]) (shownRecords (headerWithBrokenImage header)),
+  Expect.equal showShown (Err [
+    "the field Image.glyph cannot be mapped: GlyphInfo",
+    "allowlist line 2: NoSuchFunction is not an RLAPI function in raylib.h"
+  ]) (plannedFromText (headerWithBrokenImage header) (listing "window" "NoSuchFunction") [])
+]
+
+// The plan over the committed inputs, shown as one line per binding or every
+// problem joined into one text.
+let case003 ctx =
+  committedPlan ctx |> Expect.ok (fun message ->
+    message) (fun lines -> Expect.equal showShown (Ok expectedBindings) (Ok lines))
+
+let case004 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkShapes
+
+// Every shape of parameter and result, one declaration each.
+checkShapes : Model.Header -> Test.Check
+let checkShapes header = Expect.all [
+  Expect.equal shownOne (Ok "UpdateTexture[textures] texture:Texture pixels:Int -> Unit") (oneLine header updateSnippet (entryFor "textures" "UpdateTexture") []),
+  Expect.equal shownOne (Ok "BeginMode2D[drawing] camera:Camera2D -> Unit") (oneLine header mode2dSnippet (entryFor "drawing" "BeginMode2D") []),
+  Expect.equal shownOne (Ok "GenTextureMipmaps[textures] &texture:Texture -> Texture") (oneLine header mipmapsSnippet (entryFor "textures" "GenTextureMipmaps") []),
+  Expect.equal shownOne (Ok "GetMonitorPosition[textures] monitor:Int -> Vector2") (oneLine header monitorSnippet (entryFor "textures" "GetMonitorPosition") []),
+  Expect.equal shownOne (Ok "GetGamepadName[input] gamepad:Int -> String") (oneLine header gamepadSnippet (entryFor "input" "GetGamepadName") []),
+  Expect.equal shownOne (Ok "GetKeyPressed[input] -> Option Key") (oneLine header keyPressedSnippet (entryFor "input" "GetKeyPressed") [
+    keyResult
+  ]),
+  Expect.equal shownOne (Ok "GetCharPressed[input] -> Option Char") (oneLine header charPressedSnippet (entryFor "input" "GetCharPressed") [
+    charResultDirective
+  ]),
+  Expect.equal shownOne (Ok "LoadFontEx[text] file_name:String font_size:Int -(codepoints,codepointCount) -> Font") (oneLine header fontExSnippet (entryFor "text" "LoadFontEx") [
+    codepointsDirective
+  ]),
+  Expect.equal shownOne (Ok "SetConfigFlags[window] flags:Config.Flags -> Unit") (oneLine header configSnippet (entryFor "window" "SetConfigFlags") [
+    configDirective
+  ])
+]
+
+let case005 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkPayloads
+
+// The payload details `Plan.show` hides.
+checkPayloads : Model.Header -> Test.Check
+let checkPayloads header = Expect.all [
+  Expect.equal (showListFor asText) [
+    "struct texture Texture.Texture id width height mipmaps format",
+    "pointer pixels (const void *)"
+  ] (plannedParamsShown header updateSnippet (entryFor "textures" "UpdateTexture")),
+  Expect.equal asText "Unit" (plannedResult header updateSnippet (entryFor "textures" "UpdateTexture")),
+  Expect.equal (showListFor asText) [
+    "struct camera Camera2d.Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
+  ] (plannedParamsShown header mode2dSnippet (entryFor "drawing" "BeginMode2D")),
+  Expect.equal (showListFor asText) [
+    "int monitor"
+  ] (plannedParamsShown header monitorSnippet (entryFor "textures" "GetMonitorPosition")),
+  Expect.equal asText "struct Vector2.Vector2 x:Float y:Float" (plannedResult header monitorSnippet (entryFor "textures" "GetMonitorPosition")),
+  Expect.equal (showListFor asText) [
+    "out texture Texture.Texture id width height mipmaps format"
+  ] (plannedParamsShown header mipmapsSnippet (entryFor "textures" "GenTextureMipmaps")),
+  Expect.equal asText "out Texture.Texture id width height mipmaps format" (plannedResult header mipmapsSnippet (entryFor "textures" "GenTextureMipmaps"))
+]
+
+// A list rendered with `show`, so `Expect.equal` compares shown values.
+showListFor : ('a -> String) -> List 'a -> String
+let showListFor show items = "[" ++ String.join ", " (List.map show items) ++ "]"
+
+// The text itself, so string results compare with `Expect.equal`.
+asText : String -> String
+let asText text = text
+
+// The parameters of the one binding, shown.
+plannedParamsShown : Model.Header -> String -> Allowlist.Entry -> List String
+let plannedParamsShown header snippet entry =
+  List.map showParamPlan (plannedParams header snippet entry)
+
+let case006 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkEntryProblems
+
+// Every entry-level problem, and two of them reported together.
+checkEntryProblems : Model.Header -> Test.Check
+let checkEntryProblems header = Expect.all [
+  Expect.equal asText "failed [allowlist line 2: NoSuchFunction is not an RLAPI function in raylib.h]" (planText header (listing "window" "NoSuchFunction")),
+  Expect.equal asText "failed [TraceLog is variadic and cannot be bound]" (planText header (listing "input" "TraceLog")),
+  Expect.equal asText "failed [the parameter DrawLine3D.startPos cannot be mapped: Vector3; the parameter DrawLine3D.endPos cannot be mapped: Vector3]" (planText header (listing "shapes" "DrawLine3D")),
+  Expect.equal asText "failed [the result of GetColor cannot be mapped: Color]" (planText header (listing "drawing" "GetColor")),
+  Expect.equal asText "failed [allowlist line 2: NoSuchFunction is not an RLAPI function in raylib.h; TraceLog is variadic and cannot be bound]" (planText header "[window]\nNoSuchFunction\nTraceLog\n")
+]
+
+let case007 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkParamResultMessages
+
+// Every problem of `param` and `result` directives.
+checkParamResultMessages : Model.Header -> Test.Check
+let checkParamResultMessages header = Expect.all [
+  Expect.equal asText "failed [overrides line 1: CloseWindow is not in the allowlist]" (planTextWith header (listing "window" "IsKeyPressed") [
+    paramFor "CloseWindow" "key" "KeyboardKey" 1
+  ]),
+  Expect.equal asText "failed [overrides line 1: IsKeyPressed has no parameter nosuchkey]" (planTextWith header (listing "input" "IsKeyPressed") [
+    paramFor "IsKeyPressed" "nosuchkey" "KeyboardKey" 1
+  ]),
+  Expect.equal asText "failed [overrides line 1: the parameter color of ClearBackground is not an int]" (planTextWith header (listing "drawing" "ClearBackground") [
+    paramFor "ClearBackground" "color" "KeyboardKey" 1
+  ]),
+  Expect.equal asText "failed [overrides line 1: unknown enumeration Gesture]" (planTextWith header (listing "input" "IsKeyPressed") [
+    paramFor "IsKeyPressed" "key" "Gesture" 1
+  ]),
+  Expect.equal asText "failed [overrides line 2: the parameter key of IsKeyPressed has two param directives]" (planTextWith header (listing "input" "IsKeyPressed") [
+    paramFor "IsKeyPressed" "key" "KeyboardKey" 1,
+    paramFor "IsKeyPressed" "key" "KeyboardKey" 2
+  ]),
+  Expect.equal asText "failed [overrides line 1: the result of WindowShouldClose is not an int]" (planTextWith header (listing "window" "WindowShouldClose") [
+    resultEnumFor "WindowShouldClose" "KeyboardKey" 1
+  ]),
+  Expect.equal asText "failed [overrides line 2: GetFPS has two result directives]" (planTextWith header (listing "timing" "GetFPS") [
+    resultEnumFor "GetFPS" "KeyboardKey" 1,
+    resultCharFor "GetFPS" 2
+  ])
+]
+
+let case008 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkDropMessages
+
+// Every problem of `drop` directives.
+checkDropMessages : Model.Header -> Test.Check
+let checkDropMessages header = Expect.all [
+  Expect.equal asText "failed [overrides line 1: LoadFontEx has no parameter nope]" (planTextWith header (listing "text" "LoadFontEx") [
+    dropFor "LoadFontEx" "nope" "codepointCount" 1
+  ]),
+  Expect.equal asText "failed [overrides line 1: the parameter key of IsKeyPressed is not a pointer]" (planTextWith header (listing "input" "IsKeyPressed") [
+    dropFor "IsKeyPressed" "key" "count" 1
+  ]),
+  Expect.equal asText "failed [overrides line 1: the parameter after codepoints in LoadFontEx is not wrongCount]" (planTextWith header (listing "text" "LoadFontEx") [
+    dropFor "LoadFontEx" "codepoints" "wrongCount" 1
+  ]),
+  Expect.equal asText "failed [overrides line 2: LoadFontEx has two drop directives for codepoints]" (planTextWith header (listing "text" "LoadFontEx") [
+    dropFor "LoadFontEx" "codepoints" "codepointCount" 1,
+    dropFor "LoadFontEx" "codepoints" "codepointCount" 2
+  ])
+]
+
+tests : Test.Suite Test.Context { FileSystem }
+let tests = Test.describe "plan" [
+  Test.test "records gives the eight mapped structs with their leaves" case001,
+  Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
+  Test.test "the committed inputs plan the 14 bindings in allowlist order" case003,
+  Test.test "every shape of parameter and result plans its binding" case004,
+  Test.test "the payload details that show hides hold" case005,
+  Test.test "every entry problem is reported, two of them together" case006,
+  Test.test "every param and result directive problem is reported with its line" case007,
+  Test.test "every drop directive problem is reported with its line" case008
+]

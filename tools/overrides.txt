@@ -1,0 +1,17 @@
+# What raylib.h cannot express, one directive per line. Blank lines and lines
+# starting with # are ignored. Every directive is checked against the header
+# and the allowlist (SPEC.md, 9.1).
+#
+#   param <function> <parameter> <enum>   the int parameter is that enumeration,
+#                                         or that flag set, in Fai
+#   result <function> Option <enum>       the int result is that enumeration,
+#                                         0 meaning none
+#   result <function> Option Char         the int result is a codepoint,
+#                                         0 meaning none
+#   drop <function> <pointer> <count>     the pointer parameter is always passed
+#                                         NULL and the int after it 0; neither
+#                                         is in the Fai signature
+
+param IsKeyPressed key KeyboardKey
+param SetExitKey key KeyboardKey
+param SetTraceLogLevel logLevel TraceLogLevel

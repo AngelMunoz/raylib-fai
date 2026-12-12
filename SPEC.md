@@ -617,14 +617,19 @@ P3. A name must be an `RLAPI` function in the header and may occur once.
 | Directive | Meaning |
 |---|---|
 | `param <function> <parameter> <enum>` | the `int` parameter is that enumeration, or that flag set, in Fai |
-| `field <struct> <field> <enum>` | the `int` field of a mapped struct is that enumeration |
 | `result <function> Option <enum>` | the `int` result is that enumeration, `0` meaning none |
 | `result <function> Option Char` | the `int` result is a codepoint, `0` meaning none |
-| `drop <function> <pointer> <count>` | the pointer parameter is always passed `NULL` and the `int` after it `0`; neither is in the Fai signature |
+| `drop <function> <pointer> <count>` | the pointer parameter is always passed `NULL` and the `int` right after it `0`; neither is in the C or the Fai signature |
 
 The header erases enumerations to `int`, which is why their types live here.
 Every directive is checked against the header and the allowlist: a stale or
-misspelled one is an error.
+misspelled one is an error, reported as `overrides line <n>: <problem>`
+together with every other problem of the run.
+
+**There is no `field` directive.** A record field that raylib types as an
+enumeration (`Texture.format`, `NPatchInfo.layout`) stays an `Int`: `fromInt`
+is partial, so a value outside the union could not be read back into the
+record.
 
 ### 9.2 Outputs
 
@@ -660,8 +665,9 @@ lower-case one. `DrawTextureNPatch` splits as `Draw`, `Texture`, `N`, `Patch`.
   `GetFPS` → `getFps`, `OpenURL` → `openUrl`, `GetTouchPointId` →
   `getTouchPointId`, `DrawTextureNPatch` → `drawTextureNPatch`.
 - A raw foreign is the Fai name with `Raw`. A parameter keeps its raylib name.
-- A C parameter is the raylib name in snake case. A `Color` parameter is named
-  `rgba`. A string's length parameter is `<name>_len`.
+- A C parameter is the raylib name in snake case (`posX` → `pos_x`). A `Color`
+  parameter is named `rgba`. A string's length parameter is `<name>_len`. A
+  leaf field of a struct parameter is `<parameter>_<path>` (`camera_offset_x`).
 
 **Enumerations.** The tool carries this table and generates a module for each
 row; an enumeration outside it is reported as unbound.
@@ -746,10 +752,11 @@ struct is an error.
 | `Font` | `Font.Font` | baseSize, glyphCount, glyphPadding, texture, recs, glyphs |
 | `Camera2D` | `Camera2d.Camera2d` | offset, target, rotation, zoom |
 
-A leaf field is a `float` (crossing as a `Float`), an `int` (as an `Int`), a
-`Color` (as its packed `Int`), an enumeration with a `field` directive (as its
-union), or a pointer (as an `Int` holding the address). A nested struct is
-flattened into its leaves, and the generator reaches a field by name.
+A leaf field is a `float` (crossing as a `Float`), an `int` or `unsigned int`
+(as an `Int`) or a pointer (as an `Int` holding the address). A nested struct
+is flattened into its leaves, each path joined with `_` (`texture_id`,
+`source_width`), and the generator reaches a field by name. A field of any
+other type is an error.
 
 **Parameters.**
 
@@ -761,8 +768,10 @@ flattened into its leaves, and the generator reaches a field by name.
 | `float`, `double` | `Float` | `Float`, `double`, cast to `float` at the call |
 | `const char *` | `String` | `String`; a `fai_rl_text` copy, as today |
 | `Color` | `Color.Color` | `Int`, unpacked by `Color.rgba` |
-| a mapped struct by value | its record | one scalar per leaf field, in header order, rebuilt by a struct builder |
-| a pointer to a mapped struct, when the result is `void` and there is no other pointer | its record; the Fai result is the record as raylib left it | the leaf fields; the shim passes a local's address and stores the result in the slot |
+| a mapped struct by value | its record | one scalar per leaf field, in header order, named `<parameter>_<path>` and rebuilt by a struct builder |
+| a pointer to a mapped struct, when the result is `void` and there is no other pointer | its record; the Fai result is the record as raylib left it | the leaf fields, as above; the shim passes a local's address and stores the result in the slot |
+| any other pointer (`const void *`, `unsigned char *`) | `Int`, the address | `Int`, `int64_t`, cast to the pointer type at the call |
+| dropped by a `drop` directive | not in the signature | not in the C signature; the call passes `NULL` and `0` |
 | anything else | error | |
 
 **Results.**
@@ -770,12 +779,14 @@ flattened into its leaves, and the generator reaches a field by name.
 | C result | Fai method | Shim |
 |---|---|---|
 | `void` | `Unit` | `void` |
+| `void`, with a record written through its pointer parameter | that record | the slot of that struct |
 | `int`, `unsigned int` | `Int` | `int64_t` |
 | `int` with a `result` directive | `Option Key.Key`, `Option Char` | `int64_t`; the wrapper turns `0` into `None` |
 | `bool` | `Bool` | `int64_t`, `0` or `1` |
 | `float`, `double` | `Float` | `double` |
 | `const char *` | `String` | `const char *` and a trailing `int64_t *out_len`; `("", 0)` for `NULL`. Fai copies at once, so nothing is freed |
 | a mapped struct | its record | `void`; the struct goes to its slot and field getters return it |
+| `Color`, or anything else | error: color functions are written in Fai (7.3) | |
 
 **Struct results.** One slot per mapped struct, `static Vector2
 fai_rl_last_Vector2`, and one getter per leaf field, also through nested
@@ -809,15 +820,23 @@ parameter as its raylib enumeration type (`(KeyboardKey)key`,
 
 **Errors.** One run reports every problem it can find: a name missing from the
 header, an unknown area, a stale override, a signature that cannot be mapped.
-Nothing is written unless the whole plan is clean.
+Nothing is written unless the whole plan is clean. The messages are fixed:
+`allowlist line <n>: <Function> is not an RLAPI function in raylib.h`,
+`<Function> is variadic and cannot be bound`,
+`the parameter <Function>.<name> cannot be mapped: <type>`,
+`the result of <Function> cannot be mapped: <type>`,
+`the field <struct>.<field> cannot be mapped: <type>`, and one message per
+directive problem, all prefixed `overrides line <n>: `.
 
 ### 9.4 Acceptance
 
 1. With the 14 existing functions in the allowlist, the generated C matches
-   the hand-written shim: 12 bodies character for character;
-   `fai_rl_draw_text` differing only in two parameter names (`text_len` for
-   `len`, `font_size` for `size`); and `fai_rl_set_trace_log_level` only by
-   casting to `TraceLogLevel` instead of `int`.
+   the hand-written shim: 11 functions character for character;
+   `fai_rl_draw_rectangle` and `fai_rl_draw_text` differ only in the names of
+   parameters (`pos_x` for `x`, `pos_y` for `y`, `text_len` for `len`,
+   `font_size` for `size`); and `fai_rl_set_trace_log_level` differs only in
+   its parameter name (`log_level` for `level`) and in casting to
+   `TraceLogLevel` instead of `int`.
 2. Every shape is proven by one function through both run paths before it is
    used in bulk: a narrow return (`getFps`), a `float` (`getFrameTime`), a
    string result (`getGamepadName`), a struct parameter (`beginMode2D`), a

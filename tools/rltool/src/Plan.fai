@@ -1,0 +1,746 @@
+module Plan
+
+// The pure plan of a bound function: how each raylib parameter and the result
+// cross the C shim, with every problem of the allowlist, the overrides and the
+// header reported together (SPEC 9.3).
+/// How one raylib parameter crosses the shim. A `String` payload is the C parameter's name.
+public type ParamPlan =
+  | BoolParam String
+  | ColorParam
+  | DroppedParam { count : String, pointer : String }
+  | EnumParam { cName : String, table : Tables.EnumTable }
+  | FlagsParam { cName : String, table : Tables.EnumTable }
+  | FloatParam String
+  | IntParam String
+  | OutStructParam { cName : String, record : Records.Record }
+  | PointerParam { cName : String, cType : String }
+  | StructParam { cName : String, record : Records.Record }
+  | TextParam String
+
+/// How the raylib result crosses the shim.
+public type ResultPlan =
+  | BoolResult
+  | FloatResult
+  | IntResult
+  | OptionCharResult
+  | OptionEnumResult Tables.EnumTable
+  | OutStructResult Records.Record
+  | StructResult Records.Record
+  | TextResult
+  | UnitResult
+
+/// One bound function, planned: its raylib name, its area, its parameters in
+/// header order and its result.
+public type Binding = {
+  area : String,
+  function : String,
+  params : List ParamPlan,
+  result : ResultPlan
+}
+
+/// Plan every entry of the allowlist against `header`, with the directives of
+/// the overrides. Entries keep allowlist order. Every problem is reported at
+/// once: record problems first, then per entry in allowlist order, then the
+/// directives' in file order. An entry with any problem, or whose function has
+/// a directive problem, contributes no binding.
+public plan : Model.Header -> List Allowlist.Entry -> List Overrides.Directive -> Result (List Binding) (List String)
+let plan header entries directives =
+  let checkedOut = checked header entries directives
+  let recordOut = Records.records header
+  let outcomes = List.map (outcomeOf header checkedOut (built recordOut)) entries
+  assemble recordOut checkedOut outcomes
+
+// The records when they could be built, `[]` when `records` failed, so the run
+// still reports every entry's own problems.
+built : Result (List Records.Record) (List String) -> List Records.Record
+let built result = Result.withDefault [] result
+
+// The whole run assembled: every problem in its order, or the bindings of the
+// entries with no problem at all.
+assemble : Result (List Records.Record) (List String) -> Checked -> List (Result Binding (List String)) -> Result (List Binding) (List String)
+let assemble recordOut checkedOut outcomes =
+  let problems =
+    List.append (List.append (recordProblems recordOut) (entryProblems outcomes)) checkedOut.errors
+  if List.isEmpty problems then Ok (kept checkedOut.blocked outcomes) else Err problems
+
+// The problems of `records`, `[]` when it succeeded.
+recordProblems : Result (List Records.Record) (List String) -> List String
+let recordProblems recordOut =
+  match recordOut with
+  | Ok _ -> []
+  | Err problems -> problems
+
+// The problems of every entry outcome, in order.
+entryProblems : List (Result Binding (List String)) -> List String
+let entryProblems outcomes = List.concatMap problemsOf outcomes
+
+// The problems of one outcome, `[]` for `Ok`.
+problemsOf : Result Binding (List String) -> List String
+let problemsOf outcome =
+  match outcome with
+  | Ok _ -> []
+  | Err problems -> problems
+
+// The bindings of the outcomes that are `Ok` and not blocked by a directive
+// problem, in order.
+kept : List String -> List (Result Binding (List String)) -> List Binding
+let kept blocked outcomes =
+  match outcomes with
+  | [] -> []
+  | Ok binding :: rest ->
+    if List.member binding.function blocked then kept blocked rest else binding :: kept blocked rest
+  | Err _ :: rest -> kept blocked rest
+
+/// One binding as one line, for tests: `<Function>[<area>] <param> … -> <result>`.
+public show : Binding -> String
+let show binding =
+  let params = String.join " " (List.map paramText binding.params)
+  binding.function ++ "[" ++ binding.area ++ "]" ++ withParams params ++ " -> " ++ resultText binding.result
+
+// The space before the parameters, `""` when there are none.
+withParams : String -> String
+let withParams params = if params = "" then "" else " " ++ params
+
+// One parameter as it reads in the Fai signature.
+paramText : ParamPlan -> String
+let paramText plan =
+  match plan with
+  | BoolParam name -> name ++ ":Bool"
+  | ColorParam -> "rgba:Color"
+  | DroppedParam dropped -> "-(" ++ dropped.pointer ++ "," ++ dropped.count ++ ")"
+  | EnumParam enum -> enum.cName ++ ":" ++ enum.table.faiModule
+  | FlagsParam flags -> flags.cName ++ ":" ++ flags.table.faiModule ++ ".Flags"
+  | FloatParam name -> name ++ ":Float"
+  | IntParam name -> name ++ ":Int"
+  | OutStructParam out -> "&" ++ out.cName ++ ":" ++ out.record.name
+  | PointerParam pointer -> pointer.cName ++ ":Int"
+  | StructParam struct -> struct.cName ++ ":" ++ struct.record.name
+  | TextParam name -> name ++ ":String"
+
+// One result as it reads in the Fai signature.
+resultText : ResultPlan -> String
+let resultText plan =
+  match plan with
+  | BoolResult -> "Bool"
+  | FloatResult -> "Float"
+  | IntResult -> "Int"
+  | OptionCharResult -> "Option Char"
+  | OptionEnumResult table -> "Option " ++ table.faiModule
+  | OutStructResult record -> record.name
+  | StructResult record -> record.name
+  | TextResult -> "String"
+  | UnitResult -> "Unit"
+
+// The binding the SPEC 9.3 shows for `InitWindow`.
+initWindow : Binding
+let initWindow = {
+  area = "window",
+  function = "InitWindow",
+  params = [IntParam "width", IntParam "height", TextParam "title"],
+  result = UnitResult
+}
+example: show initWindow = "InitWindow[window] width:Int height:Int title:String -> Unit"
+
+// What every parameter and result of one declaration is planned against.
+type Context = {
+  aliases : List Model.Alias,
+  checked : Checked,
+  function : String,
+  pointerCount : Int,
+  records : List Records.Record,
+  voidResult : Bool
+}
+
+// One entry planned: its declaration, or the not-an-RLAPI problem.
+outcomeOf : Model.Header -> Checked -> List Records.Record -> Allowlist.Entry -> Result Binding (List String)
+let outcomeOf header checkedOut records entry =
+  match findDecl entry.function header.decls with
+  | None -> Err [
+    "allowlist line " ++ Int.toString entry.line ++ ": " ++ entry.function ++ " is not an RLAPI function in raylib.h"
+  ]
+  | Some decl -> planned header checkedOut records entry decl
+
+// One entry with its declaration: its context built, its parameters and result
+// planned.
+planned : Model.Header -> Checked -> List Records.Record -> Allowlist.Entry -> Model.Decl -> Result Binding (List String)
+let planned header checkedOut records entry decl =
+  let context = {
+    aliases = header.aliases,
+    checked = checkedOut,
+    function = entry.function,
+    pointerCount = List.length (countedPointers header checkedOut decl),
+    records = records,
+    voidResult = Types.isBase Model.Void (Types.resolve header.aliases decl.result)
+  }
+  match settled context decl with
+  | Ok pair -> Ok {
+    area = entry.area,
+    function = entry.function,
+    params = firstOf pair,
+    result = secondOf pair
+  }
+  | Err problems -> Err problems
+
+// The parameters and result of one declaration planned, or every problem of
+// the entry: a variadic one first, then the parameters', then the result's.
+settled : Context -> Model.Decl -> Result (List ParamPlan * ResultPlan) (List String)
+let settled context decl =
+  let (params, walkedProblems) = walked context decl.params [] []
+  let problems =
+    if decl.variadic then
+      (context.function ++ " is variadic and cannot be bound") :: walkedProblems
+    else
+      walkedProblems
+  match resultPlan context params decl with
+  | Ok result -> if List.isEmpty problems then Ok (params, result) else Err problems
+  | Err problem -> Err (List.append problems [problem])
+
+// The first part of a pair.
+firstOf : 'a * 'b -> 'a
+let firstOf pair =
+  match pair with
+  | (first, _) -> first
+
+// The second part of a pair.
+secondOf : 'a * 'b -> 'b
+let secondOf pair =
+  match pair with
+  | (_, second) -> second
+
+// The parameters walked in order, each planned or its problem collected; a
+// dropped pointer also consumes its count parameter.
+walked : Context -> List Model.Param -> List ParamPlan -> List String -> (List ParamPlan * List String)
+let walked context params plans problems =
+  match params with
+  | [] -> (plans, problems)
+  | param :: rest -> oneParam context param |> stepped context rest plans problems
+
+// The walk after one parameter was planned: on with its plan, past the count
+// parameter a dropped pointer consumes; a problem is collected and the walk
+// goes on without the parameter.
+stepped : Context -> List Model.Param -> List ParamPlan -> List String -> Result ParamPlan String -> (List ParamPlan * List String)
+let stepped context rest plans problems outcome =
+  match outcome with
+  | Ok plan -> walked context (skipDropped plan rest) (List.append plans [plan]) problems
+  | Err problem -> walked context rest plans (List.append problems [problem])
+
+// The parameters left after one plan: a dropped pointer consumes the count
+// parameter behind it.
+skipDropped : ParamPlan -> List Model.Param -> List Model.Param
+let skipDropped plan rest =
+  match plan with
+  | DroppedParam _ -> List.drop 1 rest
+  | _ -> rest
+
+// One parameter planned: a valid `drop` directive wins, anything else maps by
+// its type.
+oneParam : Context -> Model.Param -> Result ParamPlan String
+let oneParam context param =
+  match dropFor context param.name with
+  | Some (Overrides.Drop d) -> Ok (DroppedParam { count = d.count, pointer = d.pointer })
+  | _ -> mappedParam context param
+
+// The usable `drop` directive for the parameter named `pointer`, if any.
+dropFor : Context -> String -> Option Overrides.Directive
+let dropFor context pointer = List.find (dropsOn context pointer) context.checked.usable
+
+// Whether a usable directive is the `drop` of this function's parameter.
+dropsOn : Context -> String -> Overrides.Directive -> Bool
+let dropsOn context pointer directive =
+  match directive with
+  | Overrides.Drop d -> d.function = context.function && d.pointer = pointer
+  | _ -> false
+
+// One parameter mapped by its type, aliases followed.
+mappedParam : Context -> Model.Param -> Result ParamPlan String
+let mappedParam context param = shaped context param (Types.resolve context.aliases param.ctype)
+
+// The mapped parameter by its resolved type, first rule wins.
+shaped : Context -> Model.Param -> Model.CType -> Result ParamPlan String
+let shaped context param resolved =
+  if intOf context.aliases resolved then
+    enumOrInt context param
+  else if Types.isBase Model.Bool resolved then
+    Ok (BoolParam (scalarName param))
+  else if Types.isBase Model.Float resolved || Types.isBase Model.Double resolved then
+    Ok (FloatParam (scalarName param))
+  else if Types.isPointerTo Model.Char resolved then
+    Ok (TextParam (scalarName param))
+  else if Types.isNamed context.aliases "Color" resolved then
+    Ok ColorParam
+  else
+    structOrPointer context param resolved
+
+// The C name of any parameter that has one in the shim: the raylib name in snake case.
+scalarName : Model.Param -> String
+let scalarName param = Naming.snake param.name
+
+// An `int` or `unsigned int` parameter: the enumeration or flag set of its
+// `param` directive, or a plain `Int`.
+enumOrInt : Context -> Model.Param -> Result ParamPlan String
+let enumOrInt context param =
+  match paramDirectiveFor context param.name with
+  | Some (Overrides.Param d) -> enumOfKind param d
+  | _ -> Ok (IntParam (scalarName param))
+
+// The usable `param` directive for the parameter named `parameter`, if any.
+paramDirectiveFor : Context -> String -> Option Overrides.Directive
+let paramDirectiveFor context parameter =
+  List.find (paramsOn context parameter) context.checked.usable
+
+// Whether a usable directive is the `param` of this function's parameter.
+paramsOn : Context -> String -> Overrides.Directive -> Bool
+let paramsOn context parameter directive =
+  match directive with
+  | Overrides.Param d -> d.function = context.function && d.parameter = parameter
+  | _ -> false
+
+// The parameter's plan from its directive's table row, or a plain `Int` when
+// the row is gone.
+enumOfKind : Model.Param -> { enum : String, function : String, line : Int, parameter : String } -> Result ParamPlan String
+let enumOfKind param d =
+  match Tables.findEnum d.enum with
+  | Some table -> kinded param table
+  | None -> Ok (IntParam (scalarName param))
+
+// The plan for one table row, by its kind; the C name is the raylib name in snake case.
+kinded : Model.Param -> Tables.EnumTable -> Result ParamPlan String
+let kinded param table =
+  match table.kind with
+  | Tables.Union -> Ok (EnumParam { cName = scalarName param, table = table })
+  | Tables.Flags -> Ok (FlagsParam { cName = scalarName param, table = table })
+
+// A type that is no scalar, text or color: a record by value, a record behind
+// a pointer, or no record at all.
+type Shape =
+  | NoRecord
+  | OutRecord Records.Record
+  | ValueRecord Records.Record
+
+// The shape of a resolved type.
+shapeOf : Context -> Model.CType -> Shape
+let shapeOf context resolved =
+  match resolved with
+  | Model.Base (Model.Named name) -> namedShape context name false
+  | Model.Pointer pointer -> innerShape context pointer.inner
+  | _ -> NoRecord
+
+// The shape behind a pointer.
+innerShape : Context -> Model.CType -> Shape
+let innerShape context inner =
+  match inner with
+  | Model.Base (Model.Named name) -> namedShape context name true
+  | _ -> NoRecord
+
+// The shape of a named type: its record when it is mapped, nothing otherwise.
+namedShape : Context -> String -> Bool -> Shape
+let namedShape context name behindPointer =
+  match recordFor context name with
+  | Some record -> if behindPointer then OutRecord record else ValueRecord record
+  | None -> NoRecord
+
+// The built record named `name`, `None` when it is unmapped.
+recordFor : Context -> String -> Option Records.Record
+let recordFor context name = List.find (fun record -> record.name = name) context.records
+
+// A record-shaped parameter: by value, or behind the one pointer of a
+// `void`-result function; anything else a pointer or an error.
+structOrPointer : Context -> Model.Param -> Model.CType -> Result ParamPlan String
+let structOrPointer context param resolved =
+  match shapeOf context resolved with
+  | ValueRecord record -> Ok (StructParam { cName = scalarName param, record = record })
+  | OutRecord record -> outOrPointer context param resolved record
+  | NoRecord -> pointerOrError context param resolved
+
+// The pointer to a mapped struct: the out parameter when the result is `void`
+// and it is the only pointer, a plain pointer otherwise.
+outOrPointer : Context -> Model.Param -> Model.CType -> Records.Record -> Result ParamPlan String
+let outOrPointer context param resolved record =
+  if context.voidResult && context.pointerCount = 1 then
+    Ok (OutStructParam { cName = scalarName param, record = record })
+  else
+    pointerOrError context param resolved
+
+// Any other pointer is a plain pointer; a type left over is one problem.
+pointerOrError : Context -> Model.Param -> Model.CType -> Result ParamPlan String
+let pointerOrError context param resolved =
+  match resolved with
+  | Model.Pointer _ -> Ok (PointerParam { cName = scalarName param, cType = Types.show resolved })
+  | _ ->
+    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved)
+
+// Whether `ctype` is a pointer.
+isPointer : Model.CType -> Bool
+let isPointer ctype =
+  match ctype with
+  | Model.Pointer _ -> true
+  | _ -> false
+
+// The declaration's pointer parameters that stay in the signature.
+countedPointers : Model.Header -> Checked -> Model.Decl -> List Model.Param
+let countedPointers header checkedOut decl =
+  List.filter (counted header checkedOut decl) decl.params
+
+// Whether a parameter counts as a pointer of the signature: a dropped one does
+// not.
+counted : Model.Header -> Checked -> Model.Decl -> Model.Param -> Bool
+let counted header checkedOut decl param =
+  isPointer param.ctype && not (Option.isSome (droppedOn checkedOut decl param))
+
+// The usable `drop` directive over this parameter, if any.
+droppedOn : Checked -> Model.Decl -> Model.Param -> Option Overrides.Directive
+let droppedOn checkedOut decl param = List.find (dropsOnDecl decl param) checkedOut.usable
+
+// Whether a usable directive is the `drop` of this declaration's parameter.
+dropsOnDecl : Model.Decl -> Model.Param -> Overrides.Directive -> Bool
+let dropsOnDecl decl param directive =
+  match directive with
+  | Overrides.Drop d -> d.function = decl.name && d.pointer = param.name
+  | _ -> false
+
+// The result planned by its resolved type.
+resultPlan : Context -> List ParamPlan -> Model.Decl -> Result ResultPlan String
+let resultPlan context plans decl =
+  shapedResult context plans (Types.resolve context.aliases decl.result)
+
+// The result by its resolved type, first rule wins.
+shapedResult : Context -> List ParamPlan -> Model.CType -> Result ResultPlan String
+let shapedResult context plans resolved =
+  if Types.isBase Model.Void resolved then
+    unitOrOut context plans
+  else if intOf context.aliases resolved then
+    intResult context
+  else if Types.isBase Model.Bool resolved then
+    Ok BoolResult
+  else if Types.isBase Model.Float resolved || Types.isBase Model.Double resolved then
+    Ok FloatResult
+  else if Types.isPointerTo Model.Char resolved then
+    Ok TextResult
+  else
+    structResult context resolved
+
+// A `void` result: the out record when a parameter writes through a pointer,
+// `Unit` otherwise.
+unitOrOut : Context -> List ParamPlan -> Result ResultPlan String
+let unitOrOut context plans =
+  match outRecord plans with
+  | Some record -> Ok (OutStructResult record)
+  | None -> Ok UnitResult
+
+// The record of the one `OutStructParam`, if there is one.
+outRecord : List ParamPlan -> Option Records.Record
+let outRecord plans =
+  match plans with
+  | OutStructParam out :: _ -> Some out.record
+  | _ :: rest -> outRecord rest
+  | [] -> None
+
+// An `int` result: its `result` directive, or a plain `Int`.
+intResult : Context -> Result ResultPlan String
+let intResult context =
+  match resultDirectiveFor context with
+  | Some (Overrides.ResultEnum d) -> enumResultOf d
+  | Some (Overrides.ResultChar _) -> Ok OptionCharResult
+  | _ -> Ok IntResult
+
+// The usable `result` directive of the function, if any.
+resultDirectiveFor : Context -> Option Overrides.Directive
+let resultDirectiveFor context = List.find (resultsOn context) context.checked.usable
+
+// Whether a usable directive is a `result` of this function.
+resultsOn : Context -> Overrides.Directive -> Bool
+let resultsOn context directive =
+  match directive with
+  | Overrides.ResultEnum d -> d.function = context.function
+  | Overrides.ResultChar d -> d.function = context.function
+  | _ -> false
+
+// The enumeration result of the directive's table row, or a plain `Int` when
+// the row is gone.
+enumResultOf : { enum : String, function : String, line : Int } -> Result ResultPlan String
+let enumResultOf d =
+  match Tables.findEnum d.enum with
+  | Some table -> Ok (OptionEnumResult table)
+  | None -> Ok IntResult
+
+// A mapped struct result, or the problem for anything else, `Color` included.
+structResult : Context -> Model.CType -> Result ResultPlan String
+let structResult context resolved =
+  match shapeOf context resolved with
+  | ValueRecord record -> Ok (StructResult record)
+  | _ -> Err ("the result of " ++ context.function ++ " cannot be mapped: " ++ Types.show resolved)
+
+// Whether a type is an `int` or `unsigned int`, aliases followed.
+intOf : List Model.Alias -> Model.CType -> Bool
+let intOf aliases ctype =
+  let resolved = Types.resolve aliases ctype
+  Types.isBase Model.Int resolved || Types.isBase Model.UInt resolved
+
+// The declaration named `name` in the header, `None` when there is none.
+findDecl : String -> List Model.Decl -> Option Model.Decl
+let findDecl name decls = List.find (fun decl -> decl.name = name) decls
+
+// The directives checked against the allowlist and the header.
+type Checked = { blocked : List String, errors : List String, usable : List Overrides.Directive }
+
+// Every directive checked in file order, so every problem is known before any
+// entry is planned.
+checked : Model.Header -> List Allowlist.Entry -> List Overrides.Directive -> Checked
+let checked header entries directives =
+  done (scanned header (List.map entryFunction entries) initialScan directives)
+
+// An entry's function name.
+entryFunction : Allowlist.Entry -> String
+let entryFunction entry = entry.function
+
+// The scan state while directives are checked: the functions with a problem,
+// the problems in reverse, the keys seen, and the usable directives.
+type Scan = {
+  blocked : List String,
+  errors : List String,
+  seen : List String,
+  usable : List Overrides.Directive
+}
+
+// The state every scan starts from.
+initialScan : Scan
+let initialScan = { blocked = [], errors = [], seen = [], usable = [] }
+
+// The scan finished: the collected lists in order.
+done : Scan -> Checked
+let done scan = {
+  blocked = scan.blocked,
+  errors = List.reverse scan.errors,
+  usable = List.reverse scan.usable
+}
+
+// Every directive walked, each checked into the scan.
+scanned : Model.Header -> List String -> Scan -> List Overrides.Directive -> Scan
+let scanned header names acc directives =
+  match directives with
+  | [] -> acc
+  | directive :: rest -> scanned header names (one header names acc directive) rest
+
+// One directive checked: an unknown function is one problem and is not checked
+// further, anything else by its kind.
+one : Model.Header -> List String -> Scan -> Overrides.Directive -> Scan
+let one header names acc directive =
+  if List.member (functionOf directive) names then
+    byKind header acc directive
+  else
+    failed acc (functionOf directive) (overridesError (lineOf directive) (functionOf directive ++ " is not in the allowlist"))
+
+// A directive's function name.
+functionOf : Overrides.Directive -> String
+let functionOf directive =
+  match directive with
+  | Overrides.Drop d -> d.function
+  | Overrides.Param d -> d.function
+  | Overrides.ResultChar d -> d.function
+  | Overrides.ResultEnum d -> d.function
+
+// A directive's 1-based line.
+lineOf : Overrides.Directive -> Int
+let lineOf directive =
+  match directive with
+  | Overrides.Drop d -> d.line
+  | Overrides.Param d -> d.line
+  | Overrides.ResultChar d -> d.line
+  | Overrides.ResultEnum d -> d.line
+
+// One known directive by its kind.
+byKind : Model.Header -> Scan -> Overrides.Directive -> Scan
+let byKind header acc directive =
+  match directive with
+  | Overrides.Drop d -> dropped header acc d
+  | Overrides.Param d -> paramed header acc d
+  | Overrides.ResultChar d -> charResult header acc d
+  | Overrides.ResultEnum d -> enumResult header acc d
+
+// A `param` directive: the duplicate key is counted first, then the parameter,
+// its int-ness and its enumeration.
+paramed : Model.Header -> Scan -> { enum : String, function : String, line : Int, parameter : String } -> Scan
+let paramed header acc d =
+  let key = "param " ++ d.function ++ " " ++ d.parameter
+  if List.member key acc.seen then
+    failed acc d.function (overridesError d.line ("the parameter " ++ d.parameter ++ " of " ++ d.function ++ " has two param directives"))
+  else
+    applied acc d.function (Overrides.Param d) key (paramProblem header d)
+
+// A `result Option Char` directive: the duplicate key first, then the result's
+// int-ness.
+charResult : Model.Header -> Scan -> { function : String, line : Int } -> Scan
+let charResult header acc d =
+  if List.member ("result " ++ d.function) acc.seen then
+    failed acc d.function (overridesError d.line (d.function ++ " has two result directives"))
+  else
+    applied acc d.function (Overrides.ResultChar d) ("result " ++ d.function) (resultProblem header d.function d.line None)
+
+// A `result Option <enum>` directive: the duplicate key first, then the
+// result's int-ness, then the enumeration.
+enumResult : Model.Header -> Scan -> { enum : String, function : String, line : Int } -> Scan
+let enumResult header acc d =
+  if List.member ("result " ++ d.function) acc.seen then
+    failed acc d.function (overridesError d.line (d.function ++ " has two result directives"))
+  else
+    applied acc d.function (Overrides.ResultEnum d) ("result " ++ d.function) (resultProblem header d.function d.line (Some d.enum))
+
+// A `drop` directive: the duplicate key first, then the pointer, its
+// pointer-ness and the count behind it.
+dropped : Model.Header -> Scan -> { count : String, function : String, line : Int, pointer : String } -> Scan
+let dropped header acc d =
+  let key = "drop " ++ d.function ++ " " ++ d.pointer
+  if List.member key acc.seen then
+    failed acc d.function (overridesError d.line (d.function ++ " has two drop directives for " ++ d.pointer))
+  else
+    applied acc d.function (Overrides.Drop d) key (dropProblem header d)
+
+// `acc` with one directive applied: its key is always counted, and a problem
+// blocks the function and is reported.
+applied : Scan -> String -> Overrides.Directive -> String -> Option String -> Scan
+let applied acc functionName directive key problem =
+  match problem with
+  | Some message -> {
+    blocked = functionName :: acc.blocked,
+    errors = message :: acc.errors,
+    seen = key :: acc.seen,
+    usable = acc.usable
+  }
+  | None -> {
+    blocked = acc.blocked,
+    errors = acc.errors,
+    seen = key :: acc.seen,
+    usable = directive :: acc.usable
+  }
+
+// `acc` with one problem reported and the function blocked.
+failed : Scan -> String -> String -> Scan
+let failed acc functionName message = {
+  blocked = functionName :: acc.blocked,
+  errors = message :: acc.errors,
+  seen = acc.seen,
+  usable = acc.usable
+}
+
+// The problem of a `param` directive against the header, `None` when it is
+// usable.
+paramProblem : Model.Header -> { enum : String, function : String, line : Int, parameter : String } -> Option String
+let paramProblem header d =
+  if Option.isNone (findParam header d.function d.parameter) then
+    Some (overridesError d.line (d.function ++ " has no parameter " ++ d.parameter))
+  else if not (isIntParam header d.function d.parameter) then
+    Some (overridesError d.line ("the parameter " ++ d.parameter ++ " of " ++ d.function ++ " is not an int"))
+  else if Option.isNone (Tables.findEnum d.enum) then
+    Some (overridesError d.line ("unknown enumeration " ++ d.enum))
+  else
+    None
+
+// The problem of a result directive: the result's int-ness, then the
+// enumeration when there is one.
+resultProblem : Model.Header -> String -> Int -> Option String -> Option String
+let resultProblem header functionName line enum =
+  if not (isIntResult header functionName) then
+    Some (overridesError line ("the result of " ++ functionName ++ " is not an int"))
+  else
+    enumProblem functionName line enum
+
+// The enumeration problem of a result directive, `None` without one.
+enumProblem : String -> Int -> Option String -> Option String
+let enumProblem functionName line enum =
+  match enum with
+  | None -> None
+  | Some name -> unknownEnum functionName line name
+
+// The problem for an enumeration outside the table, `None` when it is bound.
+unknownEnum : String -> Int -> String -> Option String
+let unknownEnum functionName line name =
+  if Option.isNone (Tables.findEnum name) then
+    Some (overridesError line ("unknown enumeration " ++ name))
+  else
+    None
+
+// The problem of a `drop` directive: the pointer, its pointer-ness and the
+// count behind it.
+dropProblem : Model.Header -> { count : String, function : String, line : Int, pointer : String } -> Option String
+let dropProblem header d =
+  if Option.isNone (findParam header d.function d.pointer) then
+    Some (overridesError d.line (d.function ++ " has no parameter " ++ d.pointer))
+  else if not (isPointerParam header d.function d.pointer) then
+    Some (overridesError d.line ("the parameter " ++ d.pointer ++ " of " ++ d.function ++ " is not a pointer"))
+  else
+    countProblem header d
+
+// The problem for a parameter behind the pointer that is not the named `int`
+// count, `None` when it is.
+countProblem : Model.Header -> { count : String, function : String, line : Int, pointer : String } -> Option String
+let countProblem header d =
+  if isCountAfter header d.function d.pointer d.count then
+    None
+  else
+    Some (overridesError d.line ("the parameter after " ++ d.pointer ++ " in " ++ d.function ++ " is not " ++ d.count))
+
+// One problem of the overrides with its line number.
+overridesError : Int -> String -> String
+let overridesError line message = "overrides line " ++ Int.toString line ++ ": " ++ message
+
+// The parameter named `name` of the function, when the header declares it.
+findParam : Model.Header -> String -> String -> Option Model.Param
+let findParam header functionName parameterName =
+  Option.andThen (parameterNamed parameterName) (findDecl functionName header.decls)
+
+// The parameter named `name` of one declaration.
+parameterNamed : String -> Model.Decl -> Option Model.Param
+let parameterNamed name decl = List.find (fun param -> param.name = name) decl.params
+
+// Whether the function's parameter is an `int` or `unsigned int`.
+isIntParam : Model.Header -> String -> String -> Bool
+let isIntParam header functionName parameterName =
+  Option.withDefault false (Option.map (intTyped header.aliases) (findParam header functionName parameterName))
+
+// Whether a parameter's type is an `int` or `unsigned int`.
+intTyped : List Model.Alias -> Model.Param -> Bool
+let intTyped aliases param = intOf aliases param.ctype
+
+// Whether the function's result is an `int` or `unsigned int`; an unknown
+// function has none.
+isIntResult : Model.Header -> String -> Bool
+let isIntResult header functionName =
+  match findDecl functionName header.decls with
+  | Some decl -> intOf header.aliases decl.result
+  | None -> false
+
+// Whether the function's parameter is a pointer.
+isPointerParam : Model.Header -> String -> String -> Bool
+let isPointerParam header functionName parameterName =
+  Option.withDefault false (Option.map pointerTyped (findParam header functionName parameterName))
+
+// Whether a parameter's type is a pointer.
+pointerTyped : Model.Param -> Bool
+let pointerTyped param = isPointer param.ctype
+
+// Whether the parameter behind the pointer is an `int` named `count`.
+isCountAfter : Model.Header -> String -> String -> String -> Bool
+let isCountAfter header functionName pointer count =
+  Option.withDefault false (Option.map (countsAs header.aliases count) (afterParam header functionName pointer))
+
+// The parameter right behind the named one, when the declaration has one.
+afterParam : Model.Header -> String -> String -> Option Model.Param
+let afterParam header functionName pointer =
+  Option.andThen (nextAfter pointer) (Option.map paramsOfDecl (findDecl functionName header.decls))
+
+// A declaration's parameter list.
+paramsOfDecl : Model.Decl -> List Model.Param
+let paramsOfDecl decl = decl.params
+
+// The parameter right behind the named one, walking the list.
+nextAfter : String -> List Model.Param -> Option Model.Param
+let nextAfter pointer params =
+  match params with
+  | current :: next :: rest ->
+    if current.name = pointer then Some next else nextAfter pointer (next :: rest)
+  | _ -> None
+
+// Whether a parameter is named `count` and is an `int`.
+countsAs : List Model.Alias -> String -> Model.Param -> Bool
+let countsAs aliases count param =
+  param.name = count && Types.isBase Model.Int (Types.resolve aliases param.ctype)

@@ -33,3 +33,52 @@ public findEnum : String -> Option EnumTable
 let findEnum raylib = List.find (fun table -> table.raylib = raylib) enums
 example: findEnum "KeyboardKey" = Some { faiModule = "Key", kind = Union, raylib = "KeyboardKey" }
 example: findEnum "Gesture" = None
+
+/// One area of the allowlist: the name of its `[section]` and the module its
+/// functions go to. The section field is spelled `allowlist` because it is the
+/// name as the file writes it; `module` is a keyword, so the other is
+/// `faiModule`.
+public type Area = { allowlist : String, faiModule : String }
+
+/// The areas of SPEC 9.1, in its order.
+public areas : List Area
+let areas = [
+  { allowlist = "window", faiModule = "Window" },
+  { allowlist = "drawing", faiModule = "Drawing" },
+  { allowlist = "timing", faiModule = "Timing" },
+  { allowlist = "input", faiModule = "Input" },
+  { allowlist = "shapes", faiModule = "Shapes" },
+  { allowlist = "textures", faiModule = "Textures" },
+  { allowlist = "text", faiModule = "Text" }
+]
+
+/// The area whose section is named `name`, `None` when there is none.
+public findArea : String -> Option Area
+let findArea name = List.find (fun area -> area.allowlist = name) areas
+example: findArea "window" = Some { allowlist = "window", faiModule = "Window" }
+example: findArea "models" = None
+
+/// One mapped struct: the raylib type and the Fai module holding its record.
+/// `Color` is not listed: it crosses packed into one integer. The module field
+/// is spelled `faiModule` because `module` is a keyword.
+public type StructTable = { faiModule : String, raylib : String }
+
+/// The mapped structs of SPEC 9.3, in its order.
+public structs : List StructTable
+let structs = [
+  { faiModule = "Vector2", raylib = "Vector2" },
+  { faiModule = "Rectangle", raylib = "Rectangle" },
+  { faiModule = "Image", raylib = "Image" },
+  { faiModule = "Texture", raylib = "Texture" },
+  { faiModule = "RenderTexture", raylib = "RenderTexture" },
+  { faiModule = "NPatchInfo", raylib = "NPatchInfo" },
+  { faiModule = "Font", raylib = "Font" },
+  { faiModule = "Camera2d", raylib = "Camera2D" }
+]
+
+/// The mapped struct named `name` (a raylib name, an alias already resolved),
+/// `None` when there is none.
+public findStruct : String -> Option StructTable
+let findStruct name = List.find (fun row -> row.raylib = name) structs
+example: findStruct "Camera2D" = Some { faiModule = "Camera2d", raylib = "Camera2D" }
+example: findStruct "Color" = None

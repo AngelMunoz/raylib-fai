@@ -1,0 +1,30 @@
+# The raylib functions bound through the shim, one per line, grouped by area.
+# Blank lines and lines starting with # are ignored. A line [area] opens a
+# section, and the functions under it become that area's module. A name must be
+# an RLAPI function in third-party/raylib/raylib.h and may occur once.
+
+[window]
+InitWindow
+CloseWindow
+WindowShouldClose
+SetTraceLogLevel
+
+[drawing]
+BeginDrawing
+EndDrawing
+ClearBackground
+
+[timing]
+SetTargetFPS
+GetFPS
+GetFrameTime
+
+[input]
+IsKeyPressed
+SetExitKey
+
+[shapes]
+DrawRectangle
+
+[text]
+DrawText
