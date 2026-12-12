@@ -52,7 +52,7 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 28 entries, in file order.
+// The committed allowlist's 70 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
@@ -61,6 +61,42 @@ let expectedCommitted = [
   "SetTraceLogLevel window",
   "GetMonitorName window",
   "GetMonitorPosition window",
+  "IsWindowReady window",
+  "IsWindowFullscreen window",
+  "IsWindowHidden window",
+  "IsWindowMinimized window",
+  "IsWindowMaximized window",
+  "IsWindowFocused window",
+  "IsWindowResized window",
+  "IsWindowState window",
+  "SetWindowState window",
+  "ClearWindowState window",
+  "ToggleFullscreen window",
+  "ToggleBorderlessWindowed window",
+  "MaximizeWindow window",
+  "MinimizeWindow window",
+  "RestoreWindow window",
+  "SetWindowIcon window",
+  "SetWindowTitle window",
+  "SetWindowPosition window",
+  "SetWindowMonitor window",
+  "SetWindowMinSize window",
+  "SetWindowMaxSize window",
+  "SetWindowSize window",
+  "SetWindowOpacity window",
+  "SetWindowFocused window",
+  "GetScreenWidth window",
+  "GetScreenHeight window",
+  "GetRenderWidth window",
+  "GetRenderHeight window",
+  "GetWindowPosition window",
+  "GetWindowScaleDPI window",
+  "SetClipboardText window",
+  "GetClipboardText window",
+  "EnableEventWaiting window",
+  "DisableEventWaiting window",
+  "SetConfigFlags window",
+  "OpenURL window",
   "BeginDrawing drawing",
   "EndDrawing drawing",
   "ClearBackground drawing",
@@ -69,6 +105,12 @@ let expectedCommitted = [
   "SetTargetFPS timing",
   "GetFPS timing",
   "GetFrameTime timing",
+  "GetTime timing",
+  "SwapScreenBuffer timing",
+  "PollInputEvents timing",
+  "WaitTime timing",
+  "SetRandomSeed timing",
+  "GetRandomValue timing",
   "IsKeyPressed input",
   "SetExitKey input",
   "GetGamepadName input",
@@ -85,14 +127,18 @@ let expectedCommitted = [
   "UnloadTexture textures"
 ]
 
-// The committed overrides' five directives, in order.
+// The committed overrides' nine directives, in order.
 expectedOverrides : List String
 let expectedOverrides = [
   "param IsKeyPressed key KeyboardKey",
   "param SetExitKey key KeyboardKey",
   "param SetTraceLogLevel logLevel TraceLogLevel",
   "result GetKeyPressed Option KeyboardKey",
-  "result GetCharPressed Option Char"
+  "result GetCharPressed Option Char",
+  "param IsWindowState flag ConfigFlags",
+  "param SetWindowState flags ConfigFlags",
+  "param ClearWindowState flags ConfigFlags",
+  "param SetConfigFlags flags ConfigFlags"
 ]
 
 let case001 ctx =
@@ -158,6 +204,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the four directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 28 entries in order" case004,
-  Test.test "the committed overrides parse to their five directives in order" case005
+  Test.test "the committed allowlist parses to its 70 entries in order" case004,
+  Test.test "the committed overrides parse to their nine directives in order" case005
 ]

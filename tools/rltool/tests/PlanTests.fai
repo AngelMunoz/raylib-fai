@@ -3,7 +3,7 @@ module PlanTests
 import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the eight mapped
-// structs with their leaves, the 28 bindings of the committed inputs, every
+// structs with their leaves, the 70 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, and every problem
 // the plan reports. The test worker runs from the repository root.
 // The vendored header's text, read from the repository root.
@@ -61,7 +61,7 @@ let expectedRecords = [
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
 
-// The committed inputs' 28 bindings, in allowlist order.
+// The committed inputs' 70 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
@@ -70,6 +70,42 @@ let expectedBindings = [
   "SetTraceLogLevel[window] log_level:LogType -> Unit",
   "GetMonitorName[window] monitor:Int -> String",
   "GetMonitorPosition[window] monitor:Int -> Vector2",
+  "IsWindowReady[window] -> Bool",
+  "IsWindowFullscreen[window] -> Bool",
+  "IsWindowHidden[window] -> Bool",
+  "IsWindowMinimized[window] -> Bool",
+  "IsWindowMaximized[window] -> Bool",
+  "IsWindowFocused[window] -> Bool",
+  "IsWindowResized[window] -> Bool",
+  "IsWindowState[window] flag:Config.Flags -> Bool",
+  "SetWindowState[window] flags:Config.Flags -> Unit",
+  "ClearWindowState[window] flags:Config.Flags -> Unit",
+  "ToggleFullscreen[window] -> Unit",
+  "ToggleBorderlessWindowed[window] -> Unit",
+  "MaximizeWindow[window] -> Unit",
+  "MinimizeWindow[window] -> Unit",
+  "RestoreWindow[window] -> Unit",
+  "SetWindowIcon[window] image:Image -> Unit",
+  "SetWindowTitle[window] title:String -> Unit",
+  "SetWindowPosition[window] x:Int y:Int -> Unit",
+  "SetWindowMonitor[window] monitor:Int -> Unit",
+  "SetWindowMinSize[window] width:Int height:Int -> Unit",
+  "SetWindowMaxSize[window] width:Int height:Int -> Unit",
+  "SetWindowSize[window] width:Int height:Int -> Unit",
+  "SetWindowOpacity[window] opacity:Float -> Unit",
+  "SetWindowFocused[window] -> Unit",
+  "GetScreenWidth[window] -> Int",
+  "GetScreenHeight[window] -> Int",
+  "GetRenderWidth[window] -> Int",
+  "GetRenderHeight[window] -> Int",
+  "GetWindowPosition[window] -> Vector2",
+  "GetWindowScaleDPI[window] -> Vector2",
+  "SetClipboardText[window] text:String -> Unit",
+  "GetClipboardText[window] -> String",
+  "EnableEventWaiting[window] -> Unit",
+  "DisableEventWaiting[window] -> Unit",
+  "SetConfigFlags[window] flags:Config.Flags -> Unit",
+  "OpenURL[window] url:String -> Unit",
   "BeginDrawing[drawing] -> Unit",
   "EndDrawing[drawing] -> Unit",
   "ClearBackground[drawing] color:Color -> Unit",
@@ -78,6 +114,12 @@ let expectedBindings = [
   "SetTargetFPS[timing] fps:Int -> Unit",
   "GetFPS[timing] -> Int",
   "GetFrameTime[timing] -> Float",
+  "GetTime[timing] -> Float",
+  "SwapScreenBuffer[timing] -> Unit",
+  "PollInputEvents[timing] -> Unit",
+  "WaitTime[timing] seconds:Float -> Unit",
+  "SetRandomSeed[timing] seed:Int -> Unit",
+  "GetRandomValue[timing] min:Int max:Int -> Int",
   "IsKeyPressed[input] key:Key -> Bool",
   "SetExitKey[input] key:Key -> Unit",
   "GetGamepadName[input] gamepad:Int -> String",
@@ -540,7 +582,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the eight mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 28 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 70 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,

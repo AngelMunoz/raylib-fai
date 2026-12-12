@@ -19,3 +19,39 @@ foreign "fai_rl_get_frame_time" getFrameTimeRaw : Unit -> Float / { Raylib.Graph
 /// raylib's `GetFrameTime`: Get time in seconds for last frame drawn (delta time).
 internal getFrameTime : Unit -> Float / { Raylib.Graphics }
 let getFrameTime u = getFrameTimeRaw u
+
+foreign "fai_rl_get_time" getTimeRaw : Unit -> Float / { Raylib.Graphics }
+
+/// raylib's `GetTime`: Get elapsed time in seconds since InitWindow().
+internal getTime : Unit -> Float / { Raylib.Graphics }
+let getTime u = getTimeRaw u
+
+foreign "fai_rl_swap_screen_buffer" swapScreenBufferRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `SwapScreenBuffer`: Swap back buffer with front buffer (screen drawing).
+internal swapScreenBuffer : Unit -> Unit / { Raylib.Graphics }
+let swapScreenBuffer u = swapScreenBufferRaw u
+
+foreign "fai_rl_poll_input_events" pollInputEventsRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `PollInputEvents`: Register all input events.
+internal pollInputEvents : Unit -> Unit / { Raylib.Graphics }
+let pollInputEvents u = pollInputEventsRaw u
+
+foreign "fai_rl_wait_time" waitTimeRaw : Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `WaitTime`: Wait for some time (halt program execution).
+internal waitTime : Float -> Unit / { Raylib.Graphics }
+let waitTime seconds = waitTimeRaw seconds
+
+foreign "fai_rl_set_random_seed" setRandomSeedRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetRandomSeed`: Set the seed for the random number generator.
+internal setRandomSeed : Int -> Unit / { Raylib.Graphics }
+let setRandomSeed seed = setRandomSeedRaw seed
+
+foreign "fai_rl_get_random_value" getRandomValueRaw : Int -> Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetRandomValue`: Get a random value between min and max (both included).
+internal getRandomValue : Int -> Int -> Int / { Raylib.Graphics }
+let getRandomValue min max = getRandomValueRaw min max

@@ -20,6 +20,10 @@ path = "examples/HelloWorld.fai"
 name = "proofs"
 path = "examples/Proofs.fai"
 
+[[bin]]
+name = "gallery"
+path = "examples/Gallery.fai"
+
 # Native artifacts live under native/<target>/ and are not committed:
 # fetch and build with rltool (`fai run -C . -p rltool --no-daemon -- fetch`,
 # then `-- build`). The shim DLL has raylib

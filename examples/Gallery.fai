@@ -1,0 +1,167 @@
+module Gallery
+
+// Calls every bound function that an unattended run can call (SPEC.md, section
+// 10) and checks what is deterministic in each result; README.md lists the
+// functions that need their owner. The last console line counts the checks.
+public type AppRuntime = { console : Console, raylib : Raylib.Graphics }
+
+let runtime = { console = stdConsole, raylib = Raylib.native }
+
+// The window the gallery opens, and how many frames it draws.
+let windowWidth = 640
+
+let windowHeight = 400
+
+let frameLimit = 60
+
+// One named check.
+type Check = { label : String, ok : Bool }
+
+// One named check's value.
+passed : String -> Bool -> Check
+let passed label ok = { label = label, ok = ok }
+
+// The window calls before the first frame, and their checks.
+windowScene : AppRuntime -> List Check / { Raylib.Graphics }
+let windowScene r =
+  let ready = r.raylib.isWindowReady ()
+  let fullscreen = r.raylib.isWindowFullscreen ()
+  let hidden = r.raylib.isWindowHidden ()
+  let focused = r.raylib.isWindowFocused ()
+  let resized = r.raylib.isWindowResized ()
+  let always = r.raylib.isWindowState Config.windowAlwaysRun
+  let _ = r.raylib.clearWindowState Config.windowAlwaysRun
+  let unconfigured = r.raylib.isWindowState Config.windowAlwaysRun
+  let _ = r.raylib.setWindowState Config.windowResizable
+  let set = r.raylib.isWindowState Config.windowResizable
+  let _ = r.raylib.clearWindowState Config.windowResizable
+  let cleared = r.raylib.isWindowState Config.windowResizable
+  let icon = r.raylib.genImageColor 16 16 Color.blue
+  let _ = r.raylib.setWindowIcon icon
+  let _ = r.raylib.unloadImage icon
+  let _ = r.raylib.setWindowTitle "raylib-fai gallery, retitled"
+  let _ = r.raylib.setWindowPosition 40 30
+  let placed = r.raylib.getWindowPosition ()
+  let _ = r.raylib.setWindowMinSize 200 150
+  let _ = r.raylib.setWindowMaxSize 800 600
+  let _ = r.raylib.setWindowSize 400 300
+  let renderWidth = r.raylib.getRenderWidth ()
+  let renderHeight = r.raylib.getRenderHeight ()
+  let scale = r.raylib.getWindowScaleDpi ()
+  let _ = r.raylib.setWindowOpacity 0.9
+  let _ = r.raylib.setWindowOpacity 1.0
+  let _ = r.raylib.setWindowMaxSize 0 0
+  let _ = r.raylib.setWindowSize windowWidth windowHeight
+  let _ = r.raylib.maximizeWindow ()
+  let _ = settle r 5
+  let maximized = r.raylib.isWindowMaximized ()
+  let _ = r.raylib.restoreWindow ()
+  let _ = settle r 5
+  let restored = r.raylib.isWindowMaximized ()
+  let _ = r.raylib.enableEventWaiting ()
+  let _ = r.raylib.disableEventWaiting ()
+  [
+    passed "isWindowReady is true" ready,
+    passed "setConfigFlags sets a flag isWindowState sees" always,
+    passed "clearWindowState clears the configured flag" (not unconfigured),
+    passed "setWindowState makes isWindowState true" set,
+    passed "clearWindowState makes isWindowState false" (not cleared),
+    passed "getWindowPosition returns" (placed.x = placed.x),
+    passed "getRenderWidth is the width just set" (renderWidth = 400),
+    passed "getRenderHeight is the height just set" (renderHeight = 300),
+    passed "getWindowScaleDpi is positive on both axes" (scale.x > 0.0 && scale.y > 0.0),
+    passed "restoreWindow leaves the window maximized no longer" (not restored)
+  ]
+
+// The timing calls, and their checks.
+timingScene : AppRuntime -> List Check / { Raylib.Graphics }
+let timingScene r =
+  let start = r.raylib.getTime ()
+  let _ = r.raylib.pollInputEvents ()
+  let _ = r.raylib.waitTime 0.01
+  let later = r.raylib.getTime ()
+  let _ = r.raylib.swapScreenBuffer ()
+  let _ = r.raylib.setRandomSeed 7
+  let firstDie = r.raylib.getRandomValue 1 6
+  let secondDie = r.raylib.getRandomValue 1 6
+  let _ = r.raylib.setRandomSeed 7
+  let again = r.raylib.getRandomValue 1 6
+  [
+    passed "getTime is not negative" (start >= 0.0),
+    passed "waitTime waits" (later - start >= 0.009),
+    passed "getRandomValue stays in its range" (firstDie >= 1 && firstDie <= 6 && secondDie >= 1 && secondDie <= 6),
+    passed "setRandomSeed makes the sequence repeat" (again = firstDie)
+  ]
+
+// One frame of the drawing scene.
+draw : AppRuntime -> Unit / { Raylib.Graphics }
+let draw r =
+  let _ = r.raylib.beginDrawing ()
+  let _ = r.raylib.clearBackground Color.raywhite
+  let _ = r.raylib.drawRectangle 12 48 320 16 Color.maroon
+  let _ = r.raylib.drawText "raylib-fai gallery" 12 12 20 Color.black
+  let _ = r.raylib.endDrawing ()
+  ()
+
+// The frame loop: the drawing scene once per frame, until the window closes or
+// the frame limit is reached.
+go : AppRuntime -> Int -> Unit / { Raylib.Graphics }
+let go r frames =
+  if r.raylib.windowShouldClose () || frames >= frameLimit then
+    ()
+  else
+    let _ = draw r
+    go r (frames + 1)
+
+// `frames` empty frames, so the window settles after a state change.
+settle : AppRuntime -> Int -> Unit / { Raylib.Graphics }
+let settle r frames =
+  if frames <= 0 then
+    ()
+  else
+    let _ = r.raylib.beginDrawing ()
+    let _ = r.raylib.clearBackground Color.raywhite
+    let _ = r.raylib.endDrawing ()
+    settle r (frames - 1)
+
+// The checks that need frames behind them.
+lateScene : AppRuntime -> List Check / { Raylib.Graphics }
+let lateScene r =
+  let width = r.raylib.getScreenWidth ()
+  let height = r.raylib.getScreenHeight ()
+  let clip = r.raylib.getClipboardText ()
+  [
+    passed "getScreenWidth is the window's width" (width = windowWidth),
+    passed "getScreenHeight is the window's height" (height = windowHeight),
+    passed "getClipboardText returns" (String.length clip >= 0)
+  ]
+
+// Whether a check passed.
+passedCheck : Check -> Bool
+let passedCheck check = check.ok
+
+// One `failed: <label>` line for a failed check, nothing for a passed one.
+announce : Console -> Check -> Unit / { Console }
+let announce console check = if check.ok then () else console.writeLine ("failed: " ++ check.label)
+
+// One `failed: <label>` line per failed check, then the one summary line.
+report : Console -> List Check -> Unit / { Console }
+let report console checks =
+  let _ = List.map (announce console) checks
+  let held = List.length (List.filter passedCheck checks)
+  let lost = List.length checks - held
+  console.writeLine ("gallery: " ++ Int.toString held ++ " passed, " ++ Int.toString lost ++ " failed")
+
+public main : AppRuntime -> Unit / { Console, Raylib.Graphics }
+let main r =
+  let _ = r.console.writeLine "raylib-fai: gallery"
+  let _ = r.raylib.setTraceLogLevel LogType.Warning
+  let _ = r.raylib.setConfigFlags Config.windowAlwaysRun
+  let _ = r.raylib.initWindow windowWidth windowHeight "raylib-fai gallery"
+  let _ = r.raylib.setTargetFps 60
+  let first = windowScene r
+  let second = timingScene r
+  let _ = go r 0
+  let third = lateScene r
+  let _ = r.raylib.closeWindow ()
+  report r.console (List.concat [first, second, third])

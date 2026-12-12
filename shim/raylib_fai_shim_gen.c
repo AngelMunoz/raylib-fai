@@ -14,6 +14,16 @@
 // The leaf fields of a struct parameter, in header order, put back into
 // raylib's struct.
 
+static Image fai_rl_image(int64_t data, int64_t width, int64_t height, int64_t mipmaps, int64_t format) {
+  Image v;
+  v.data = (void *)(uintptr_t)data;
+  v.width = (int)width;
+  v.height = (int)height;
+  v.mipmaps = (int)mipmaps;
+  v.format = (int)format;
+  return v;
+}
+
 static Camera2D fai_rl_camera2_d(double offset_x, double offset_y, double target_x, double target_y, double rotation, double zoom) {
   Camera2D v;
   v.offset.x = (float)offset_x;
@@ -22,16 +32,6 @@ static Camera2D fai_rl_camera2_d(double offset_x, double offset_y, double target
   v.target.y = (float)target_y;
   v.rotation = (float)rotation;
   v.zoom = (float)zoom;
-  return v;
-}
-
-static Image fai_rl_image(int64_t data, int64_t width, int64_t height, int64_t mipmaps, int64_t format) {
-  Image v;
-  v.data = (void *)(uintptr_t)data;
-  v.width = (int)width;
-  v.height = (int)height;
-  v.mipmaps = (int)mipmaps;
-  v.format = (int)format;
   return v;
 }
 
@@ -99,6 +99,100 @@ FAI_RL_EXPORT const char *fai_rl_get_monitor_name(int64_t monitor, int64_t *out_
 
 FAI_RL_EXPORT void fai_rl_get_monitor_position(int64_t monitor) { fai_rl_last_Vector2 = GetMonitorPosition((int)monitor); }
 
+FAI_RL_EXPORT int64_t fai_rl_is_window_ready(void) { return IsWindowReady() ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_window_fullscreen(void) { return IsWindowFullscreen() ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_window_hidden(void) { return IsWindowHidden() ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_window_minimized(void) { return IsWindowMinimized() ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_window_maximized(void) { return IsWindowMaximized() ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_window_focused(void) { return IsWindowFocused() ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_window_resized(void) { return IsWindowResized() ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_window_state(int64_t flag) { return IsWindowState((ConfigFlags)flag) ? 1 : 0; }
+
+FAI_RL_EXPORT void fai_rl_set_window_state(int64_t flags) { SetWindowState((ConfigFlags)flags); }
+
+FAI_RL_EXPORT void fai_rl_clear_window_state(int64_t flags) { ClearWindowState((ConfigFlags)flags); }
+
+FAI_RL_EXPORT void fai_rl_toggle_fullscreen(void) { ToggleFullscreen(); }
+
+FAI_RL_EXPORT void fai_rl_toggle_borderless_windowed(void) { ToggleBorderlessWindowed(); }
+
+FAI_RL_EXPORT void fai_rl_maximize_window(void) { MaximizeWindow(); }
+
+FAI_RL_EXPORT void fai_rl_minimize_window(void) { MinimizeWindow(); }
+
+FAI_RL_EXPORT void fai_rl_restore_window(void) { RestoreWindow(); }
+
+FAI_RL_EXPORT void fai_rl_set_window_icon(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  SetWindowIcon(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format));
+}
+
+FAI_RL_EXPORT void fai_rl_set_window_title(const char *title, int64_t title_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, title, title_len);
+  SetWindowTitle(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_set_window_position(int64_t x, int64_t y) { SetWindowPosition((int)x, (int)y); }
+
+FAI_RL_EXPORT void fai_rl_set_window_monitor(int64_t monitor) { SetWindowMonitor((int)monitor); }
+
+FAI_RL_EXPORT void fai_rl_set_window_min_size(int64_t width, int64_t height) { SetWindowMinSize((int)width, (int)height); }
+
+FAI_RL_EXPORT void fai_rl_set_window_max_size(int64_t width, int64_t height) { SetWindowMaxSize((int)width, (int)height); }
+
+FAI_RL_EXPORT void fai_rl_set_window_size(int64_t width, int64_t height) { SetWindowSize((int)width, (int)height); }
+
+FAI_RL_EXPORT void fai_rl_set_window_opacity(double opacity) { SetWindowOpacity((float)opacity); }
+
+FAI_RL_EXPORT void fai_rl_set_window_focused(void) { SetWindowFocused(); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_screen_width(void) { return (int64_t)GetScreenWidth(); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_screen_height(void) { return (int64_t)GetScreenHeight(); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_render_width(void) { return (int64_t)GetRenderWidth(); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_render_height(void) { return (int64_t)GetRenderHeight(); }
+
+FAI_RL_EXPORT void fai_rl_get_window_position(void) { fai_rl_last_Vector2 = GetWindowPosition(); }
+
+FAI_RL_EXPORT void fai_rl_get_window_scale_dpi(void) { fai_rl_last_Vector2 = GetWindowScaleDPI(); }
+
+FAI_RL_EXPORT void fai_rl_set_clipboard_text(const char *text, int64_t text_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  SetClipboardText(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT const char *fai_rl_get_clipboard_text(int64_t *out_len) {
+  const char *result = GetClipboardText();
+  if (!result) { result = ""; }
+  *out_len = (int64_t)strlen(result);
+  return result;
+}
+
+FAI_RL_EXPORT void fai_rl_enable_event_waiting(void) { EnableEventWaiting(); }
+
+FAI_RL_EXPORT void fai_rl_disable_event_waiting(void) { DisableEventWaiting(); }
+
+FAI_RL_EXPORT void fai_rl_set_config_flags(int64_t flags) { SetConfigFlags((ConfigFlags)flags); }
+
+FAI_RL_EXPORT void fai_rl_open_url(const char *url, int64_t url_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, url, url_len);
+  OpenURL(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
 // --- drawing ------------------------------------------------------------
 
 FAI_RL_EXPORT void fai_rl_begin_drawing(void) { BeginDrawing(); }
@@ -120,6 +214,18 @@ FAI_RL_EXPORT void fai_rl_set_target_fps(int64_t fps) { SetTargetFPS((int)fps); 
 FAI_RL_EXPORT int64_t fai_rl_get_fps(void) { return (int64_t)GetFPS(); }
 
 FAI_RL_EXPORT double fai_rl_get_frame_time(void) { return (double)GetFrameTime(); }
+
+FAI_RL_EXPORT double fai_rl_get_time(void) { return (double)GetTime(); }
+
+FAI_RL_EXPORT void fai_rl_swap_screen_buffer(void) { SwapScreenBuffer(); }
+
+FAI_RL_EXPORT void fai_rl_poll_input_events(void) { PollInputEvents(); }
+
+FAI_RL_EXPORT void fai_rl_wait_time(double seconds) { WaitTime((float)seconds); }
+
+FAI_RL_EXPORT void fai_rl_set_random_seed(int64_t seed) { SetRandomSeed((int)seed); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_random_value(int64_t min, int64_t max) { return (int64_t)GetRandomValue((int)min, (int)max); }
 
 // --- input --------------------------------------------------------------
 

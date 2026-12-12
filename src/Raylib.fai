@@ -15,14 +15,18 @@ public interface Graphics =
   beginDrawing : Unit -> Unit / { Graphics }
   beginMode2D : Camera2d.Camera2d -> Unit / { Graphics }
   clearBackground : Color.Color -> Unit / { Graphics }
+  clearWindowState : Config.Flags -> Unit / { Graphics }
   closeWindow : Unit -> Unit / { Graphics }
+  disableEventWaiting : Unit -> Unit / { Graphics }
   drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
   drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
+  enableEventWaiting : Unit -> Unit / { Graphics }
   endDrawing : Unit -> Unit / { Graphics }
   endMode2D : Unit -> Unit / { Graphics }
   genImageColor : Int -> Int -> Color.Color -> Image.Image / { Graphics }
   genTextureMipmaps : Texture.Texture -> Texture.Texture / { Graphics }
   getCharPressed : Unit -> Option Char / { Graphics }
+  getClipboardText : Unit -> String / { Graphics }
   getFps : Unit -> Int / { Graphics }
   getFrameTime : Unit -> Float / { Graphics }
   getGamepadName : Int -> String / { Graphics }
@@ -30,15 +34,53 @@ public interface Graphics =
   getMonitorName : Int -> String / { Graphics }
   getMonitorPosition : Int -> Vector2.Vector2 / { Graphics }
   getMousePosition : Unit -> Vector2.Vector2 / { Graphics }
+  getRandomValue : Int -> Int -> Int / { Graphics }
+  getRenderHeight : Unit -> Int / { Graphics }
+  getRenderWidth : Unit -> Int / { Graphics }
+  getScreenHeight : Unit -> Int / { Graphics }
+  getScreenWidth : Unit -> Int / { Graphics }
+  getTime : Unit -> Float / { Graphics }
+  getWindowPosition : Unit -> Vector2.Vector2 / { Graphics }
+  getWindowScaleDpi : Unit -> Vector2.Vector2 / { Graphics }
   initWindow : Int -> Int -> String -> Unit / { Graphics }
   isImageValid : Image.Image -> Bool / { Graphics }
   isKeyPressed : Key.Key -> Bool / { Graphics }
+  isWindowFocused : Unit -> Bool / { Graphics }
+  isWindowFullscreen : Unit -> Bool / { Graphics }
+  isWindowHidden : Unit -> Bool / { Graphics }
+  isWindowMaximized : Unit -> Bool / { Graphics }
+  isWindowMinimized : Unit -> Bool / { Graphics }
+  isWindowReady : Unit -> Bool / { Graphics }
+  isWindowResized : Unit -> Bool / { Graphics }
+  isWindowState : Config.Flags -> Bool / { Graphics }
   loadTextureFromImage : Image.Image -> Texture.Texture / { Graphics }
+  maximizeWindow : Unit -> Unit / { Graphics }
+  minimizeWindow : Unit -> Unit / { Graphics }
+  openUrl : String -> Unit / { Graphics }
+  pollInputEvents : Unit -> Unit / { Graphics }
+  restoreWindow : Unit -> Unit / { Graphics }
+  setClipboardText : String -> Unit / { Graphics }
+  setConfigFlags : Config.Flags -> Unit / { Graphics }
   setExitKey : Key.Key -> Unit / { Graphics }
+  setRandomSeed : Int -> Unit / { Graphics }
   setTargetFps : Int -> Unit / { Graphics }
   setTraceLogLevel : LogType.LogType -> Unit / { Graphics }
+  setWindowFocused : Unit -> Unit / { Graphics }
+  setWindowIcon : Image.Image -> Unit / { Graphics }
+  setWindowMaxSize : Int -> Int -> Unit / { Graphics }
+  setWindowMinSize : Int -> Int -> Unit / { Graphics }
+  setWindowMonitor : Int -> Unit / { Graphics }
+  setWindowOpacity : Float -> Unit / { Graphics }
+  setWindowPosition : Int -> Int -> Unit / { Graphics }
+  setWindowSize : Int -> Int -> Unit / { Graphics }
+  setWindowState : Config.Flags -> Unit / { Graphics }
+  setWindowTitle : String -> Unit / { Graphics }
+  swapScreenBuffer : Unit -> Unit / { Graphics }
+  toggleBorderlessWindowed : Unit -> Unit / { Graphics }
+  toggleFullscreen : Unit -> Unit / { Graphics }
   unloadImage : Image.Image -> Unit / { Graphics }
   unloadTexture : Texture.Texture -> Unit / { Graphics }
+  waitTime : Float -> Unit / { Graphics }
   windowShouldClose : Unit -> Bool / { Graphics }
 
 /// The capability instance over the native shim.
@@ -47,14 +89,18 @@ let native = { Graphics with
   beginDrawing u = Drawing.beginDrawing u,
   beginMode2D camera = Drawing.beginMode2D camera,
   clearBackground color = Drawing.clearBackground color,
+  clearWindowState flags = Window.clearWindowState flags,
   closeWindow u = Window.closeWindow u,
+  disableEventWaiting u = Window.disableEventWaiting u,
   drawRectangle posX posY width height color = Shapes.drawRectangle posX posY width height color,
   drawText text posX posY fontSize color = Text.drawText text posX posY fontSize color,
+  enableEventWaiting u = Window.enableEventWaiting u,
   endDrawing u = Drawing.endDrawing u,
   endMode2D u = Drawing.endMode2D u,
   genImageColor width height color = Textures.genImageColor width height color,
   genTextureMipmaps texture = Textures.genTextureMipmaps texture,
   getCharPressed u = Input.getCharPressed u,
+  getClipboardText u = Window.getClipboardText u,
   getFps u = Timing.getFps u,
   getFrameTime u = Timing.getFrameTime u,
   getGamepadName gamepad = Input.getGamepadName gamepad,
@@ -62,14 +108,52 @@ let native = { Graphics with
   getMonitorName monitor = Window.getMonitorName monitor,
   getMonitorPosition monitor = Window.getMonitorPosition monitor,
   getMousePosition u = Input.getMousePosition u,
+  getRandomValue min max = Timing.getRandomValue min max,
+  getRenderHeight u = Window.getRenderHeight u,
+  getRenderWidth u = Window.getRenderWidth u,
+  getScreenHeight u = Window.getScreenHeight u,
+  getScreenWidth u = Window.getScreenWidth u,
+  getTime u = Timing.getTime u,
+  getWindowPosition u = Window.getWindowPosition u,
+  getWindowScaleDpi u = Window.getWindowScaleDpi u,
   initWindow width height title = Window.initWindow width height title,
   isImageValid image = Textures.isImageValid image,
   isKeyPressed key = Input.isKeyPressed key,
+  isWindowFocused u = Window.isWindowFocused u,
+  isWindowFullscreen u = Window.isWindowFullscreen u,
+  isWindowHidden u = Window.isWindowHidden u,
+  isWindowMaximized u = Window.isWindowMaximized u,
+  isWindowMinimized u = Window.isWindowMinimized u,
+  isWindowReady u = Window.isWindowReady u,
+  isWindowResized u = Window.isWindowResized u,
+  isWindowState flag = Window.isWindowState flag,
   loadTextureFromImage image = Textures.loadTextureFromImage image,
+  maximizeWindow u = Window.maximizeWindow u,
+  minimizeWindow u = Window.minimizeWindow u,
+  openUrl url = Window.openUrl url,
+  pollInputEvents u = Timing.pollInputEvents u,
+  restoreWindow u = Window.restoreWindow u,
+  setClipboardText text = Window.setClipboardText text,
+  setConfigFlags flags = Window.setConfigFlags flags,
   setExitKey key = Input.setExitKey key,
+  setRandomSeed seed = Timing.setRandomSeed seed,
   setTargetFps fps = Timing.setTargetFps fps,
   setTraceLogLevel logLevel = Window.setTraceLogLevel logLevel,
+  setWindowFocused u = Window.setWindowFocused u,
+  setWindowIcon image = Window.setWindowIcon image,
+  setWindowMaxSize width height = Window.setWindowMaxSize width height,
+  setWindowMinSize width height = Window.setWindowMinSize width height,
+  setWindowMonitor monitor = Window.setWindowMonitor monitor,
+  setWindowOpacity opacity = Window.setWindowOpacity opacity,
+  setWindowPosition x y = Window.setWindowPosition x y,
+  setWindowSize width height = Window.setWindowSize width height,
+  setWindowState flags = Window.setWindowState flags,
+  setWindowTitle title = Window.setWindowTitle title,
+  swapScreenBuffer u = Timing.swapScreenBuffer u,
+  toggleBorderlessWindowed u = Window.toggleBorderlessWindowed u,
+  toggleFullscreen u = Window.toggleFullscreen u,
   unloadImage image = Textures.unloadImage image,
   unloadTexture texture = Textures.unloadTexture texture,
+  waitTime seconds = Timing.waitTime seconds,
   windowShouldClose u = Window.windowShouldClose u
 }

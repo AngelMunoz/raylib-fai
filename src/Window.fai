@@ -39,3 +39,224 @@ internal getMonitorPosition : Int -> Vector2.Vector2 / { Raylib.Graphics }
 let getMonitorPosition monitor =
   let _ = getMonitorPositionRaw monitor
   Slots.readVector2 ()
+
+foreign "fai_rl_is_window_ready" isWindowReadyRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsWindowReady`: Check if window has been initialized successfully.
+internal isWindowReady : Unit -> Bool / { Raylib.Graphics }
+let isWindowReady u = isWindowReadyRaw u
+
+foreign "fai_rl_is_window_fullscreen" isWindowFullscreenRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsWindowFullscreen`: Check if window is currently fullscreen.
+internal isWindowFullscreen : Unit -> Bool / { Raylib.Graphics }
+let isWindowFullscreen u = isWindowFullscreenRaw u
+
+foreign "fai_rl_is_window_hidden" isWindowHiddenRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsWindowHidden`: Check if window is currently hidden.
+internal isWindowHidden : Unit -> Bool / { Raylib.Graphics }
+let isWindowHidden u = isWindowHiddenRaw u
+
+foreign "fai_rl_is_window_minimized" isWindowMinimizedRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsWindowMinimized`: Check if window is currently minimized.
+internal isWindowMinimized : Unit -> Bool / { Raylib.Graphics }
+let isWindowMinimized u = isWindowMinimizedRaw u
+
+foreign "fai_rl_is_window_maximized" isWindowMaximizedRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsWindowMaximized`: Check if window is currently maximized.
+internal isWindowMaximized : Unit -> Bool / { Raylib.Graphics }
+let isWindowMaximized u = isWindowMaximizedRaw u
+
+foreign "fai_rl_is_window_focused" isWindowFocusedRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsWindowFocused`: Check if window is currently focused.
+internal isWindowFocused : Unit -> Bool / { Raylib.Graphics }
+let isWindowFocused u = isWindowFocusedRaw u
+
+foreign "fai_rl_is_window_resized" isWindowResizedRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsWindowResized`: Check if window has been resized last frame.
+internal isWindowResized : Unit -> Bool / { Raylib.Graphics }
+let isWindowResized u = isWindowResizedRaw u
+
+foreign "fai_rl_is_window_state" isWindowStateRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsWindowState`: Check if one specific window flag is enabled.
+internal isWindowState : Config.Flags -> Bool / { Raylib.Graphics }
+let isWindowState flag = isWindowStateRaw (Config.toInt flag)
+
+foreign "fai_rl_set_window_state" setWindowStateRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowState`: Set window configuration state using flags.
+internal setWindowState : Config.Flags -> Unit / { Raylib.Graphics }
+let setWindowState flags = setWindowStateRaw (Config.toInt flags)
+
+foreign "fai_rl_clear_window_state" clearWindowStateRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ClearWindowState`: Clear window configuration state flags.
+internal clearWindowState : Config.Flags -> Unit / { Raylib.Graphics }
+let clearWindowState flags = clearWindowStateRaw (Config.toInt flags)
+
+foreign "fai_rl_toggle_fullscreen" toggleFullscreenRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `ToggleFullscreen`: Toggle window state: fullscreen/windowed, resizes monitor to match window resolution.
+internal toggleFullscreen : Unit -> Unit / { Raylib.Graphics }
+let toggleFullscreen u = toggleFullscreenRaw u
+
+foreign "fai_rl_toggle_borderless_windowed" toggleBorderlessWindowedRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `ToggleBorderlessWindowed`: Toggle window state: borderless windowed, resizes window to match monitor resolution.
+internal toggleBorderlessWindowed : Unit -> Unit / { Raylib.Graphics }
+let toggleBorderlessWindowed u = toggleBorderlessWindowedRaw u
+
+foreign "fai_rl_maximize_window" maximizeWindowRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `MaximizeWindow`: Set window state: maximized, if resizable.
+internal maximizeWindow : Unit -> Unit / { Raylib.Graphics }
+let maximizeWindow u = maximizeWindowRaw u
+
+foreign "fai_rl_minimize_window" minimizeWindowRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `MinimizeWindow`: Set window state: minimized, if resizable.
+internal minimizeWindow : Unit -> Unit / { Raylib.Graphics }
+let minimizeWindow u = minimizeWindowRaw u
+
+foreign "fai_rl_restore_window" restoreWindowRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `RestoreWindow`: Restore window from being minimized/maximized.
+internal restoreWindow : Unit -> Unit / { Raylib.Graphics }
+let restoreWindow u = restoreWindowRaw u
+
+foreign "fai_rl_set_window_icon" setWindowIconRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowIcon`: Set icon for window (single image, RGBA 32bit).
+internal setWindowIcon : Image.Image -> Unit / { Raylib.Graphics }
+let setWindowIcon image =
+  setWindowIconRaw image.data image.width image.height image.mipmaps image.format
+
+foreign "fai_rl_set_window_title" setWindowTitleRaw : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowTitle`: Set title for window.
+internal setWindowTitle : String -> Unit / { Raylib.Graphics }
+let setWindowTitle title = setWindowTitleRaw title
+
+foreign "fai_rl_set_window_position" setWindowPositionRaw : Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowPosition`: Set window position on screen.
+internal setWindowPosition : Int -> Int -> Unit / { Raylib.Graphics }
+let setWindowPosition x y = setWindowPositionRaw x y
+
+foreign "fai_rl_set_window_monitor" setWindowMonitorRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowMonitor`: Set monitor for the current window.
+internal setWindowMonitor : Int -> Unit / { Raylib.Graphics }
+let setWindowMonitor monitor = setWindowMonitorRaw monitor
+
+foreign "fai_rl_set_window_min_size" setWindowMinSizeRaw : Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowMinSize`: Set window minimum dimensions (for FLAG_WINDOW_RESIZABLE).
+internal setWindowMinSize : Int -> Int -> Unit / { Raylib.Graphics }
+let setWindowMinSize width height = setWindowMinSizeRaw width height
+
+foreign "fai_rl_set_window_max_size" setWindowMaxSizeRaw : Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowMaxSize`: Set window maximum dimensions (for FLAG_WINDOW_RESIZABLE).
+internal setWindowMaxSize : Int -> Int -> Unit / { Raylib.Graphics }
+let setWindowMaxSize width height = setWindowMaxSizeRaw width height
+
+foreign "fai_rl_set_window_size" setWindowSizeRaw : Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowSize`: Set window dimensions.
+internal setWindowSize : Int -> Int -> Unit / { Raylib.Graphics }
+let setWindowSize width height = setWindowSizeRaw width height
+
+foreign "fai_rl_set_window_opacity" setWindowOpacityRaw : Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowOpacity`: Set window opacity [0.0f..1.0f].
+internal setWindowOpacity : Float -> Unit / { Raylib.Graphics }
+let setWindowOpacity opacity = setWindowOpacityRaw opacity
+
+foreign "fai_rl_set_window_focused" setWindowFocusedRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowFocused`: Set window focused.
+internal setWindowFocused : Unit -> Unit / { Raylib.Graphics }
+let setWindowFocused u = setWindowFocusedRaw u
+
+foreign "fai_rl_get_screen_width" getScreenWidthRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetScreenWidth`: Get current screen width.
+internal getScreenWidth : Unit -> Int / { Raylib.Graphics }
+let getScreenWidth u = getScreenWidthRaw u
+
+foreign "fai_rl_get_screen_height" getScreenHeightRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetScreenHeight`: Get current screen height.
+internal getScreenHeight : Unit -> Int / { Raylib.Graphics }
+let getScreenHeight u = getScreenHeightRaw u
+
+foreign "fai_rl_get_render_width" getRenderWidthRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetRenderWidth`: Get current render width (it considers HiDPI).
+internal getRenderWidth : Unit -> Int / { Raylib.Graphics }
+let getRenderWidth u = getRenderWidthRaw u
+
+foreign "fai_rl_get_render_height" getRenderHeightRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetRenderHeight`: Get current render height (it considers HiDPI).
+internal getRenderHeight : Unit -> Int / { Raylib.Graphics }
+let getRenderHeight u = getRenderHeightRaw u
+
+foreign "fai_rl_get_window_position" getWindowPositionRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetWindowPosition`: Get window position XY on monitor.
+internal getWindowPosition : Unit -> Vector2.Vector2 / { Raylib.Graphics }
+let getWindowPosition u =
+  let _ = getWindowPositionRaw u
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_window_scale_dpi" getWindowScaleDpiRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetWindowScaleDPI`: Get window scale DPI factor.
+internal getWindowScaleDpi : Unit -> Vector2.Vector2 / { Raylib.Graphics }
+let getWindowScaleDpi u =
+  let _ = getWindowScaleDpiRaw u
+  Slots.readVector2 ()
+
+foreign "fai_rl_set_clipboard_text" setClipboardTextRaw : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetClipboardText`: Set clipboard text content.
+internal setClipboardText : String -> Unit / { Raylib.Graphics }
+let setClipboardText text = setClipboardTextRaw text
+
+foreign "fai_rl_get_clipboard_text" getClipboardTextRaw : Unit -> String / { Raylib.Graphics }
+
+/// raylib's `GetClipboardText`: Get clipboard text content.
+internal getClipboardText : Unit -> String / { Raylib.Graphics }
+let getClipboardText u = getClipboardTextRaw u
+
+foreign "fai_rl_enable_event_waiting" enableEventWaitingRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `EnableEventWaiting`: Enable waiting for events on EndDrawing(), no automatic event polling.
+internal enableEventWaiting : Unit -> Unit / { Raylib.Graphics }
+let enableEventWaiting u = enableEventWaitingRaw u
+
+foreign "fai_rl_disable_event_waiting" disableEventWaitingRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `DisableEventWaiting`: Disable waiting for events on EndDrawing(), automatic events polling.
+internal disableEventWaiting : Unit -> Unit / { Raylib.Graphics }
+let disableEventWaiting u = disableEventWaitingRaw u
+
+foreign "fai_rl_set_config_flags" setConfigFlagsRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetConfigFlags`: Set init configuration flags (view FLAGS).
+internal setConfigFlags : Config.Flags -> Unit / { Raylib.Graphics }
+let setConfigFlags flags = setConfigFlagsRaw (Config.toInt flags)
+
+foreign "fai_rl_open_url" openUrlRaw : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `OpenURL`: Open URL with default system browser (if available).
+internal openUrl : String -> Unit / { Raylib.Graphics }
+let openUrl url = openUrlRaw url

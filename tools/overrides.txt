@@ -11,9 +11,12 @@
 #   drop <function> <pointer> <count>     the pointer parameter is always passed
 #                                         NULL and the int after it 0; neither
 #                                         is in the Fai signature
-
 param IsKeyPressed key KeyboardKey
 param SetExitKey key KeyboardKey
 param SetTraceLogLevel logLevel TraceLogLevel
 result GetKeyPressed Option KeyboardKey
 result GetCharPressed Option Char
+param IsWindowState flag ConfigFlags
+param SetWindowState flags ConfigFlags
+param ClearWindowState flags ConfigFlags
+param SetConfigFlags flags ConfigFlags
