@@ -1,0 +1,223 @@
+module Files
+
+import errorhandling.Results as Results
+
+// How the `gen` command talks about what it writes: whole files, and regions of
+// hand-written files bounded by marker comment lines it may rewrite alone.
+/// What `gen` produces: a file written whole, or the body between the marker lines of a region in a hand-written file.
+public type Output =
+  | File { content : String, path : String }
+  | Region { body : String, marker : String, path : String }
+
+/// The line that opens the generated region named `marker`.
+public openMarker : String -> String
+let openMarker marker = "// <generated: " ++ marker ++ ">"
+example: openMarker "named colors" = "// <generated: named colors>"
+
+/// The line that closes the generated region named `marker`.
+public closeMarker : String -> String
+let closeMarker marker = "// </generated: " ++ marker ++ ">"
+example: closeMarker "named colors" = "// </generated: named colors>"
+
+/// Everything between the two marker lines of the region named `marker` in
+/// `text`, without the marker lines themselves.
+public regionBody : String -> String -> Result String String
+let regionBody marker text =
+  let lines = String.split "\n" text
+  checkedScan marker lines |> Results.map (fun scan ->
+    String.join "\n" (between (scan.openLine + 1) scan.closeLine lines))
+example: regionBody "named colors" sample = Ok sampleBody
+example: regionBody "named colors" sampleWithoutOpen = Err "no region 'named colors' in the text"
+example: regionBody "named colors" sampleWithoutClose = Err "the region 'named colors' is not closed"
+example: regionBody "named colors" sampleWithTwoOpens = Err "the region 'named colors' opens twice"
+example: regionBody "named colors" sampleWithTwoCloses = Err "the region 'named colors' closes twice"
+example: regionBody "named colors" sampleReversed = Err "the region 'named colors' closes before it opens"
+
+/// `text` with the body of the region named `marker` replaced by `body`; the
+/// marker lines and everything before and after them stay.
+public replaceRegion : String -> String -> String -> Result String String
+let replaceRegion marker body text =
+  let lines = String.split "\n" text
+  checkedScan marker lines |> Results.map (fun scan ->
+    String.join "\n" (List.append (List.append (takeLines (scan.openLine + 1) lines) (String.split "\n" body)) (dropLines scan.closeLine lines)))
+example: replaceRegion "named colors" "public two : Int" sample = Ok (String.join "\n" [
+  "module Color",
+  "",
+  "// <generated: named colors>",
+  "public two : Int",
+  "// </generated: named colors>",
+  "",
+  "let last = 1"
+])
+example: replaceRegion "named colors" "public two : Int" sampleWithoutOpen = Err "no region 'named colors' in the text"
+example: replaceRegion "named colors" "public two : Int" sampleWithoutClose = Err "the region 'named colors' is not closed"
+example: replaceRegion "named colors" "public two : Int" sampleWithTwoOpens = Err "the region 'named colors' opens twice"
+example: replaceRegion "named colors" "public two : Int" sampleWithTwoCloses = Err "the region 'named colors' closes twice"
+example: replaceRegion "named colors" "public two : Int" sampleReversed = Err "the region 'named colors' closes before it opens"
+
+// The text `replaceRegion "x" body` leaves, with the given text standing in for
+// any error, so the idempotence law below can speak of texts.
+replaced : String -> String -> String
+let replaced body text = Results.valueOr (fun _ -> text) (replaceRegion "x" body text)
+forall body: replaced body (replaced body sampleWithX) = replaced body sampleWithX
+
+// One pass over the lines of a text, counting the marker lines of the region and
+// remembering the 0-based line of the first of each; `-1` when none was seen.
+type Scan = { closeCount : Int, closeLine : Int, openCount : Int, openLine : Int }
+
+// The scan before any line.
+emptyScan : Scan
+let emptyScan = { closeCount = 0, closeLine = -1, openCount = 0, openLine = -1 }
+
+// The indexes of the region's two marker lines in `lines`, when it opens once,
+// closes once and closes after it opens; otherwise the error message.
+checkedScan : String -> List String -> Result Scan String
+let checkedScan marker lines =
+  let scan = scanLines marker 0 emptyScan lines
+  if scan.openCount = 0 then
+    Err ("no region '" ++ marker ++ "' in the text")
+  else if scan.openCount > 1 then
+    Err ("the region '" ++ marker ++ "' opens twice")
+  else if scan.closeCount = 0 then
+    Err ("the region '" ++ marker ++ "' is not closed")
+  else if scan.closeCount > 1 then
+    Err ("the region '" ++ marker ++ "' closes twice")
+  else if scan.closeLine < scan.openLine then
+    Err ("the region '" ++ marker ++ "' closes before it opens")
+  else
+    Ok scan
+
+// One pass over `lines` from line `i`, carrying the scan so far.
+scanLines : String -> Int -> Scan -> List String -> Scan
+let scanLines marker i scan lines =
+  match lines with
+  | [] -> scan
+  | line :: rest ->
+    if line = openMarker marker then
+      scanLines marker (i + 1) (seenOpen i scan) rest
+    else if line = closeMarker marker then
+      scanLines marker (i + 1) (seenClose i scan) rest
+    else
+      scanLines marker (i + 1) scan rest
+
+// The scan after an open marker line seen at `i`.
+seenOpen : Int -> Scan -> Scan
+let seenOpen i scan = {
+  closeCount = scan.closeCount,
+  closeLine = scan.closeLine,
+  openCount = scan.openCount + 1,
+  openLine = if scan.openCount = 0 then i else scan.openLine
+}
+
+// The scan after a close marker line seen at `i`.
+seenClose : Int -> Scan -> Scan
+let seenClose i scan = {
+  closeCount = scan.closeCount + 1,
+  closeLine = if scan.closeCount = 0 then i else scan.closeLine,
+  openCount = scan.openCount,
+  openLine = scan.openLine
+}
+
+// The lines from index `openLine` up to but not including `closeLine`.
+between : Int -> Int -> List String -> List String
+let between openLine closeLine lines = takeLines (closeLine - openLine) (dropLines openLine lines)
+
+// The lines after the first `count` lines.
+dropLines : Int -> List String -> List String
+let dropLines count lines =
+  match lines with
+  | [] -> []
+  | line :: rest -> if count <= 0 then lines else dropLines (count - 1) rest
+
+// The first `count` lines.
+takeLines : Int -> List String -> List String
+let takeLines count lines =
+  match lines with
+  | [] -> []
+  | line :: rest -> if count <= 0 then [] else line :: takeLines (count - 1) rest
+
+// The body the region of a sample hand-written file holds.
+sampleBody : String
+let sampleBody = "public one : Int\nlet one = 1"
+
+// A hand-written file holding one region named `marker`, with `body` inside it.
+aroundMarker : String -> String -> String
+let aroundMarker marker body =
+  String.join "\n" (List.append [
+    "module Color",
+    "",
+    openMarker marker
+  ] (List.append (String.split "\n" body) [closeMarker marker, "", "let last = 1"]))
+
+// A hand-written file with one region in it.
+sample : String
+let sample = aroundMarker "named colors" sampleBody
+
+// A hand-written file with one region named `x` in it.
+sampleWithX : String
+let sampleWithX = aroundMarker "x" sampleBody
+
+// `sample` without its opening marker line.
+sampleWithoutOpen : String
+let sampleWithoutOpen = String.join "\n" [
+  "module Color",
+  "",
+  "public one : Int",
+  "let one = 1",
+  closeMarker "named colors",
+  "",
+  "let last = 1"
+]
+
+// `sample` without its closing marker line.
+sampleWithoutClose : String
+let sampleWithoutClose = String.join "\n" [
+  "module Color",
+  "",
+  openMarker "named colors",
+  "public one : Int",
+  "let one = 1",
+  "",
+  "let last = 1"
+]
+
+// A text where the region closes before it opens.
+sampleReversed : String
+let sampleReversed = String.join "\n" [
+  "module Color",
+  "",
+  closeMarker "named colors",
+  "public one : Int",
+  "let one = 1",
+  openMarker "named colors",
+  "",
+  "let last = 1"
+]
+
+// A text that opens its region twice.
+sampleWithTwoOpens : String
+let sampleWithTwoOpens = String.join "\n" [
+  "module Color",
+  "",
+  openMarker "named colors",
+  "public one : Int",
+  openMarker "named colors",
+  "let one = 1",
+  closeMarker "named colors",
+  "",
+  "let last = 1"
+]
+
+// A text that closes its region twice.
+sampleWithTwoCloses : String
+let sampleWithTwoCloses = String.join "\n" [
+  "module Color",
+  "",
+  openMarker "named colors",
+  "public one : Int",
+  closeMarker "named colors",
+  "let one = 1",
+  closeMarker "named colors",
+  "",
+  "let last = 1"
+]

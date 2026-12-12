@@ -1,0 +1,35 @@
+module Tables
+
+// The table of bound enumerations (SPEC 9.3), hand-maintained and read by the
+// generator. What the header cannot express is decided here, not by the parser.
+/// How an enumeration is generated.
+public type EnumKind =
+  | Flags
+  | Union
+
+/// One bound enumeration: the raylib type, the Fai module generated from it, and
+/// how. The module field is spelled `faiModule` because `module` is a keyword.
+public type EnumTable = { faiModule : String, kind : EnumKind, raylib : String }
+
+/// The bound enumerations of SPEC 9.3, in its order.
+public enums : List EnumTable
+let enums = [
+  { faiModule = "Key", kind = Union, raylib = "KeyboardKey" },
+  { faiModule = "MouseButton", kind = Union, raylib = "MouseButton" },
+  { faiModule = "GamepadButton", kind = Union, raylib = "GamepadButton" },
+  { faiModule = "GamepadAxis", kind = Union, raylib = "GamepadAxis" },
+  { faiModule = "LogType", kind = Union, raylib = "TraceLogLevel" },
+  { faiModule = "BlendMode", kind = Union, raylib = "BlendMode" },
+  { faiModule = "MouseCursor", kind = Union, raylib = "MouseCursor" },
+  { faiModule = "PixelFormat", kind = Union, raylib = "PixelFormat" },
+  { faiModule = "TextureFilter", kind = Union, raylib = "TextureFilter" },
+  { faiModule = "TextureWrap", kind = Union, raylib = "TextureWrap" },
+  { faiModule = "NPatchLayout", kind = Union, raylib = "NPatchLayout" },
+  { faiModule = "Config", kind = Flags, raylib = "ConfigFlags" }
+]
+
+/// The enumeration bound for the raylib type named `raylib`, `None` when it is unbound.
+public findEnum : String -> Option EnumTable
+let findEnum raylib = List.find (fun table -> table.raylib = raylib) enums
+example: findEnum "KeyboardKey" = Some { faiModule = "Key", kind = Union, raylib = "KeyboardKey" }
+example: findEnum "Gesture" = None
