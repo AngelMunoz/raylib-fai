@@ -1,0 +1,8 @@
+# Generated project state and personal files (written by `fai init`).
+.fai/
+fai.local.toml
+fai.local.lock
+
+# Native artifacts: the prebuilt raylib package and the built shim.
+# Fetch and build them with tools/fetch-raylib.ps1 and tools/build-shim.ps1.
+native/

@@ -1,0 +1,67 @@
+# raylib-fai
+
+[raylib](https://github.com/raysan5/raylib) 6.2 for [Fai](https://github.com/Krzysztof-Cieslak/fai):
+a `Raylib.Graphics` capability that a Fai program receives through its runtime,
+implemented over a small C shim.
+
+**Status: a verified vertical slice.** Fourteen raylib functions (window, drawing,
+timing, keyboard, rectangles, text) work through both run paths of `fai 0.1.0` on
+Windows on ARM. Everything else is specified, not built. Read [SPEC.md](SPEC.md)
+before changing anything; it holds the design, the verified facts, the scope and
+the work breakdown.
+
+```fai
+// examples/HelloWorld.fai
+public main : AppRuntime -> Unit / { Console, Raylib.Graphics }
+let main r =
+  let _ = r.raylib.initWindow 800 450 "raylib-fai"
+  let _ = r.raylib.setTargetFps 60
+  go r 0
+```
+
+## Try it
+
+You need `fai` 0.1.x on `PATH` and, for the shim and for `fai build`, Visual Studio
+with the C++ toolchain for your architecture.
+
+```powershell
+tools\fetch-raylib.ps1   # official prebuilt raylib into native/<target>/raylib
+tools\build-shim.ps1     # native/<target>/raylib_fai_shim.{dll,lib}
+fai run -C . --no-daemon # JIT: loads the shim DLL, opens the example window
+tools\build-exe.ps1      # AOT: fai build inside the MSVC environment, exe beside the DLL
+```
+
+`fai check`, `fai fmt` and `fai test` need no native artifacts.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/Raylib.fai` | the `Graphics` capability interface and its native instance |
+| `src/Color.fai` | the `Color` type |
+| `shim/raylib_fai_shim.c` | the C shim between Fai's marshalled ABI and raylib |
+| `tools/` | fetch raylib, build the shim, build an executable inside the MSVC environment |
+| `examples/` | package executables (declared in `fai.toml`) |
+| `tests/` | named test suites for the pure Fai side |
+| `native/` | fetched and built artifacts; not committed |
+| `SPEC.md` | the implementation specification |
+
+## Using it from another package
+
+This repository is a Fai package. Depend on it by Git URL and tag, then build a
+runtime that carries the capability:
+
+```toml
+[dependencies]
+raylib = { git = "<this repository>", version = "^0.1.0" }
+```
+
+```fai
+import raylib.Raylib
+
+public type AppRuntime = { console : Console, raylib : Raylib.Graphics }
+let runtime = { console = stdConsole, raylib = Raylib.native }
+```
+
+A consumer still needs the native artifacts for its target: `tools\fetch-raylib.ps1`
+and `tools\build-shim.ps1` inside a checkout of this package.

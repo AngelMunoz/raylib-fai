@@ -1,0 +1,21 @@
+module ColorSpec
+
+// The pure Fai side of the binding (color packing) is tested without a window.
+let case001 _ =
+  let testActual = Color.rgba (Color.make 1 2 3 4) = 0x01020304
+  Expect.isTrue "Color.rgba (Color.make 1 2 3 4) = 0x01020304" testActual
+
+let case002 _ =
+  let testActual = Color.rgba (Color.make 255 161 0 255) = 0xFFA100FF
+  Expect.isTrue "Color.rgba (Color.make 255 161 0 255) = 0xFFA100FF" testActual
+
+let case003 _ =
+  let testActual = Color.rgba Color.raywhite = 0xF5F5F5FF
+  Expect.isTrue "Color.rgba Color.raywhite = 0xF5F5F5FF" testActual
+
+tests : Test.Suite Test.Context { }
+let tests = Test.describe "ColorSpec" [
+  Test.test "make packs components as 0xRRGGBBAA" case001,
+  Test.test "make packs an orange" case002,
+  Test.test "raywhite is 0xF5F5F5FF" case003
+]

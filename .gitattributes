@@ -1,0 +1,3 @@
+# Text files are LF in the repository and in every working tree. `fai fmt`
+# writes LF, and the C shim is built from Linux and macOS as well as Windows.
+* text=auto eol=lf

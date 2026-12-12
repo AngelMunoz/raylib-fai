@@ -1,0 +1,23 @@
+manifest-version = 1
+
+[package]
+name = "raylib-fai"
+version = "0.1.0"
+fai-version = "^0.1.0"
+description = "raylib bindings for Fai: a Raylib capability over a small C shim"
+test-dir = "tests"
+
+[[bin]]
+name = "hello-world"
+path = "examples/HelloWorld.fai"
+
+# Native artifacts live under native/<target>/ and are not committed:
+# run tools/fetch-raylib.ps1, then tools/build-shim.ps1. The shim DLL has raylib
+# linked into it statically: `fai run` loads it and `fai build` links its import
+# library, so a built executable needs the DLL beside it at run time.
+[[platform]]
+when = { os = "windows", arch = "aarch64" }
+
+[platform.native]
+library-dirs = ["native/aarch64-pc-windows-msvc"]
+libraries = ["raylib_fai_shim"]

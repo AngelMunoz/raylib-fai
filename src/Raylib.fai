@@ -1,0 +1,75 @@
+module Raylib
+
+// The raylib capability and its native implementation. A program receives the
+// `native` instance through its runtime and calls it as `r.raylib.drawText …`.
+//
+// The `foreign` declarations are module-private and mirror the exports of the C
+// shim (`shim/raylib_fai_shim.c`) one for one; they only use types that cross
+// Fai's marshalled C ABI (`Int`, `Float`, `Bool`, `String`, `Unit`).
+foreign "fai_rl_begin_drawing" beginDrawingRaw : Unit -> Unit / { Graphics }
+
+foreign "fai_rl_clear_background" clearBackgroundRaw : Int -> Unit / { Graphics }
+
+foreign "fai_rl_close_window" closeWindowRaw : Unit -> Unit / { Graphics }
+
+foreign "fai_rl_draw_rectangle" drawRectangleRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Graphics }
+
+foreign "fai_rl_draw_text" drawTextRaw : String -> Int -> Int -> Int -> Int -> Unit / { Graphics }
+
+foreign "fai_rl_end_drawing" endDrawingRaw : Unit -> Unit / { Graphics }
+
+foreign "fai_rl_get_fps" getFpsRaw : Unit -> Int / { Graphics }
+
+foreign "fai_rl_get_frame_time" getFrameTimeRaw : Unit -> Float / { Graphics }
+
+foreign "fai_rl_init_window" initWindowRaw : Int -> Int -> String -> Unit / { Graphics }
+
+foreign "fai_rl_is_key_pressed" isKeyPressedRaw : Int -> Bool / { Graphics }
+
+foreign "fai_rl_set_exit_key" setExitKeyRaw : Int -> Unit / { Graphics }
+
+foreign "fai_rl_set_target_fps" setTargetFpsRaw : Int -> Unit / { Graphics }
+
+foreign "fai_rl_set_trace_log_level" setTraceLogLevelRaw : Int -> Unit / { Graphics }
+
+foreign "fai_rl_window_should_close" windowShouldCloseRaw : Unit -> Bool / { Graphics }
+
+/// The raylib graphics capability: a window, 2D drawing, keyboard input and timing.
+/// Every method performs the `Graphics` effect, so a function's use of raylib
+/// shows in its own effect row. Calls must come from the thread that called
+/// `initWindow`; a program that also uses `Concurrency` or `Net` can have its
+/// `main` task move between threads.
+public interface Graphics =
+  beginDrawing : Unit -> Unit / { Graphics }
+  clearBackground : Color.Color -> Unit / { Graphics }
+  closeWindow : Unit -> Unit / { Graphics }
+  drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
+  drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
+  endDrawing : Unit -> Unit / { Graphics }
+  getFps : Unit -> Int / { Graphics }
+  getFrameTime : Unit -> Float / { Graphics }
+  initWindow : Int -> Int -> String -> Unit / { Graphics }
+  isKeyPressed : Int -> Bool / { Graphics }
+  setExitKey : Int -> Unit / { Graphics }
+  setTargetFps : Int -> Unit / { Graphics }
+  setTraceLogLevel : Int -> Unit / { Graphics }
+  windowShouldClose : Unit -> Bool / { Graphics }
+
+/// The capability instance over the native shim.
+public native : Graphics
+let native = { Graphics with
+  beginDrawing u = beginDrawingRaw u,
+  clearBackground c = clearBackgroundRaw (Color.rgba c),
+  closeWindow u = closeWindowRaw u,
+  drawRectangle x y width height c = drawRectangleRaw x y width height (Color.rgba c),
+  drawText text x y size c = drawTextRaw text x y size (Color.rgba c),
+  endDrawing u = endDrawingRaw u,
+  getFps u = getFpsRaw u,
+  getFrameTime u = getFrameTimeRaw u,
+  initWindow width height title = initWindowRaw width height title,
+  isKeyPressed key = isKeyPressedRaw key,
+  setExitKey key = setExitKeyRaw key,
+  setTargetFps fps = setTargetFpsRaw fps,
+  setTraceLogLevel level = setTraceLogLevelRaw level,
+  windowShouldClose u = windowShouldCloseRaw u
+}

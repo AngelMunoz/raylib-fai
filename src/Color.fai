@@ -1,0 +1,35 @@
+module Color
+
+// A raylib `Color`: opaque, so a program handles colors as values and never
+// spells a packed integer by hand. The representation is raylib's `ColorToInt`
+// layout, `0xRRGGBBAA`.
+public opaque type Color =
+  | Color Int
+
+/// A color from its red, green, blue and alpha components, each in `0..255`.
+public make : Int -> Int -> Int -> Int -> Color
+let make r g b a = Color (((r * 256 + g) * 256 + b) * 256 + a)
+
+/// The packed `0xRRGGBBAA` value of a color.
+public rgba : Color -> Int
+let rgba c =
+  match c with
+  | Color value -> value
+
+/// Black.
+public black : Color
+let black = make 0 0 0 255
+
+/// raylib's `LIGHTGRAY`.
+public lightgray : Color
+let lightgray = make 200 200 200 255
+
+/// raylib's `RAYWHITE`, the usual window background.
+public raywhite : Color
+let raywhite = make 245 245 245 255
+
+/// raylib's `MAROON`.
+public maroon : Color
+let maroon = make 190 33 55 255
+example: make 1 2 3 4 = Color 0x01020304
+example: rgba (make 1 2 3 4) = 0x01020304
