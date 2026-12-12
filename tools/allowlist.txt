@@ -26,6 +26,7 @@ MaximizeWindow
 MinimizeWindow
 RestoreWindow
 SetWindowIcon
+SetWindowIcons
 SetWindowTitle
 SetWindowPosition
 SetWindowMonitor
@@ -144,10 +145,13 @@ DrawLineV
 DrawLineEx
 DrawLineBezier
 DrawLineDashed
+DrawLineStrip
 DrawTriangle
 DrawTriangleGradient
 DrawTriangleLines
 DrawTriangleLinesEx
+DrawTriangleFan
+DrawTriangleStrip
 DrawRectangleV
 DrawRectangleRec
 DrawRectanglePro
@@ -184,6 +188,11 @@ DrawSplineSegmentBasis
 DrawSplineSegmentCatmullRom
 DrawSplineSegmentBezierQuadratic
 DrawSplineSegmentBezierCubic
+DrawSplineLinear
+DrawSplineBasis
+DrawSplineCatmullRom
+DrawSplineBezierQuadratic
+DrawSplineBezierCubic
 GetSplinePointLinear
 GetSplinePointBasis
 GetSplinePointCatmullRom
@@ -196,6 +205,7 @@ CheckCollisionCircleLine
 CheckCollisionPointRec
 CheckCollisionPointCircle
 CheckCollisionPointTriangle
+CheckCollisionPointPoly
 CheckCollisionPointLine
 GetCollisionRec
 
@@ -301,6 +311,9 @@ ImageDrawLineEx
 ImageDrawTriangle
 ImageDrawTriangleGradient
 ImageDrawTriangleLines
+ImageDrawLineStrip
+ImageDrawTriangleFan
+ImageDrawTriangleStrip
 ImageDrawRectangle
 ImageDrawRectangleV
 ImageDrawRectangleRec

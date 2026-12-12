@@ -59,6 +59,55 @@ internal drawLineDashed : Vector2.Vector2 -> Vector2.Vector2 -> Int -> Int -> Co
 let drawLineDashed startPos endPos dashSize spaceSize color =
   drawLineDashedRaw startPos.x startPos.y endPos.x endPos.y dashSize spaceSize (Color.rgba color)
 
+foreign "fai_rl_draw_line_strip_2" drawLineStrip2Raw : Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineStrip` with 2 points: Draw lines sequence (using gl lines).
+internal drawLineStrip2 : Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineStrip2 points1 points2 color =
+  drawLineStrip2Raw points1.x points1.y points2.x points2.y (Color.rgba color)
+
+foreign "fai_rl_draw_line_strip_3" drawLineStrip3Raw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineStrip` with 3 points: Draw lines sequence (using gl lines).
+internal drawLineStrip3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineStrip3 points1 points2 points3 color =
+  drawLineStrip3Raw points1.x points1.y points2.x points2.y points3.x points3.y (Color.rgba color)
+
+foreign "fai_rl_draw_line_strip_4" drawLineStrip4Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineStrip` with 4 points: Draw lines sequence (using gl lines).
+internal drawLineStrip4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineStrip4 points1 points2 points3 points4 color =
+  drawLineStrip4Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y (Color.rgba color)
+
+foreign "fai_rl_draw_line_strip_5" drawLineStrip5Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineStrip` with 5 points: Draw lines sequence (using gl lines).
+internal drawLineStrip5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineStrip5 points1 points2 points3 points4 points5 color =
+  drawLineStrip5Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y (Color.rgba color)
+
+foreign "fai_rl_draw_line_strip_6" drawLineStrip6Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineStrip` with 6 points: Draw lines sequence (using gl lines).
+internal drawLineStrip6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineStrip6 points1 points2 points3 points4 points5 points6 color =
+  drawLineStrip6Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y (Color.rgba color)
+
+foreign "fai_rl_draw_line_strip_7" drawLineStrip7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineStrip` with 7 points: Draw lines sequence (using gl lines).
+internal drawLineStrip7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineStrip7 points1 points2 points3 points4 points5 points6 points7 color =
+  drawLineStrip7Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y (Color.rgba color)
+
+foreign "fai_rl_draw_line_strip_8" drawLineStrip8Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineStrip` with 8 points: Draw lines sequence (using gl lines).
+internal drawLineStrip8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawLineStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color =
+  drawLineStrip8Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y (Color.rgba color)
+
 foreign "fai_rl_draw_triangle" drawTriangleRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
 
 /// raylib's `DrawTriangle`: Draw a color-filled triangle, counter-clockwise vertex order.
@@ -85,6 +134,90 @@ foreign "fai_rl_draw_triangle_lines_ex" drawTriangleLinesExRaw : Float -> Float 
 internal drawTriangleLinesEx : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
 let drawTriangleLinesEx v1 v2 v3 thick color =
   drawTriangleLinesExRaw v1.x v1.y v2.x v2.y v3.x v3.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_fan_3" drawTriangleFan3Raw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleFan` with 3 points: Draw a triangle fan defined by points (first vertex is the center).
+internal drawTriangleFan3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleFan3 points1 points2 points3 color =
+  drawTriangleFan3Raw points1.x points1.y points2.x points2.y points3.x points3.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_fan_4" drawTriangleFan4Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleFan` with 4 points: Draw a triangle fan defined by points (first vertex is the center).
+internal drawTriangleFan4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleFan4 points1 points2 points3 points4 color =
+  drawTriangleFan4Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_fan_5" drawTriangleFan5Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleFan` with 5 points: Draw a triangle fan defined by points (first vertex is the center).
+internal drawTriangleFan5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleFan5 points1 points2 points3 points4 points5 color =
+  drawTriangleFan5Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_fan_6" drawTriangleFan6Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleFan` with 6 points: Draw a triangle fan defined by points (first vertex is the center).
+internal drawTriangleFan6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleFan6 points1 points2 points3 points4 points5 points6 color =
+  drawTriangleFan6Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_fan_7" drawTriangleFan7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleFan` with 7 points: Draw a triangle fan defined by points (first vertex is the center).
+internal drawTriangleFan7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleFan7 points1 points2 points3 points4 points5 points6 points7 color =
+  drawTriangleFan7Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_fan_8" drawTriangleFan8Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleFan` with 8 points: Draw a triangle fan defined by points (first vertex is the center).
+internal drawTriangleFan8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleFan8 points1 points2 points3 points4 points5 points6 points7 points8 color =
+  drawTriangleFan8Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_strip_3" drawTriangleStrip3Raw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleStrip` with 3 points: Draw a triangle strip defined by points.
+internal drawTriangleStrip3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleStrip3 points1 points2 points3 color =
+  drawTriangleStrip3Raw points1.x points1.y points2.x points2.y points3.x points3.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_strip_4" drawTriangleStrip4Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleStrip` with 4 points: Draw a triangle strip defined by points.
+internal drawTriangleStrip4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleStrip4 points1 points2 points3 points4 color =
+  drawTriangleStrip4Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_strip_5" drawTriangleStrip5Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleStrip` with 5 points: Draw a triangle strip defined by points.
+internal drawTriangleStrip5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleStrip5 points1 points2 points3 points4 points5 color =
+  drawTriangleStrip5Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_strip_6" drawTriangleStrip6Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleStrip` with 6 points: Draw a triangle strip defined by points.
+internal drawTriangleStrip6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleStrip6 points1 points2 points3 points4 points5 points6 color =
+  drawTriangleStrip6Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_strip_7" drawTriangleStrip7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleStrip` with 7 points: Draw a triangle strip defined by points.
+internal drawTriangleStrip7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleStrip7 points1 points2 points3 points4 points5 points6 points7 color =
+  drawTriangleStrip7Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_strip_8" drawTriangleStrip8Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleStrip` with 8 points: Draw a triangle strip defined by points.
+internal drawTriangleStrip8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color =
+  drawTriangleStrip8Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y (Color.rgba color)
 
 foreign "fai_rl_draw_rectangle_v" drawRectangleVRaw : Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
 
@@ -337,6 +470,160 @@ internal drawSplineSegmentBezierCubic : Vector2.Vector2 -> Vector2.Vector2 -> Ve
 let drawSplineSegmentBezierCubic p1 c2 c3 p4 thick color =
   drawSplineSegmentBezierCubicRaw p1.x p1.y c2.x c2.y c3.x c3.y p4.x p4.y thick (Color.rgba color)
 
+foreign "fai_rl_draw_spline_linear_2" drawSplineLinear2Raw : Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineLinear` with 2 points: Draw spline: Linear, minimum 2 points.
+internal drawSplineLinear2 : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineLinear2 points1 points2 thick color =
+  drawSplineLinear2Raw points1.x points1.y points2.x points2.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_linear_3" drawSplineLinear3Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineLinear` with 3 points: Draw spline: Linear, minimum 2 points.
+internal drawSplineLinear3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineLinear3 points1 points2 points3 thick color =
+  drawSplineLinear3Raw points1.x points1.y points2.x points2.y points3.x points3.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_linear_4" drawSplineLinear4Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineLinear` with 4 points: Draw spline: Linear, minimum 2 points.
+internal drawSplineLinear4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineLinear4 points1 points2 points3 points4 thick color =
+  drawSplineLinear4Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_linear_5" drawSplineLinear5Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineLinear` with 5 points: Draw spline: Linear, minimum 2 points.
+internal drawSplineLinear5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineLinear5 points1 points2 points3 points4 points5 thick color =
+  drawSplineLinear5Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_linear_6" drawSplineLinear6Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineLinear` with 6 points: Draw spline: Linear, minimum 2 points.
+internal drawSplineLinear6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineLinear6 points1 points2 points3 points4 points5 points6 thick color =
+  drawSplineLinear6Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_linear_7" drawSplineLinear7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineLinear` with 7 points: Draw spline: Linear, minimum 2 points.
+internal drawSplineLinear7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineLinear7 points1 points2 points3 points4 points5 points6 points7 thick color =
+  drawSplineLinear7Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_linear_8" drawSplineLinear8Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineLinear` with 8 points: Draw spline: Linear, minimum 2 points.
+internal drawSplineLinear8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineLinear8 points1 points2 points3 points4 points5 points6 points7 points8 thick color =
+  drawSplineLinear8Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_basis_4" drawSplineBasis4Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBasis` with 4 points: Draw spline: B-Spline, minimum 4 points.
+internal drawSplineBasis4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBasis4 points1 points2 points3 points4 thick color =
+  drawSplineBasis4Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_basis_5" drawSplineBasis5Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBasis` with 5 points: Draw spline: B-Spline, minimum 4 points.
+internal drawSplineBasis5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBasis5 points1 points2 points3 points4 points5 thick color =
+  drawSplineBasis5Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_basis_6" drawSplineBasis6Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBasis` with 6 points: Draw spline: B-Spline, minimum 4 points.
+internal drawSplineBasis6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBasis6 points1 points2 points3 points4 points5 points6 thick color =
+  drawSplineBasis6Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_basis_7" drawSplineBasis7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBasis` with 7 points: Draw spline: B-Spline, minimum 4 points.
+internal drawSplineBasis7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBasis7 points1 points2 points3 points4 points5 points6 points7 thick color =
+  drawSplineBasis7Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_basis_8" drawSplineBasis8Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBasis` with 8 points: Draw spline: B-Spline, minimum 4 points.
+internal drawSplineBasis8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBasis8 points1 points2 points3 points4 points5 points6 points7 points8 thick color =
+  drawSplineBasis8Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_catmull_rom_4" drawSplineCatmullRom4Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineCatmullRom` with 4 points: Draw spline: Catmull-Rom, minimum 4 points.
+internal drawSplineCatmullRom4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineCatmullRom4 points1 points2 points3 points4 thick color =
+  drawSplineCatmullRom4Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_catmull_rom_5" drawSplineCatmullRom5Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineCatmullRom` with 5 points: Draw spline: Catmull-Rom, minimum 4 points.
+internal drawSplineCatmullRom5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineCatmullRom5 points1 points2 points3 points4 points5 thick color =
+  drawSplineCatmullRom5Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_catmull_rom_6" drawSplineCatmullRom6Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineCatmullRom` with 6 points: Draw spline: Catmull-Rom, minimum 4 points.
+internal drawSplineCatmullRom6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineCatmullRom6 points1 points2 points3 points4 points5 points6 thick color =
+  drawSplineCatmullRom6Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_catmull_rom_7" drawSplineCatmullRom7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineCatmullRom` with 7 points: Draw spline: Catmull-Rom, minimum 4 points.
+internal drawSplineCatmullRom7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineCatmullRom7 points1 points2 points3 points4 points5 points6 points7 thick color =
+  drawSplineCatmullRom7Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_catmull_rom_8" drawSplineCatmullRom8Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineCatmullRom` with 8 points: Draw spline: Catmull-Rom, minimum 4 points.
+internal drawSplineCatmullRom8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineCatmullRom8 points1 points2 points3 points4 points5 points6 points7 points8 thick color =
+  drawSplineCatmullRom8Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_bezier_quadratic_3" drawSplineBezierQuadratic3Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBezierQuadratic` with 3 points: Draw spline: Quadratic Bezier, minimum 3 points (1 control point): [p1, c2, p3, c4...].
+internal drawSplineBezierQuadratic3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBezierQuadratic3 points1 points2 points3 thick color =
+  drawSplineBezierQuadratic3Raw points1.x points1.y points2.x points2.y points3.x points3.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_bezier_quadratic_5" drawSplineBezierQuadratic5Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBezierQuadratic` with 5 points: Draw spline: Quadratic Bezier, minimum 3 points (1 control point): [p1, c2, p3, c4...].
+internal drawSplineBezierQuadratic5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBezierQuadratic5 points1 points2 points3 points4 points5 thick color =
+  drawSplineBezierQuadratic5Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_bezier_quadratic_7" drawSplineBezierQuadratic7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBezierQuadratic` with 7 points: Draw spline: Quadratic Bezier, minimum 3 points (1 control point): [p1, c2, p3, c4...].
+internal drawSplineBezierQuadratic7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBezierQuadratic7 points1 points2 points3 points4 points5 points6 points7 thick color =
+  drawSplineBezierQuadratic7Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_bezier_cubic_4" drawSplineBezierCubic4Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBezierCubic` with 4 points: Draw spline: Cubic Bezier, minimum 4 points (2 control points): [p1, c2, c3, p4, c5, c6...].
+internal drawSplineBezierCubic4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBezierCubic4 points1 points2 points3 points4 thick color =
+  drawSplineBezierCubic4Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y thick (Color.rgba color)
+
+foreign "fai_rl_draw_spline_bezier_cubic_7" drawSplineBezierCubic7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawSplineBezierCubic` with 7 points: Draw spline: Cubic Bezier, minimum 4 points (2 control points): [p1, c2, c3, p4, c5, c6...].
+internal drawSplineBezierCubic7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawSplineBezierCubic7 points1 points2 points3 points4 points5 points6 points7 thick color =
+  drawSplineBezierCubic7Raw points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y thick (Color.rgba color)
+
 foreign "fai_rl_get_spline_point_linear" getSplinePointLinearRaw : Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
 
 /// raylib's `GetSplinePointLinear`: Get (evaluate) spline point: Linear.
@@ -425,6 +712,48 @@ foreign "fai_rl_check_collision_point_triangle" checkCollisionPointTriangleRaw :
 internal checkCollisionPointTriangle : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
 let checkCollisionPointTriangle point p1 p2 p3 =
   checkCollisionPointTriangleRaw point.x point.y p1.x p1.y p2.x p2.y p3.x p3.y
+
+foreign "fai_rl_check_collision_point_poly_3" checkCollisionPointPoly3Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointPoly` with 3 points: Check if point is within a polygon described by array of vertices.
+internal checkCollisionPointPoly3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionPointPoly3 point points1 points2 points3 =
+  checkCollisionPointPoly3Raw point.x point.y points1.x points1.y points2.x points2.y points3.x points3.y
+
+foreign "fai_rl_check_collision_point_poly_4" checkCollisionPointPoly4Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointPoly` with 4 points: Check if point is within a polygon described by array of vertices.
+internal checkCollisionPointPoly4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionPointPoly4 point points1 points2 points3 points4 =
+  checkCollisionPointPoly4Raw point.x point.y points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y
+
+foreign "fai_rl_check_collision_point_poly_5" checkCollisionPointPoly5Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointPoly` with 5 points: Check if point is within a polygon described by array of vertices.
+internal checkCollisionPointPoly5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionPointPoly5 point points1 points2 points3 points4 points5 =
+  checkCollisionPointPoly5Raw point.x point.y points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y
+
+foreign "fai_rl_check_collision_point_poly_6" checkCollisionPointPoly6Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointPoly` with 6 points: Check if point is within a polygon described by array of vertices.
+internal checkCollisionPointPoly6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionPointPoly6 point points1 points2 points3 points4 points5 points6 =
+  checkCollisionPointPoly6Raw point.x point.y points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y
+
+foreign "fai_rl_check_collision_point_poly_7" checkCollisionPointPoly7Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointPoly` with 7 points: Check if point is within a polygon described by array of vertices.
+internal checkCollisionPointPoly7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionPointPoly7 point points1 points2 points3 points4 points5 points6 points7 =
+  checkCollisionPointPoly7Raw point.x point.y points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y
+
+foreign "fai_rl_check_collision_point_poly_8" checkCollisionPointPoly8Raw : Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointPoly` with 8 points: Check if point is within a polygon described by array of vertices.
+internal checkCollisionPointPoly8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionPointPoly8 point points1 points2 points3 points4 points5 points6 points7 points8 =
+  checkCollisionPointPoly8Raw point.x point.y points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y
 
 foreign "fai_rl_check_collision_point_line" checkCollisionPointLineRaw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Bool / { Raylib.Graphics }
 

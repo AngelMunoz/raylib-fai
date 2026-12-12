@@ -23,6 +23,12 @@ public interface Graphics =
   checkCollisionLines : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Shapes.LineCrossing / { Graphics }
   checkCollisionPointCircle : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Bool / { Graphics }
   checkCollisionPointLine : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Int -> Bool / { Graphics }
+  checkCollisionPointPoly3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
+  checkCollisionPointPoly4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
+  checkCollisionPointPoly5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
+  checkCollisionPointPoly6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
+  checkCollisionPointPoly7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
+  checkCollisionPointPoly8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
   checkCollisionPointRec : Vector2.Vector2 -> Rectangle.Rectangle -> Bool / { Graphics }
   checkCollisionPointTriangle : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
   checkCollisionRecs : Rectangle.Rectangle -> Rectangle.Rectangle -> Bool / { Graphics }
@@ -50,6 +56,13 @@ public interface Graphics =
   drawLineBezier : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawLineDashed : Vector2.Vector2 -> Vector2.Vector2 -> Int -> Int -> Color.Color -> Unit / { Graphics }
   drawLineEx : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawLineStrip2 : Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawLineStrip3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawLineStrip4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawLineStrip5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawLineStrip6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawLineStrip7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawLineStrip8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawLineV : Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawPixel : Int -> Int -> Color.Color -> Unit / { Graphics }
   drawPixelV : Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
@@ -71,6 +84,28 @@ public interface Graphics =
   drawRing : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Graphics }
   drawRingLines : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Color.Color -> Unit / { Graphics }
   drawRingLinesEx : Vector2.Vector2 -> Float -> Float -> Float -> Float -> Int -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBasis4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBasis5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBasis6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBasis7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBasis8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBezierCubic4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBezierCubic7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBezierQuadratic3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBezierQuadratic5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineBezierQuadratic7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineCatmullRom4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineCatmullRom5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineCatmullRom6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineCatmullRom7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineCatmullRom8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineLinear2 : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineLinear3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineLinear4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineLinear5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineLinear6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineLinear7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawSplineLinear8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawSplineSegmentBasis : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawSplineSegmentBezierCubic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawSplineSegmentBezierQuadratic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
@@ -87,9 +122,21 @@ public interface Graphics =
   drawTextureRec : Texture.Texture -> Rectangle.Rectangle -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTextureV : Texture.Texture -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTriangle : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleFan3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleFan4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleFan5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleFan6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleFan7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleFan8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTriangleGradient : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Color.Color -> Color.Color -> Unit / { Graphics }
   drawTriangleLines : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTriangleLinesEx : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawTriangleStrip3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleStrip4 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleStrip5 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleStrip6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleStrip7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleStrip8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   enableCursor : Unit -> Unit / { Graphics }
   enableEventWaiting : Unit -> Unit / { Graphics }
   endBlendMode : Unit -> Unit / { Graphics }
@@ -199,6 +246,13 @@ public interface Graphics =
   imageDrawImageRec : Image.Image -> Image.Image -> Rectangle.Rectangle -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
   imageDrawLine : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
   imageDrawLineEx : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineStrip2 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineStrip3 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineStrip4 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineStrip5 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineStrip6 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineStrip7 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineStrip8 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
   imageDrawLineV : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
   imageDrawPixel : Image.Image -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
   imageDrawPixelV : Image.Image -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
@@ -213,8 +267,20 @@ public interface Graphics =
   imageDrawTextEx : Image.Image -> Font.Font -> String -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Image.Image / { Graphics }
   imageDrawTextPro : Image.Image -> Font.Font -> String -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Float -> Float -> Color.Color -> Image.Image / { Graphics }
   imageDrawTriangle : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleFan3 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleFan4 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleFan5 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleFan6 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleFan7 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleFan8 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
   imageDrawTriangleGradient : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Color.Color -> Color.Color -> Image.Image / { Graphics }
   imageDrawTriangleLines : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleStrip3 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleStrip4 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleStrip5 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleStrip6 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleStrip7 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleStrip8 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
   imageFlipHorizontal : Image.Image -> Image.Image / { Graphics }
   imageFlipVertical : Image.Image -> Image.Image / { Graphics }
   imageFormat : Image.Image -> PixelFormat.PixelFormat -> Image.Image / { Graphics }
@@ -298,6 +364,9 @@ public interface Graphics =
   setTraceLogLevel : LogType.LogType -> Unit / { Graphics }
   setWindowFocused : Unit -> Unit / { Graphics }
   setWindowIcon : Image.Image -> Unit / { Graphics }
+  setWindowIcons2 : Image.Image -> Image.Image -> Unit / { Graphics }
+  setWindowIcons3 : Image.Image -> Image.Image -> Image.Image -> Unit / { Graphics }
+  setWindowIcons4 : Image.Image -> Image.Image -> Image.Image -> Image.Image -> Unit / { Graphics }
   setWindowMaxSize : Int -> Int -> Unit / { Graphics }
   setWindowMinSize : Int -> Int -> Unit / { Graphics }
   setWindowMonitor : Int -> Unit / { Graphics }
@@ -332,6 +401,12 @@ let native = { Graphics with
   checkCollisionLines startPos1 endPos1 startPos2 endPos2 = Shapes.checkCollisionLines startPos1 endPos1 startPos2 endPos2,
   checkCollisionPointCircle point center radius = Shapes.checkCollisionPointCircle point center radius,
   checkCollisionPointLine point p1 p2 threshold = Shapes.checkCollisionPointLine point p1 p2 threshold,
+  checkCollisionPointPoly3 point points1 points2 points3 = Shapes.checkCollisionPointPoly3 point points1 points2 points3,
+  checkCollisionPointPoly4 point points1 points2 points3 points4 = Shapes.checkCollisionPointPoly4 point points1 points2 points3 points4,
+  checkCollisionPointPoly5 point points1 points2 points3 points4 points5 = Shapes.checkCollisionPointPoly5 point points1 points2 points3 points4 points5,
+  checkCollisionPointPoly6 point points1 points2 points3 points4 points5 points6 = Shapes.checkCollisionPointPoly6 point points1 points2 points3 points4 points5 points6,
+  checkCollisionPointPoly7 point points1 points2 points3 points4 points5 points6 points7 = Shapes.checkCollisionPointPoly7 point points1 points2 points3 points4 points5 points6 points7,
+  checkCollisionPointPoly8 point points1 points2 points3 points4 points5 points6 points7 points8 = Shapes.checkCollisionPointPoly8 point points1 points2 points3 points4 points5 points6 points7 points8,
   checkCollisionPointRec point rec = Shapes.checkCollisionPointRec point rec,
   checkCollisionPointTriangle point p1 p2 p3 = Shapes.checkCollisionPointTriangle point p1 p2 p3,
   checkCollisionRecs rec1 rec2 = Shapes.checkCollisionRecs rec1 rec2,
@@ -359,6 +434,13 @@ let native = { Graphics with
   drawLineBezier startPos endPos thick color = Shapes.drawLineBezier startPos endPos thick color,
   drawLineDashed startPos endPos dashSize spaceSize color = Shapes.drawLineDashed startPos endPos dashSize spaceSize color,
   drawLineEx startPos endPos thick color = Shapes.drawLineEx startPos endPos thick color,
+  drawLineStrip2 points1 points2 color = Shapes.drawLineStrip2 points1 points2 color,
+  drawLineStrip3 points1 points2 points3 color = Shapes.drawLineStrip3 points1 points2 points3 color,
+  drawLineStrip4 points1 points2 points3 points4 color = Shapes.drawLineStrip4 points1 points2 points3 points4 color,
+  drawLineStrip5 points1 points2 points3 points4 points5 color = Shapes.drawLineStrip5 points1 points2 points3 points4 points5 color,
+  drawLineStrip6 points1 points2 points3 points4 points5 points6 color = Shapes.drawLineStrip6 points1 points2 points3 points4 points5 points6 color,
+  drawLineStrip7 points1 points2 points3 points4 points5 points6 points7 color = Shapes.drawLineStrip7 points1 points2 points3 points4 points5 points6 points7 color,
+  drawLineStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color = Shapes.drawLineStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color,
   drawLineV startPos endPos color = Shapes.drawLineV startPos endPos color,
   drawPixel posX posY color = Shapes.drawPixel posX posY color,
   drawPixelV position color = Shapes.drawPixelV position color,
@@ -380,6 +462,28 @@ let native = { Graphics with
   drawRing center innerRadius outerRadius startAngle endAngle segments color = Shapes.drawRing center innerRadius outerRadius startAngle endAngle segments color,
   drawRingLines center innerRadius outerRadius startAngle endAngle segments color = Shapes.drawRingLines center innerRadius outerRadius startAngle endAngle segments color,
   drawRingLinesEx center innerRadius outerRadius startAngle endAngle segments thick color = Shapes.drawRingLinesEx center innerRadius outerRadius startAngle endAngle segments thick color,
+  drawSplineBasis4 points1 points2 points3 points4 thick color = Shapes.drawSplineBasis4 points1 points2 points3 points4 thick color,
+  drawSplineBasis5 points1 points2 points3 points4 points5 thick color = Shapes.drawSplineBasis5 points1 points2 points3 points4 points5 thick color,
+  drawSplineBasis6 points1 points2 points3 points4 points5 points6 thick color = Shapes.drawSplineBasis6 points1 points2 points3 points4 points5 points6 thick color,
+  drawSplineBasis7 points1 points2 points3 points4 points5 points6 points7 thick color = Shapes.drawSplineBasis7 points1 points2 points3 points4 points5 points6 points7 thick color,
+  drawSplineBasis8 points1 points2 points3 points4 points5 points6 points7 points8 thick color = Shapes.drawSplineBasis8 points1 points2 points3 points4 points5 points6 points7 points8 thick color,
+  drawSplineBezierCubic4 points1 points2 points3 points4 thick color = Shapes.drawSplineBezierCubic4 points1 points2 points3 points4 thick color,
+  drawSplineBezierCubic7 points1 points2 points3 points4 points5 points6 points7 thick color = Shapes.drawSplineBezierCubic7 points1 points2 points3 points4 points5 points6 points7 thick color,
+  drawSplineBezierQuadratic3 points1 points2 points3 thick color = Shapes.drawSplineBezierQuadratic3 points1 points2 points3 thick color,
+  drawSplineBezierQuadratic5 points1 points2 points3 points4 points5 thick color = Shapes.drawSplineBezierQuadratic5 points1 points2 points3 points4 points5 thick color,
+  drawSplineBezierQuadratic7 points1 points2 points3 points4 points5 points6 points7 thick color = Shapes.drawSplineBezierQuadratic7 points1 points2 points3 points4 points5 points6 points7 thick color,
+  drawSplineCatmullRom4 points1 points2 points3 points4 thick color = Shapes.drawSplineCatmullRom4 points1 points2 points3 points4 thick color,
+  drawSplineCatmullRom5 points1 points2 points3 points4 points5 thick color = Shapes.drawSplineCatmullRom5 points1 points2 points3 points4 points5 thick color,
+  drawSplineCatmullRom6 points1 points2 points3 points4 points5 points6 thick color = Shapes.drawSplineCatmullRom6 points1 points2 points3 points4 points5 points6 thick color,
+  drawSplineCatmullRom7 points1 points2 points3 points4 points5 points6 points7 thick color = Shapes.drawSplineCatmullRom7 points1 points2 points3 points4 points5 points6 points7 thick color,
+  drawSplineCatmullRom8 points1 points2 points3 points4 points5 points6 points7 points8 thick color = Shapes.drawSplineCatmullRom8 points1 points2 points3 points4 points5 points6 points7 points8 thick color,
+  drawSplineLinear2 points1 points2 thick color = Shapes.drawSplineLinear2 points1 points2 thick color,
+  drawSplineLinear3 points1 points2 points3 thick color = Shapes.drawSplineLinear3 points1 points2 points3 thick color,
+  drawSplineLinear4 points1 points2 points3 points4 thick color = Shapes.drawSplineLinear4 points1 points2 points3 points4 thick color,
+  drawSplineLinear5 points1 points2 points3 points4 points5 thick color = Shapes.drawSplineLinear5 points1 points2 points3 points4 points5 thick color,
+  drawSplineLinear6 points1 points2 points3 points4 points5 points6 thick color = Shapes.drawSplineLinear6 points1 points2 points3 points4 points5 points6 thick color,
+  drawSplineLinear7 points1 points2 points3 points4 points5 points6 points7 thick color = Shapes.drawSplineLinear7 points1 points2 points3 points4 points5 points6 points7 thick color,
+  drawSplineLinear8 points1 points2 points3 points4 points5 points6 points7 points8 thick color = Shapes.drawSplineLinear8 points1 points2 points3 points4 points5 points6 points7 points8 thick color,
   drawSplineSegmentBasis p1 p2 p3 p4 thick color = Shapes.drawSplineSegmentBasis p1 p2 p3 p4 thick color,
   drawSplineSegmentBezierCubic p1 c2 c3 p4 thick color = Shapes.drawSplineSegmentBezierCubic p1 c2 c3 p4 thick color,
   drawSplineSegmentBezierQuadratic p1 c2 p3 thick color = Shapes.drawSplineSegmentBezierQuadratic p1 c2 p3 thick color,
@@ -396,9 +500,21 @@ let native = { Graphics with
   drawTextureRec texture rec position tint = Textures.drawTextureRec texture rec position tint,
   drawTextureV texture position tint = Textures.drawTextureV texture position tint,
   drawTriangle v1 v2 v3 color = Shapes.drawTriangle v1 v2 v3 color,
+  drawTriangleFan3 points1 points2 points3 color = Shapes.drawTriangleFan3 points1 points2 points3 color,
+  drawTriangleFan4 points1 points2 points3 points4 color = Shapes.drawTriangleFan4 points1 points2 points3 points4 color,
+  drawTriangleFan5 points1 points2 points3 points4 points5 color = Shapes.drawTriangleFan5 points1 points2 points3 points4 points5 color,
+  drawTriangleFan6 points1 points2 points3 points4 points5 points6 color = Shapes.drawTriangleFan6 points1 points2 points3 points4 points5 points6 color,
+  drawTriangleFan7 points1 points2 points3 points4 points5 points6 points7 color = Shapes.drawTriangleFan7 points1 points2 points3 points4 points5 points6 points7 color,
+  drawTriangleFan8 points1 points2 points3 points4 points5 points6 points7 points8 color = Shapes.drawTriangleFan8 points1 points2 points3 points4 points5 points6 points7 points8 color,
   drawTriangleGradient v1 v2 v3 c1 c2 c3 = Shapes.drawTriangleGradient v1 v2 v3 c1 c2 c3,
   drawTriangleLines v1 v2 v3 color = Shapes.drawTriangleLines v1 v2 v3 color,
   drawTriangleLinesEx v1 v2 v3 thick color = Shapes.drawTriangleLinesEx v1 v2 v3 thick color,
+  drawTriangleStrip3 points1 points2 points3 color = Shapes.drawTriangleStrip3 points1 points2 points3 color,
+  drawTriangleStrip4 points1 points2 points3 points4 color = Shapes.drawTriangleStrip4 points1 points2 points3 points4 color,
+  drawTriangleStrip5 points1 points2 points3 points4 points5 color = Shapes.drawTriangleStrip5 points1 points2 points3 points4 points5 color,
+  drawTriangleStrip6 points1 points2 points3 points4 points5 points6 color = Shapes.drawTriangleStrip6 points1 points2 points3 points4 points5 points6 color,
+  drawTriangleStrip7 points1 points2 points3 points4 points5 points6 points7 color = Shapes.drawTriangleStrip7 points1 points2 points3 points4 points5 points6 points7 color,
+  drawTriangleStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color = Shapes.drawTriangleStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color,
   enableCursor u = Input.enableCursor u,
   enableEventWaiting u = Window.enableEventWaiting u,
   endBlendMode u = Drawing.endBlendMode u,
@@ -508,6 +624,13 @@ let native = { Graphics with
   imageDrawImageRec dst src srcRec position tint = Textures.imageDrawImageRec dst src srcRec position tint,
   imageDrawLine dst startPosX startPosY endPosX endPosY color = Textures.imageDrawLine dst startPosX startPosY endPosX endPosY color,
   imageDrawLineEx dst start end thick color = Textures.imageDrawLineEx dst start end thick color,
+  imageDrawLineStrip2 dst points1 points2 color = Textures.imageDrawLineStrip2 dst points1 points2 color,
+  imageDrawLineStrip3 dst points1 points2 points3 color = Textures.imageDrawLineStrip3 dst points1 points2 points3 color,
+  imageDrawLineStrip4 dst points1 points2 points3 points4 color = Textures.imageDrawLineStrip4 dst points1 points2 points3 points4 color,
+  imageDrawLineStrip5 dst points1 points2 points3 points4 points5 color = Textures.imageDrawLineStrip5 dst points1 points2 points3 points4 points5 color,
+  imageDrawLineStrip6 dst points1 points2 points3 points4 points5 points6 color = Textures.imageDrawLineStrip6 dst points1 points2 points3 points4 points5 points6 color,
+  imageDrawLineStrip7 dst points1 points2 points3 points4 points5 points6 points7 color = Textures.imageDrawLineStrip7 dst points1 points2 points3 points4 points5 points6 points7 color,
+  imageDrawLineStrip8 dst points1 points2 points3 points4 points5 points6 points7 points8 color = Textures.imageDrawLineStrip8 dst points1 points2 points3 points4 points5 points6 points7 points8 color,
   imageDrawLineV dst start end color = Textures.imageDrawLineV dst start end color,
   imageDrawPixel dst posX posY color = Textures.imageDrawPixel dst posX posY color,
   imageDrawPixelV dst position color = Textures.imageDrawPixelV dst position color,
@@ -522,8 +645,20 @@ let native = { Graphics with
   imageDrawTextEx dst font text position fontSize spacing tint = Textures.imageDrawTextEx dst font text position fontSize spacing tint,
   imageDrawTextPro dst font text position origin rotation fontSize spacing tint = Textures.imageDrawTextPro dst font text position origin rotation fontSize spacing tint,
   imageDrawTriangle dst v1 v2 v3 color = Textures.imageDrawTriangle dst v1 v2 v3 color,
+  imageDrawTriangleFan3 dst points1 points2 points3 color = Textures.imageDrawTriangleFan3 dst points1 points2 points3 color,
+  imageDrawTriangleFan4 dst points1 points2 points3 points4 color = Textures.imageDrawTriangleFan4 dst points1 points2 points3 points4 color,
+  imageDrawTriangleFan5 dst points1 points2 points3 points4 points5 color = Textures.imageDrawTriangleFan5 dst points1 points2 points3 points4 points5 color,
+  imageDrawTriangleFan6 dst points1 points2 points3 points4 points5 points6 color = Textures.imageDrawTriangleFan6 dst points1 points2 points3 points4 points5 points6 color,
+  imageDrawTriangleFan7 dst points1 points2 points3 points4 points5 points6 points7 color = Textures.imageDrawTriangleFan7 dst points1 points2 points3 points4 points5 points6 points7 color,
+  imageDrawTriangleFan8 dst points1 points2 points3 points4 points5 points6 points7 points8 color = Textures.imageDrawTriangleFan8 dst points1 points2 points3 points4 points5 points6 points7 points8 color,
   imageDrawTriangleGradient dst v1 v2 v3 c1 c2 c3 = Textures.imageDrawTriangleGradient dst v1 v2 v3 c1 c2 c3,
   imageDrawTriangleLines dst v1 v2 v3 color = Textures.imageDrawTriangleLines dst v1 v2 v3 color,
+  imageDrawTriangleStrip3 dst points1 points2 points3 color = Textures.imageDrawTriangleStrip3 dst points1 points2 points3 color,
+  imageDrawTriangleStrip4 dst points1 points2 points3 points4 color = Textures.imageDrawTriangleStrip4 dst points1 points2 points3 points4 color,
+  imageDrawTriangleStrip5 dst points1 points2 points3 points4 points5 color = Textures.imageDrawTriangleStrip5 dst points1 points2 points3 points4 points5 color,
+  imageDrawTriangleStrip6 dst points1 points2 points3 points4 points5 points6 color = Textures.imageDrawTriangleStrip6 dst points1 points2 points3 points4 points5 points6 color,
+  imageDrawTriangleStrip7 dst points1 points2 points3 points4 points5 points6 points7 color = Textures.imageDrawTriangleStrip7 dst points1 points2 points3 points4 points5 points6 points7 color,
+  imageDrawTriangleStrip8 dst points1 points2 points3 points4 points5 points6 points7 points8 color = Textures.imageDrawTriangleStrip8 dst points1 points2 points3 points4 points5 points6 points7 points8 color,
   imageFlipHorizontal image = Textures.imageFlipHorizontal image,
   imageFlipVertical image = Textures.imageFlipVertical image,
   imageFormat image newFormat = Textures.imageFormat image newFormat,
@@ -607,6 +742,9 @@ let native = { Graphics with
   setTraceLogLevel logLevel = Window.setTraceLogLevel logLevel,
   setWindowFocused u = Window.setWindowFocused u,
   setWindowIcon image = Window.setWindowIcon image,
+  setWindowIcons2 images1 images2 = Window.setWindowIcons2 images1 images2,
+  setWindowIcons3 images1 images2 images3 = Window.setWindowIcons3 images1 images2 images3,
+  setWindowIcons4 images1 images2 images3 images4 = Window.setWindowIcons4 images1 images2 images3 images4,
   setWindowMaxSize width height = Window.setWindowMaxSize width height,
   setWindowMinSize width height = Window.setWindowMinSize width height,
   setWindowMonitor monitor = Window.setWindowMonitor monitor,

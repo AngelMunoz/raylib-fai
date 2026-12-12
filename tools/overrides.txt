@@ -14,6 +14,9 @@
 #   drop <function> <pointer> <count>     the pointer parameter is always passed
 #                                         NULL and the int after it 0; neither
 #                                         is in the Fai signature
+#   variant <function> <size>             the function's pointer array is bound
+#                                         at that size: one more binding, one
+#                                         parameter per element, no count
 param IsKeyPressed key KeyboardKey
 param SetExitKey key KeyboardKey
 param SetTraceLogLevel logLevel TraceLogLevel
@@ -52,3 +55,75 @@ result GetGestureDetected Option Gesture
 result LoadImageAnim Record ImageAnim
 result CheckCollisionLines Record LineCrossing
 param ImageFormat newFormat PixelFormat
+
+# The fixed-size variants: each size of a function that takes an array of
+# structs is one binding, from 2 to 16 (SPEC.md, 9.3).
+variant SetWindowIcons 2
+variant SetWindowIcons 3
+variant SetWindowIcons 4
+variant DrawLineStrip 2
+variant DrawLineStrip 3
+variant DrawLineStrip 4
+variant DrawLineStrip 5
+variant DrawLineStrip 6
+variant DrawLineStrip 7
+variant DrawLineStrip 8
+variant DrawTriangleFan 3
+variant DrawTriangleFan 4
+variant DrawTriangleFan 5
+variant DrawTriangleFan 6
+variant DrawTriangleFan 7
+variant DrawTriangleFan 8
+variant DrawTriangleStrip 3
+variant DrawTriangleStrip 4
+variant DrawTriangleStrip 5
+variant DrawTriangleStrip 6
+variant DrawTriangleStrip 7
+variant DrawTriangleStrip 8
+variant DrawSplineLinear 2
+variant DrawSplineLinear 3
+variant DrawSplineLinear 4
+variant DrawSplineLinear 5
+variant DrawSplineLinear 6
+variant DrawSplineLinear 7
+variant DrawSplineLinear 8
+variant DrawSplineBasis 4
+variant DrawSplineBasis 5
+variant DrawSplineBasis 6
+variant DrawSplineBasis 7
+variant DrawSplineBasis 8
+variant DrawSplineCatmullRom 4
+variant DrawSplineCatmullRom 5
+variant DrawSplineCatmullRom 6
+variant DrawSplineCatmullRom 7
+variant DrawSplineCatmullRom 8
+variant DrawSplineBezierQuadratic 3
+variant DrawSplineBezierQuadratic 5
+variant DrawSplineBezierQuadratic 7
+variant DrawSplineBezierCubic 4
+variant DrawSplineBezierCubic 7
+variant CheckCollisionPointPoly 3
+variant CheckCollisionPointPoly 4
+variant CheckCollisionPointPoly 5
+variant CheckCollisionPointPoly 6
+variant CheckCollisionPointPoly 7
+variant CheckCollisionPointPoly 8
+variant ImageDrawLineStrip 2
+variant ImageDrawLineStrip 3
+variant ImageDrawLineStrip 4
+variant ImageDrawLineStrip 5
+variant ImageDrawLineStrip 6
+variant ImageDrawLineStrip 7
+variant ImageDrawLineStrip 8
+variant ImageDrawTriangleFan 3
+variant ImageDrawTriangleFan 4
+variant ImageDrawTriangleFan 5
+variant ImageDrawTriangleFan 6
+variant ImageDrawTriangleFan 7
+variant ImageDrawTriangleFan 8
+variant ImageDrawTriangleStrip 3
+variant ImageDrawTriangleStrip 4
+variant ImageDrawTriangleStrip 5
+variant ImageDrawTriangleStrip 6
+variant ImageDrawTriangleStrip 7
+variant ImageDrawTriangleStrip 8

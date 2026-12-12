@@ -137,6 +137,27 @@ internal setWindowIcon : Image.Image -> Unit / { Raylib.Graphics }
 let setWindowIcon image =
   setWindowIconRaw image.data image.width image.height image.mipmaps image.format
 
+foreign "fai_rl_set_window_icons_2" setWindowIcons2Raw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowIcons` with 2 images: Set icon for window (multiple images, RGBA 32bit).
+internal setWindowIcons2 : Image.Image -> Image.Image -> Unit / { Raylib.Graphics }
+let setWindowIcons2 images1 images2 =
+  setWindowIcons2Raw images1.data images1.width images1.height images1.mipmaps images1.format images2.data images2.width images2.height images2.mipmaps images2.format
+
+foreign "fai_rl_set_window_icons_3" setWindowIcons3Raw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowIcons` with 3 images: Set icon for window (multiple images, RGBA 32bit).
+internal setWindowIcons3 : Image.Image -> Image.Image -> Image.Image -> Unit / { Raylib.Graphics }
+let setWindowIcons3 images1 images2 images3 =
+  setWindowIcons3Raw images1.data images1.width images1.height images1.mipmaps images1.format images2.data images2.width images2.height images2.mipmaps images2.format images3.data images3.width images3.height images3.mipmaps images3.format
+
+foreign "fai_rl_set_window_icons_4" setWindowIcons4Raw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetWindowIcons` with 4 images: Set icon for window (multiple images, RGBA 32bit).
+internal setWindowIcons4 : Image.Image -> Image.Image -> Image.Image -> Image.Image -> Unit / { Raylib.Graphics }
+let setWindowIcons4 images1 images2 images3 images4 =
+  setWindowIcons4Raw images1.data images1.width images1.height images1.mipmaps images1.format images2.data images2.width images2.height images2.mipmaps images2.format images3.data images3.width images3.height images3.mipmaps images3.format images4.data images4.width images4.height images4.mipmaps images4.format
+
 foreign "fai_rl_set_window_title" setWindowTitleRaw : String -> Unit / { Raylib.Graphics }
 
 /// raylib's `SetWindowTitle`: Set title for window.

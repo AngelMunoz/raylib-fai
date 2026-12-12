@@ -663,6 +663,196 @@ let imageDrawTriangleLines dst v1 v2 v3 color =
     imageDrawTriangleLinesRaw dst.data dst.width dst.height dst.mipmaps dst.format v1.x v1.y v2.x v2.y v3.x v3.y (Color.rgba color)
   Slots.readImage ()
 
+foreign "fai_rl_image_draw_line_strip_2" imageDrawLineStrip2Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineStrip` with 2 points: Draw a lines sequence within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineStrip2 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineStrip2 dst points1 points2 color =
+  let _ =
+    imageDrawLineStrip2Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line_strip_3" imageDrawLineStrip3Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineStrip` with 3 points: Draw a lines sequence within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineStrip3 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineStrip3 dst points1 points2 points3 color =
+  let _ =
+    imageDrawLineStrip3Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line_strip_4" imageDrawLineStrip4Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineStrip` with 4 points: Draw a lines sequence within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineStrip4 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineStrip4 dst points1 points2 points3 points4 color =
+  let _ =
+    imageDrawLineStrip4Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line_strip_5" imageDrawLineStrip5Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineStrip` with 5 points: Draw a lines sequence within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineStrip5 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineStrip5 dst points1 points2 points3 points4 points5 color =
+  let _ =
+    imageDrawLineStrip5Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line_strip_6" imageDrawLineStrip6Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineStrip` with 6 points: Draw a lines sequence within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineStrip6 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineStrip6 dst points1 points2 points3 points4 points5 points6 color =
+  let _ =
+    imageDrawLineStrip6Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line_strip_7" imageDrawLineStrip7Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineStrip` with 7 points: Draw a lines sequence within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineStrip7 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineStrip7 dst points1 points2 points3 points4 points5 points6 points7 color =
+  let _ =
+    imageDrawLineStrip7Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line_strip_8" imageDrawLineStrip8Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineStrip` with 8 points: Draw a lines sequence within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineStrip8 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineStrip8 dst points1 points2 points3 points4 points5 points6 points7 points8 color =
+  let _ =
+    imageDrawLineStrip8Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_fan_3" imageDrawTriangleFan3Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleFan` with 3 points: Draw a triangle fan defined by points within an image (first vertex is the center).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleFan3 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleFan3 dst points1 points2 points3 color =
+  let _ =
+    imageDrawTriangleFan3Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_fan_4" imageDrawTriangleFan4Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleFan` with 4 points: Draw a triangle fan defined by points within an image (first vertex is the center).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleFan4 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleFan4 dst points1 points2 points3 points4 color =
+  let _ =
+    imageDrawTriangleFan4Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_fan_5" imageDrawTriangleFan5Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleFan` with 5 points: Draw a triangle fan defined by points within an image (first vertex is the center).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleFan5 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleFan5 dst points1 points2 points3 points4 points5 color =
+  let _ =
+    imageDrawTriangleFan5Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_fan_6" imageDrawTriangleFan6Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleFan` with 6 points: Draw a triangle fan defined by points within an image (first vertex is the center).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleFan6 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleFan6 dst points1 points2 points3 points4 points5 points6 color =
+  let _ =
+    imageDrawTriangleFan6Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_fan_7" imageDrawTriangleFan7Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleFan` with 7 points: Draw a triangle fan defined by points within an image (first vertex is the center).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleFan7 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleFan7 dst points1 points2 points3 points4 points5 points6 points7 color =
+  let _ =
+    imageDrawTriangleFan7Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_fan_8" imageDrawTriangleFan8Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleFan` with 8 points: Draw a triangle fan defined by points within an image (first vertex is the center).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleFan8 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleFan8 dst points1 points2 points3 points4 points5 points6 points7 points8 color =
+  let _ =
+    imageDrawTriangleFan8Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_strip_3" imageDrawTriangleStrip3Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleStrip` with 3 points: Draw a triangle strip defined by points within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleStrip3 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleStrip3 dst points1 points2 points3 color =
+  let _ =
+    imageDrawTriangleStrip3Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_strip_4" imageDrawTriangleStrip4Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleStrip` with 4 points: Draw a triangle strip defined by points within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleStrip4 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleStrip4 dst points1 points2 points3 points4 color =
+  let _ =
+    imageDrawTriangleStrip4Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_strip_5" imageDrawTriangleStrip5Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleStrip` with 5 points: Draw a triangle strip defined by points within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleStrip5 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleStrip5 dst points1 points2 points3 points4 points5 color =
+  let _ =
+    imageDrawTriangleStrip5Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_strip_6" imageDrawTriangleStrip6Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleStrip` with 6 points: Draw a triangle strip defined by points within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleStrip6 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleStrip6 dst points1 points2 points3 points4 points5 points6 color =
+  let _ =
+    imageDrawTriangleStrip6Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_strip_7" imageDrawTriangleStrip7Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleStrip` with 7 points: Draw a triangle strip defined by points within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleStrip7 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleStrip7 dst points1 points2 points3 points4 points5 points6 points7 color =
+  let _ =
+    imageDrawTriangleStrip7Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_strip_8" imageDrawTriangleStrip8Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleStrip` with 8 points: Draw a triangle strip defined by points within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleStrip8 : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleStrip8 dst points1 points2 points3 points4 points5 points6 points7 points8 color =
+  let _ =
+    imageDrawTriangleStrip8Raw dst.data dst.width dst.height dst.mipmaps dst.format points1.x points1.y points2.x points2.y points3.x points3.y points4.x points4.y points5.x points5.y points6.x points6.y points7.x points7.y points8.x points8.y (Color.rgba color)
+  Slots.readImage ()
+
 foreign "fai_rl_image_draw_rectangle" imageDrawRectangleRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
 
 /// raylib's `ImageDrawRectangle`: Draw rectangle within an image.

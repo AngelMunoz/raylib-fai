@@ -54,7 +54,7 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 305 entries, in file order.
+// The committed allowlist's 318 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
@@ -79,6 +79,7 @@ let expectedCommitted = [
   "MinimizeWindow window",
   "RestoreWindow window",
   "SetWindowIcon window",
+  "SetWindowIcons window",
   "SetWindowTitle window",
   "SetWindowPosition window",
   "SetWindowMonitor window",
@@ -189,10 +190,13 @@ let expectedCommitted = [
   "DrawLineEx shapes",
   "DrawLineBezier shapes",
   "DrawLineDashed shapes",
+  "DrawLineStrip shapes",
   "DrawTriangle shapes",
   "DrawTriangleGradient shapes",
   "DrawTriangleLines shapes",
   "DrawTriangleLinesEx shapes",
+  "DrawTriangleFan shapes",
+  "DrawTriangleStrip shapes",
   "DrawRectangleV shapes",
   "DrawRectangleRec shapes",
   "DrawRectanglePro shapes",
@@ -229,6 +233,11 @@ let expectedCommitted = [
   "DrawSplineSegmentCatmullRom shapes",
   "DrawSplineSegmentBezierQuadratic shapes",
   "DrawSplineSegmentBezierCubic shapes",
+  "DrawSplineLinear shapes",
+  "DrawSplineBasis shapes",
+  "DrawSplineCatmullRom shapes",
+  "DrawSplineBezierQuadratic shapes",
+  "DrawSplineBezierCubic shapes",
   "GetSplinePointLinear shapes",
   "GetSplinePointBasis shapes",
   "GetSplinePointCatmullRom shapes",
@@ -241,6 +250,7 @@ let expectedCommitted = [
   "CheckCollisionPointRec shapes",
   "CheckCollisionPointCircle shapes",
   "CheckCollisionPointTriangle shapes",
+  "CheckCollisionPointPoly shapes",
   "CheckCollisionPointLine shapes",
   "GetCollisionRec shapes",
   "SetShapesTexture shapes",
@@ -342,6 +352,9 @@ let expectedCommitted = [
   "ImageDrawTriangle textures",
   "ImageDrawTriangleGradient textures",
   "ImageDrawTriangleLines textures",
+  "ImageDrawLineStrip textures",
+  "ImageDrawTriangleFan textures",
+  "ImageDrawTriangleStrip textures",
   "ImageDrawRectangle textures",
   "ImageDrawRectangleV textures",
   "ImageDrawRectangleRec textures",
@@ -364,7 +377,7 @@ let expectedCommitted = [
   "ImageText textures"
 ]
 
-// The committed overrides' 38 directives, in order.
+// The committed overrides' 107 directives, in order.
 expectedOverrides : List String
 let expectedOverrides = [
   "param IsKeyPressed key KeyboardKey",
@@ -404,7 +417,76 @@ let expectedOverrides = [
   "result GetGestureDetected Option Gesture",
   "result LoadImageAnim Record ImageAnim",
   "result CheckCollisionLines Record LineCrossing",
-  "param ImageFormat newFormat PixelFormat"
+  "param ImageFormat newFormat PixelFormat",
+  "variant SetWindowIcons 2",
+  "variant SetWindowIcons 3",
+  "variant SetWindowIcons 4",
+  "variant DrawLineStrip 2",
+  "variant DrawLineStrip 3",
+  "variant DrawLineStrip 4",
+  "variant DrawLineStrip 5",
+  "variant DrawLineStrip 6",
+  "variant DrawLineStrip 7",
+  "variant DrawLineStrip 8",
+  "variant DrawTriangleFan 3",
+  "variant DrawTriangleFan 4",
+  "variant DrawTriangleFan 5",
+  "variant DrawTriangleFan 6",
+  "variant DrawTriangleFan 7",
+  "variant DrawTriangleFan 8",
+  "variant DrawTriangleStrip 3",
+  "variant DrawTriangleStrip 4",
+  "variant DrawTriangleStrip 5",
+  "variant DrawTriangleStrip 6",
+  "variant DrawTriangleStrip 7",
+  "variant DrawTriangleStrip 8",
+  "variant DrawSplineLinear 2",
+  "variant DrawSplineLinear 3",
+  "variant DrawSplineLinear 4",
+  "variant DrawSplineLinear 5",
+  "variant DrawSplineLinear 6",
+  "variant DrawSplineLinear 7",
+  "variant DrawSplineLinear 8",
+  "variant DrawSplineBasis 4",
+  "variant DrawSplineBasis 5",
+  "variant DrawSplineBasis 6",
+  "variant DrawSplineBasis 7",
+  "variant DrawSplineBasis 8",
+  "variant DrawSplineCatmullRom 4",
+  "variant DrawSplineCatmullRom 5",
+  "variant DrawSplineCatmullRom 6",
+  "variant DrawSplineCatmullRom 7",
+  "variant DrawSplineCatmullRom 8",
+  "variant DrawSplineBezierQuadratic 3",
+  "variant DrawSplineBezierQuadratic 5",
+  "variant DrawSplineBezierQuadratic 7",
+  "variant DrawSplineBezierCubic 4",
+  "variant DrawSplineBezierCubic 7",
+  "variant CheckCollisionPointPoly 3",
+  "variant CheckCollisionPointPoly 4",
+  "variant CheckCollisionPointPoly 5",
+  "variant CheckCollisionPointPoly 6",
+  "variant CheckCollisionPointPoly 7",
+  "variant CheckCollisionPointPoly 8",
+  "variant ImageDrawLineStrip 2",
+  "variant ImageDrawLineStrip 3",
+  "variant ImageDrawLineStrip 4",
+  "variant ImageDrawLineStrip 5",
+  "variant ImageDrawLineStrip 6",
+  "variant ImageDrawLineStrip 7",
+  "variant ImageDrawLineStrip 8",
+  "variant ImageDrawTriangleFan 3",
+  "variant ImageDrawTriangleFan 4",
+  "variant ImageDrawTriangleFan 5",
+  "variant ImageDrawTriangleFan 6",
+  "variant ImageDrawTriangleFan 7",
+  "variant ImageDrawTriangleFan 8",
+  "variant ImageDrawTriangleStrip 3",
+  "variant ImageDrawTriangleStrip 4",
+  "variant ImageDrawTriangleStrip 5",
+  "variant ImageDrawTriangleStrip 6",
+  "variant ImageDrawTriangleStrip 7",
+  "variant ImageDrawTriangleStrip 8"
 ]
 
 let case001 ctx =
@@ -474,6 +556,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the five directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 305 entries in order" case004,
-  Test.test "the committed overrides parse to their 38 directives in order" case005
+  Test.test "the committed allowlist parses to its 318 entries in order" case004,
+  Test.test "the committed overrides parse to their 107 directives in order" case005
 ]

@@ -53,8 +53,13 @@ let windowScene r =
   let _ = r.raylib.clearWindowState Config.windowResizable
   let cleared = r.raylib.isWindowState Config.windowResizable
   let icon = r.raylib.genImageColor 16 16 Color.blue
+  let big = r.raylib.genImageColor 32 32 Color.green
   let _ = r.raylib.setWindowIcon icon
+  let _ = r.raylib.setWindowIcons2 icon big
+  let _ = r.raylib.setWindowIcons3 icon big icon
+  let _ = r.raylib.setWindowIcons4 icon big icon big
   let _ = r.raylib.unloadImage icon
+  let _ = r.raylib.unloadImage big
   let _ = r.raylib.setWindowTitle "raylib-fai gallery, retitled"
   let _ = r.raylib.setWindowPosition 40 30
   let placed = r.raylib.getWindowPosition ()
@@ -997,6 +1002,278 @@ let unloadAll r images =
     let _ = r.raylib.unloadImage image
     unloadAll r rest
 
+// The polygon collision for every size its variant takes. Twelve points on
+// a circle of radius 10 around the origin make a convex polygon of each
+// size, and each holds the origin and not the point at twice the radius. A
+// pentagon with a notch, walked up its left side, over the notch, down to
+// its right corner and around the top, tells that the points arrive in the
+// order given: a convex hull would hold the notch too.
+polygonScene : AppRuntime -> List Check / { Raylib.Graphics }
+let polygonScene r =
+  let center = { x = 0.0, y = 0.0 }
+  let far = { x = 20.0, y = 0.0 }
+  let p0 = { x = 10.0, y = 0.0 }
+  let p1 = { x = 8.66, y = 5.0 }
+  let p2 = { x = 5.0, y = 8.66 }
+  let p3 = { x = 0.0, y = 10.0 }
+  let p4 = { x = -5.0, y = 8.66 }
+  let p5 = { x = -8.66, y = 5.0 }
+  let p6 = { x = -10.0, y = 0.0 }
+  let p7 = { x = -8.66, y = -5.0 }
+  let p8 = { x = -5.0, y = -8.66 }
+  let p9 = { x = 0.0, y = -10.0 }
+  let p10 = { x = 5.0, y = -8.66 }
+  let p11 = { x = 8.66, y = -5.0 }
+  let left = { x = -10.0, y = -10.0 }
+  let notch = { x = 0.0, y = -5.0 }
+  let right = { x = 10.0, y = -10.0 }
+  let topRight = { x = 10.0, y = 10.0 }
+  let topLeft = { x = -10.0, y = 10.0 }
+  let inTheNotch = { x = 0.0, y = -8.0 }
+  let besideTheNotch = { x = 8.0, y = -8.0 }
+  [
+    passed "checkCollisionPointPoly3 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly3 center p0 p4 p8 && not (r.raylib.checkCollisionPointPoly3 far p0 p4 p8)),
+    passed "checkCollisionPointPoly4 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly4 center p0 p3 p6 p9 && not (r.raylib.checkCollisionPointPoly4 far p0 p3 p6 p9)),
+    passed "checkCollisionPointPoly5 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly5 center p0 p2 p4 p7 p10 && not (r.raylib.checkCollisionPointPoly5 far p0 p2 p4 p7 p10)),
+    passed "checkCollisionPointPoly6 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly6 center p0 p2 p4 p6 p8 p10 && not (r.raylib.checkCollisionPointPoly6 far p0 p2 p4 p6 p8 p10)),
+    passed "checkCollisionPointPoly7 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly7 center p0 p2 p4 p5 p7 p9 p11 && not (r.raylib.checkCollisionPointPoly7 far p0 p2 p4 p5 p7 p9 p11)),
+    passed "checkCollisionPointPoly8 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly8 center p0 p1 p3 p4 p6 p7 p9 p11 && not (r.raylib.checkCollisionPointPoly8 far p0 p1 p3 p4 p6 p7 p9 p11)),
+    passed "a polygon keeps the order of its points: a notch is outside" (r.raylib.checkCollisionPointPoly5 center left notch right topRight topLeft && not (r.raylib.checkCollisionPointPoly5 inTheNotch left notch right topRight topLeft) && r.raylib.checkCollisionPointPoly5 besideTheNotch left notch right topRight topLeft)
+  ]
+
+// The strips, fans and triangle strips drawn into an image, every size
+// its variant takes, each on the same white image with the four corners
+// for points. A line strip walks the square and starts at its first
+// corner; a fan and a strip fill their first triangle, and with more
+// points the square. The image drawn on is left as it was.
+imageVariantScene : AppRuntime -> List Check / { Raylib.Graphics }
+let imageVariantScene r =
+  let paper = r.raylib.genImageColor 8 8 Color.white
+  let c0 = { x = 0.0, y = 0.0 }
+  let c1 = { x = 7.0, y = 0.0 }
+  let c2 = { x = 7.0, y = 7.0 }
+  let c3 = { x = 0.0, y = 7.0 }
+  let mid = { x = 3.0, y = 3.0 }
+  let line2 = r.raylib.imageDrawLineStrip2 paper c0 c1 Color.blue
+  let line3 = r.raylib.imageDrawLineStrip3 paper c0 c1 c2 Color.blue
+  let line4 = r.raylib.imageDrawLineStrip4 paper c0 c1 c2 c3 Color.blue
+  let line5 = r.raylib.imageDrawLineStrip5 paper c0 c1 c2 c3 c0 Color.blue
+  let line6 = r.raylib.imageDrawLineStrip6 paper c0 c1 c2 c3 c0 c1 Color.blue
+  let line7 = r.raylib.imageDrawLineStrip7 paper c0 c1 c2 c3 c0 c1 c2 Color.blue
+  let line8 = r.raylib.imageDrawLineStrip8 paper c0 c1 c2 c3 c0 c1 c2 c3 Color.blue
+  let fan3 = r.raylib.imageDrawTriangleFan3 paper mid c0 c1 Color.red
+  let fan4 = r.raylib.imageDrawTriangleFan4 paper mid c0 c1 c2 Color.red
+  let fan5 = r.raylib.imageDrawTriangleFan5 paper mid c0 c1 c2 c3 Color.red
+  let fan6 = r.raylib.imageDrawTriangleFan6 paper mid c0 c1 c2 c3 c0 Color.red
+  let fan7 = r.raylib.imageDrawTriangleFan7 paper mid c0 c1 c2 c3 c0 c1 Color.red
+  let fan8 = r.raylib.imageDrawTriangleFan8 paper mid c0 c1 c2 c3 c0 c1 c2 Color.red
+  let strip3 = r.raylib.imageDrawTriangleStrip3 paper c0 c3 c1 Color.red
+  let strip4 = r.raylib.imageDrawTriangleStrip4 paper c0 c3 c1 c2 Color.red
+  let strip5 = r.raylib.imageDrawTriangleStrip5 paper c0 c3 c1 c2 c0 Color.red
+  let strip6 = r.raylib.imageDrawTriangleStrip6 paper c0 c3 c1 c2 c0 c3 Color.red
+  let strip7 = r.raylib.imageDrawTriangleStrip7 paper c0 c3 c1 c2 c0 c3 c1 Color.red
+  let strip8 = r.raylib.imageDrawTriangleStrip8 paper c0 c3 c1 c2 c0 c3 c1 c2 Color.red
+  let line200 = pixel r line2 0 0
+  let line300 = pixel r line3 0 0
+  let line400 = pixel r line4 0 0
+  let line500 = pixel r line5 0 0
+  let line600 = pixel r line6 0 0
+  let line700 = pixel r line7 0 0
+  let line800 = pixel r line8 0 0
+  let fan31 = pixel r fan3 3 1
+  let fan41 = pixel r fan4 3 1
+  let fan51 = pixel r fan5 3 1
+  let fan61 = pixel r fan6 3 1
+  let fan71 = pixel r fan7 3 1
+  let fan81 = pixel r fan8 3 1
+  let fan3Left = pixel r fan3 0 4
+  let fan6Left = pixel r fan6 0 4
+  let strip31 = pixel r strip3 1 1
+  let strip41 = pixel r strip4 1 1
+  let strip51 = pixel r strip5 1 1
+  let strip61 = pixel r strip6 1 1
+  let strip71 = pixel r strip7 1 1
+  let strip81 = pixel r strip8 1 1
+  let strip3Far = pixel r strip3 6 6
+  let strip4Far = pixel r strip4 6 6
+  let paper00 = pixel r paper 0 0
+  let _ = unloadAll r [
+    paper,
+    line2,
+    line3,
+    line4,
+    line5,
+    line6,
+    line7,
+    line8,
+    fan3,
+    fan4,
+    fan5,
+    fan6,
+    fan7,
+    fan8,
+    strip3,
+    strip4,
+    strip5,
+    strip6,
+    strip7,
+    strip8
+  ]
+  [
+    passed "imageDrawLineStrip2 starts at its first corner" (line200 = 0x0079F1FF),
+    passed "imageDrawLineStrip3 starts at its first corner" (line300 = 0x0079F1FF),
+    passed "imageDrawLineStrip4 starts at its first corner" (line400 = 0x0079F1FF),
+    passed "imageDrawLineStrip5 starts at its first corner" (line500 = 0x0079F1FF),
+    passed "imageDrawLineStrip6 starts at its first corner" (line600 = 0x0079F1FF),
+    passed "imageDrawLineStrip7 starts at its first corner" (line700 = 0x0079F1FF),
+    passed "imageDrawLineStrip8 starts at its first corner" (line800 = 0x0079F1FF),
+    passed "imageDrawTriangleFan3 fills its first triangle" (fan31 = 0xE62937FF),
+    passed "imageDrawTriangleFan4 fills its first triangle" (fan41 = 0xE62937FF),
+    passed "imageDrawTriangleFan5 fills its first triangle" (fan51 = 0xE62937FF),
+    passed "imageDrawTriangleFan6 fills its first triangle" (fan61 = 0xE62937FF),
+    passed "imageDrawTriangleFan7 fills its first triangle" (fan71 = 0xE62937FF),
+    passed "imageDrawTriangleFan8 fills its first triangle" (fan81 = 0xE62937FF),
+    passed "imageDrawTriangleFan3 draws one triangle and no more" (fan3Left = 0xFFFFFFFF),
+    passed "imageDrawTriangleFan6 closes around the square" (fan6Left = 0xE62937FF),
+    passed "imageDrawTriangleStrip3 fills its first triangle" (strip31 = 0xE62937FF),
+    passed "imageDrawTriangleStrip4 fills its first triangle" (strip41 = 0xE62937FF),
+    passed "imageDrawTriangleStrip5 fills its first triangle" (strip51 = 0xE62937FF),
+    passed "imageDrawTriangleStrip6 fills its first triangle" (strip61 = 0xE62937FF),
+    passed "imageDrawTriangleStrip7 fills its first triangle" (strip71 = 0xE62937FF),
+    passed "imageDrawTriangleStrip8 fills its first triangle" (strip81 = 0xE62937FF),
+    passed "imageDrawTriangleStrip3 draws one triangle and no more" (strip3Far = 0xFFFFFFFF),
+    passed "imageDrawTriangleStrip4 fills the square" (strip4Far = 0xE62937FF),
+    passed "the image every strip was drawn on is left as it was" (paper00 = 0xFFFFFFFF)
+  ]
+
+// A placer of the points of one cell of the frame: `within x0 y0` is
+// a function from an offset to the point at that offset from (x0, y0).
+within : Float -> Float -> Float -> Float -> Vector2.Vector2
+let within x0 y0 dx dy = { x = x0 + dx, y = y0 + dy }
+
+// The fixed-size variants of the pointer-array draws, in the free band
+// at the right of the frame: every size of every strip, fan and spline,
+// five to a row, each a zigzag across its cell.
+drawVariants : AppRuntime -> Unit / { Raylib.Graphics }
+let drawVariants r =
+  let c0 = within 380.0 180.0
+  let _ = r.raylib.drawLineStrip2 (c0 0.0 0.0) (c0 40.0 6.0) Color.gray
+  let c1 = within 428.0 180.0
+  let _ = r.raylib.drawLineStrip3 (c1 0.0 0.0) (c1 20.0 6.0) (c1 40.0 0.0) Color.gray
+  let c2 = within 476.0 180.0
+  let _ = r.raylib.drawLineStrip4 (c2 0.0 0.0) (c2 13.0 6.0) (c2 27.0 0.0) (c2 40.0 6.0) Color.gray
+  let c3 = within 524.0 180.0
+  let _ =
+    r.raylib.drawLineStrip5 (c3 0.0 0.0) (c3 10.0 6.0) (c3 20.0 0.0) (c3 30.0 6.0) (c3 40.0 0.0) Color.gray
+  let c4 = within 572.0 180.0
+  let _ =
+    r.raylib.drawLineStrip6 (c4 0.0 0.0) (c4 8.0 6.0) (c4 16.0 0.0) (c4 24.0 6.0) (c4 32.0 0.0) (c4 40.0 6.0) Color.gray
+  let c5 = within 380.0 192.0
+  let _ =
+    r.raylib.drawLineStrip7 (c5 0.0 0.0) (c5 7.0 6.0) (c5 13.0 0.0) (c5 20.0 6.0) (c5 27.0 0.0) (c5 33.0 6.0) (c5 40.0 0.0) Color.gray
+  let c6 = within 428.0 192.0
+  let _ =
+    r.raylib.drawLineStrip8 (c6 0.0 0.0) (c6 6.0 6.0) (c6 11.0 0.0) (c6 17.0 6.0) (c6 23.0 0.0) (c6 29.0 6.0) (c6 34.0 0.0) (c6 40.0 6.0) Color.gray
+  let c7 = within 476.0 192.0
+  let _ = r.raylib.drawTriangleFan3 (c7 0.0 0.0) (c7 20.0 6.0) (c7 40.0 0.0) Color.gray
+  let c8 = within 524.0 192.0
+  let _ =
+    r.raylib.drawTriangleFan4 (c8 0.0 0.0) (c8 13.0 6.0) (c8 27.0 0.0) (c8 40.0 6.0) Color.gray
+  let c9 = within 572.0 192.0
+  let _ =
+    r.raylib.drawTriangleFan5 (c9 0.0 0.0) (c9 10.0 6.0) (c9 20.0 0.0) (c9 30.0 6.0) (c9 40.0 0.0) Color.gray
+  let c10 = within 380.0 204.0
+  let _ =
+    r.raylib.drawTriangleFan6 (c10 0.0 0.0) (c10 8.0 6.0) (c10 16.0 0.0) (c10 24.0 6.0) (c10 32.0 0.0) (c10 40.0 6.0) Color.gray
+  let c11 = within 428.0 204.0
+  let _ =
+    r.raylib.drawTriangleFan7 (c11 0.0 0.0) (c11 7.0 6.0) (c11 13.0 0.0) (c11 20.0 6.0) (c11 27.0 0.0) (c11 33.0 6.0) (c11 40.0 0.0) Color.gray
+  let c12 = within 476.0 204.0
+  let _ =
+    r.raylib.drawTriangleFan8 (c12 0.0 0.0) (c12 6.0 6.0) (c12 11.0 0.0) (c12 17.0 6.0) (c12 23.0 0.0) (c12 29.0 6.0) (c12 34.0 0.0) (c12 40.0 6.0) Color.gray
+  let c13 = within 524.0 204.0
+  let _ = r.raylib.drawTriangleStrip3 (c13 0.0 0.0) (c13 20.0 6.0) (c13 40.0 0.0) Color.gray
+  let c14 = within 572.0 204.0
+  let _ =
+    r.raylib.drawTriangleStrip4 (c14 0.0 0.0) (c14 13.0 6.0) (c14 27.0 0.0) (c14 40.0 6.0) Color.gray
+  let c15 = within 380.0 216.0
+  let _ =
+    r.raylib.drawTriangleStrip5 (c15 0.0 0.0) (c15 10.0 6.0) (c15 20.0 0.0) (c15 30.0 6.0) (c15 40.0 0.0) Color.gray
+  let c16 = within 428.0 216.0
+  let _ =
+    r.raylib.drawTriangleStrip6 (c16 0.0 0.0) (c16 8.0 6.0) (c16 16.0 0.0) (c16 24.0 6.0) (c16 32.0 0.0) (c16 40.0 6.0) Color.gray
+  let c17 = within 476.0 216.0
+  let _ =
+    r.raylib.drawTriangleStrip7 (c17 0.0 0.0) (c17 7.0 6.0) (c17 13.0 0.0) (c17 20.0 6.0) (c17 27.0 0.0) (c17 33.0 6.0) (c17 40.0 0.0) Color.gray
+  let c18 = within 524.0 216.0
+  let _ =
+    r.raylib.drawTriangleStrip8 (c18 0.0 0.0) (c18 6.0 6.0) (c18 11.0 0.0) (c18 17.0 6.0) (c18 23.0 0.0) (c18 29.0 6.0) (c18 34.0 0.0) (c18 40.0 6.0) Color.gray
+  let c19 = within 572.0 216.0
+  let _ = r.raylib.drawSplineLinear2 (c19 0.0 0.0) (c19 40.0 6.0) 1.0 Color.gray
+  let c20 = within 380.0 228.0
+  let _ = r.raylib.drawSplineLinear3 (c20 0.0 0.0) (c20 20.0 6.0) (c20 40.0 0.0) 1.0 Color.gray
+  let c21 = within 428.0 228.0
+  let _ =
+    r.raylib.drawSplineLinear4 (c21 0.0 0.0) (c21 13.0 6.0) (c21 27.0 0.0) (c21 40.0 6.0) 1.0 Color.gray
+  let c22 = within 476.0 228.0
+  let _ =
+    r.raylib.drawSplineLinear5 (c22 0.0 0.0) (c22 10.0 6.0) (c22 20.0 0.0) (c22 30.0 6.0) (c22 40.0 0.0) 1.0 Color.gray
+  let c23 = within 524.0 228.0
+  let _ =
+    r.raylib.drawSplineLinear6 (c23 0.0 0.0) (c23 8.0 6.0) (c23 16.0 0.0) (c23 24.0 6.0) (c23 32.0 0.0) (c23 40.0 6.0) 1.0 Color.gray
+  let c24 = within 572.0 228.0
+  let _ =
+    r.raylib.drawSplineLinear7 (c24 0.0 0.0) (c24 7.0 6.0) (c24 13.0 0.0) (c24 20.0 6.0) (c24 27.0 0.0) (c24 33.0 6.0) (c24 40.0 0.0) 1.0 Color.gray
+  let c25 = within 380.0 240.0
+  let _ =
+    r.raylib.drawSplineLinear8 (c25 0.0 0.0) (c25 6.0 6.0) (c25 11.0 0.0) (c25 17.0 6.0) (c25 23.0 0.0) (c25 29.0 6.0) (c25 34.0 0.0) (c25 40.0 6.0) 1.0 Color.gray
+  let c26 = within 428.0 240.0
+  let _ =
+    r.raylib.drawSplineBasis4 (c26 0.0 0.0) (c26 13.0 6.0) (c26 27.0 0.0) (c26 40.0 6.0) 1.0 Color.gray
+  let c27 = within 476.0 240.0
+  let _ =
+    r.raylib.drawSplineBasis5 (c27 0.0 0.0) (c27 10.0 6.0) (c27 20.0 0.0) (c27 30.0 6.0) (c27 40.0 0.0) 1.0 Color.gray
+  let c28 = within 524.0 240.0
+  let _ =
+    r.raylib.drawSplineBasis6 (c28 0.0 0.0) (c28 8.0 6.0) (c28 16.0 0.0) (c28 24.0 6.0) (c28 32.0 0.0) (c28 40.0 6.0) 1.0 Color.gray
+  let c29 = within 572.0 240.0
+  let _ =
+    r.raylib.drawSplineBasis7 (c29 0.0 0.0) (c29 7.0 6.0) (c29 13.0 0.0) (c29 20.0 6.0) (c29 27.0 0.0) (c29 33.0 6.0) (c29 40.0 0.0) 1.0 Color.gray
+  let c30 = within 380.0 252.0
+  let _ =
+    r.raylib.drawSplineBasis8 (c30 0.0 0.0) (c30 6.0 6.0) (c30 11.0 0.0) (c30 17.0 6.0) (c30 23.0 0.0) (c30 29.0 6.0) (c30 34.0 0.0) (c30 40.0 6.0) 1.0 Color.gray
+  let c31 = within 428.0 252.0
+  let _ =
+    r.raylib.drawSplineCatmullRom4 (c31 0.0 0.0) (c31 13.0 6.0) (c31 27.0 0.0) (c31 40.0 6.0) 1.0 Color.gray
+  let c32 = within 476.0 252.0
+  let _ =
+    r.raylib.drawSplineCatmullRom5 (c32 0.0 0.0) (c32 10.0 6.0) (c32 20.0 0.0) (c32 30.0 6.0) (c32 40.0 0.0) 1.0 Color.gray
+  let c33 = within 524.0 252.0
+  let _ =
+    r.raylib.drawSplineCatmullRom6 (c33 0.0 0.0) (c33 8.0 6.0) (c33 16.0 0.0) (c33 24.0 6.0) (c33 32.0 0.0) (c33 40.0 6.0) 1.0 Color.gray
+  let c34 = within 572.0 252.0
+  let _ =
+    r.raylib.drawSplineCatmullRom7 (c34 0.0 0.0) (c34 7.0 6.0) (c34 13.0 0.0) (c34 20.0 6.0) (c34 27.0 0.0) (c34 33.0 6.0) (c34 40.0 0.0) 1.0 Color.gray
+  let c35 = within 380.0 264.0
+  let _ =
+    r.raylib.drawSplineCatmullRom8 (c35 0.0 0.0) (c35 6.0 6.0) (c35 11.0 0.0) (c35 17.0 6.0) (c35 23.0 0.0) (c35 29.0 6.0) (c35 34.0 0.0) (c35 40.0 6.0) 1.0 Color.gray
+  let c36 = within 428.0 264.0
+  let _ =
+    r.raylib.drawSplineBezierQuadratic3 (c36 0.0 0.0) (c36 20.0 6.0) (c36 40.0 0.0) 1.0 Color.gray
+  let c37 = within 476.0 264.0
+  let _ =
+    r.raylib.drawSplineBezierQuadratic5 (c37 0.0 0.0) (c37 10.0 6.0) (c37 20.0 0.0) (c37 30.0 6.0) (c37 40.0 0.0) 1.0 Color.gray
+  let c38 = within 524.0 264.0
+  let _ =
+    r.raylib.drawSplineBezierQuadratic7 (c38 0.0 0.0) (c38 7.0 6.0) (c38 13.0 0.0) (c38 20.0 6.0) (c38 27.0 0.0) (c38 33.0 6.0) (c38 40.0 0.0) 1.0 Color.gray
+  let c39 = within 572.0 264.0
+  let _ =
+    r.raylib.drawSplineBezierCubic4 (c39 0.0 0.0) (c39 13.0 6.0) (c39 27.0 0.0) (c39 40.0 6.0) 1.0 Color.gray
+  let c40 = within 380.0 276.0
+  let _ =
+    r.raylib.drawSplineBezierCubic7 (c40 0.0 0.0) (c40 7.0 6.0) (c40 13.0 0.0) (c40 20.0 6.0) (c40 27.0 0.0) (c40 33.0 6.0) (c40 40.0 0.0) 1.0 Color.gray
+  ()
+
 // One frame that draws through every mode, shape, texture and text call. It
 // takes the render target, the texture and the font to draw with.
 draw : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Font.Font -> Unit / { Raylib.Graphics }
@@ -1015,6 +1292,7 @@ let draw r target texture font =
   let _ = r.raylib.endScissorMode ()
   let _ = r.raylib.beginMode2D camera
   let _ = drawShapes r
+  let _ = drawVariants r
   let _ = r.raylib.endMode2D ()
   let _ = r.raylib.drawRectangle 540 290 40 40 (Color.fade Color.red 0.5)
   let _ = r.raylib.drawRectangle 590 290 40 40 (Color.lerp Color.blue Color.magenta 0.5)
@@ -1298,6 +1576,8 @@ let main r =
   let transforms = imageTransformScene r
   let imageColors = imageColorScene r
   let imageDraws = imageDrawScene r
+  let polygons = polygonScene r
+  let imageVariants = imageVariantScene r
   let seventh = drawn r
   let eighth = lateScene r
   let _ = cleanup r
@@ -1318,6 +1598,8 @@ let main r =
     transforms,
     imageColors,
     imageDraws,
+    polygons,
+    imageVariants,
     seventh,
     eighth
   ])

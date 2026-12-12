@@ -255,6 +255,21 @@ FAI_RL_EXPORT void fai_rl_set_window_icon(int64_t image_data, int64_t image_widt
   SetWindowIcon(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format));
 }
 
+FAI_RL_EXPORT void fai_rl_set_window_icons_2(int64_t images_1_data, int64_t images_1_width, int64_t images_1_height, int64_t images_1_mipmaps, int64_t images_1_format, int64_t images_2_data, int64_t images_2_width, int64_t images_2_height, int64_t images_2_mipmaps, int64_t images_2_format) {
+  Image images[] = { fai_rl_image(images_1_data, images_1_width, images_1_height, images_1_mipmaps, images_1_format), fai_rl_image(images_2_data, images_2_width, images_2_height, images_2_mipmaps, images_2_format) };
+  SetWindowIcons(images, 2);
+}
+
+FAI_RL_EXPORT void fai_rl_set_window_icons_3(int64_t images_1_data, int64_t images_1_width, int64_t images_1_height, int64_t images_1_mipmaps, int64_t images_1_format, int64_t images_2_data, int64_t images_2_width, int64_t images_2_height, int64_t images_2_mipmaps, int64_t images_2_format, int64_t images_3_data, int64_t images_3_width, int64_t images_3_height, int64_t images_3_mipmaps, int64_t images_3_format) {
+  Image images[] = { fai_rl_image(images_1_data, images_1_width, images_1_height, images_1_mipmaps, images_1_format), fai_rl_image(images_2_data, images_2_width, images_2_height, images_2_mipmaps, images_2_format), fai_rl_image(images_3_data, images_3_width, images_3_height, images_3_mipmaps, images_3_format) };
+  SetWindowIcons(images, 3);
+}
+
+FAI_RL_EXPORT void fai_rl_set_window_icons_4(int64_t images_1_data, int64_t images_1_width, int64_t images_1_height, int64_t images_1_mipmaps, int64_t images_1_format, int64_t images_2_data, int64_t images_2_width, int64_t images_2_height, int64_t images_2_mipmaps, int64_t images_2_format, int64_t images_3_data, int64_t images_3_width, int64_t images_3_height, int64_t images_3_mipmaps, int64_t images_3_format, int64_t images_4_data, int64_t images_4_width, int64_t images_4_height, int64_t images_4_mipmaps, int64_t images_4_format) {
+  Image images[] = { fai_rl_image(images_1_data, images_1_width, images_1_height, images_1_mipmaps, images_1_format), fai_rl_image(images_2_data, images_2_width, images_2_height, images_2_mipmaps, images_2_format), fai_rl_image(images_3_data, images_3_width, images_3_height, images_3_mipmaps, images_3_format), fai_rl_image(images_4_data, images_4_width, images_4_height, images_4_mipmaps, images_4_format) };
+  SetWindowIcons(images, 4);
+}
+
 FAI_RL_EXPORT void fai_rl_set_window_title(const char *title, int64_t title_len) {
   fai_rl_text t;
   fai_rl_text_init(&t, title, title_len);
@@ -540,6 +555,41 @@ FAI_RL_EXPORT void fai_rl_draw_line_dashed(double start_pos_x, double start_pos_
   DrawLineDashed(fai_rl_vector2(start_pos_x, start_pos_y), fai_rl_vector2(end_pos_x, end_pos_y), (int)dash_size, (int)space_size, fai_rl_color(color));
 }
 
+FAI_RL_EXPORT void fai_rl_draw_line_strip_2(double points_1_x, double points_1_y, double points_2_x, double points_2_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y) };
+  DrawLineStrip(points, 2, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_strip_3(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  DrawLineStrip(points, 3, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_strip_4(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  DrawLineStrip(points, 4, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_strip_5(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  DrawLineStrip(points, 5, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_strip_6(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  DrawLineStrip(points, 6, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_strip_7(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  DrawLineStrip(points, 7, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_line_strip_8(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  DrawLineStrip(points, 8, fai_rl_color(color));
+}
+
 FAI_RL_EXPORT void fai_rl_draw_triangle(double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, int64_t color) {
   DrawTriangle(fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(color));
 }
@@ -554,6 +604,66 @@ FAI_RL_EXPORT void fai_rl_draw_triangle_lines(double v1_x, double v1_y, double v
 
 FAI_RL_EXPORT void fai_rl_draw_triangle_lines_ex(double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, double thick, int64_t color) {
   DrawTriangleLinesEx(fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_fan_3(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  DrawTriangleFan(points, 3, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_fan_4(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  DrawTriangleFan(points, 4, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_fan_5(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  DrawTriangleFan(points, 5, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_fan_6(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  DrawTriangleFan(points, 6, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_fan_7(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  DrawTriangleFan(points, 7, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_fan_8(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  DrawTriangleFan(points, 8, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_strip_3(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  DrawTriangleStrip(points, 3, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_strip_4(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  DrawTriangleStrip(points, 4, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_strip_5(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  DrawTriangleStrip(points, 5, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_strip_6(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  DrawTriangleStrip(points, 6, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_strip_7(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  DrawTriangleStrip(points, 7, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_triangle_strip_8(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  DrawTriangleStrip(points, 8, fai_rl_color(color));
 }
 
 FAI_RL_EXPORT void fai_rl_draw_rectangle_v(double position_x, double position_y, double size_x, double size_y, int64_t color) {
@@ -700,6 +810,116 @@ FAI_RL_EXPORT void fai_rl_draw_spline_segment_bezier_cubic(double p1_x, double p
   DrawSplineSegmentBezierCubic(fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(c2_x, c2_y), fai_rl_vector2(c3_x, c3_y), fai_rl_vector2(p4_x, p4_y), (float)thick, fai_rl_color(color));
 }
 
+FAI_RL_EXPORT void fai_rl_draw_spline_linear_2(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y) };
+  DrawSplineLinear(points, 2, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_linear_3(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  DrawSplineLinear(points, 3, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_linear_4(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  DrawSplineLinear(points, 4, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_linear_5(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  DrawSplineLinear(points, 5, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_linear_6(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  DrawSplineLinear(points, 6, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_linear_7(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  DrawSplineLinear(points, 7, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_linear_8(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  DrawSplineLinear(points, 8, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_basis_4(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  DrawSplineBasis(points, 4, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_basis_5(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  DrawSplineBasis(points, 5, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_basis_6(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  DrawSplineBasis(points, 6, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_basis_7(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  DrawSplineBasis(points, 7, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_basis_8(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  DrawSplineBasis(points, 8, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_catmull_rom_4(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  DrawSplineCatmullRom(points, 4, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_catmull_rom_5(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  DrawSplineCatmullRom(points, 5, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_catmull_rom_6(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  DrawSplineCatmullRom(points, 6, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_catmull_rom_7(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  DrawSplineCatmullRom(points, 7, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_catmull_rom_8(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  DrawSplineCatmullRom(points, 8, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_bezier_quadratic_3(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  DrawSplineBezierQuadratic(points, 3, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_bezier_quadratic_5(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  DrawSplineBezierQuadratic(points, 5, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_bezier_quadratic_7(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  DrawSplineBezierQuadratic(points, 7, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_bezier_cubic_4(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  DrawSplineBezierCubic(points, 4, (float)thick, fai_rl_color(color));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_spline_bezier_cubic_7(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double thick, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  DrawSplineBezierCubic(points, 7, (float)thick, fai_rl_color(color));
+}
+
 FAI_RL_EXPORT void fai_rl_get_spline_point_linear(double start_pos_x, double start_pos_y, double end_pos_x, double end_pos_y, double t) {
   fai_rl_last_Vector2 = GetSplinePointLinear(fai_rl_vector2(start_pos_x, start_pos_y), fai_rl_vector2(end_pos_x, end_pos_y), (float)t);
 }
@@ -746,6 +966,36 @@ FAI_RL_EXPORT int64_t fai_rl_check_collision_point_circle(double point_x, double
 
 FAI_RL_EXPORT int64_t fai_rl_check_collision_point_triangle(double point_x, double point_y, double p1_x, double p1_y, double p2_x, double p2_y, double p3_x, double p3_y) {
   return CheckCollisionPointTriangle(fai_rl_vector2(point_x, point_y), fai_rl_vector2(p1_x, p1_y), fai_rl_vector2(p2_x, p2_y), fai_rl_vector2(p3_x, p3_y)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_poly_3(double point_x, double point_y, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  return CheckCollisionPointPoly(fai_rl_vector2(point_x, point_y), points, 3) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_poly_4(double point_x, double point_y, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  return CheckCollisionPointPoly(fai_rl_vector2(point_x, point_y), points, 4) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_poly_5(double point_x, double point_y, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  return CheckCollisionPointPoly(fai_rl_vector2(point_x, point_y), points, 5) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_poly_6(double point_x, double point_y, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  return CheckCollisionPointPoly(fai_rl_vector2(point_x, point_y), points, 6) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_poly_7(double point_x, double point_y, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  return CheckCollisionPointPoly(fai_rl_vector2(point_x, point_y), points, 7) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_check_collision_point_poly_8(double point_x, double point_y, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  return CheckCollisionPointPoly(fai_rl_vector2(point_x, point_y), points, 8) ? 1 : 0;
 }
 
 FAI_RL_EXPORT int64_t fai_rl_check_collision_point_line(double point_x, double point_y, double p1_x, double p1_y, double p2_x, double p2_y, int64_t threshold) {
@@ -1191,6 +1441,158 @@ FAI_RL_EXPORT void fai_rl_image_draw_triangle_lines(int64_t dst_data, int64_t ds
   Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
   dst = fai_rl_copy_image(dst);
   ImageDrawTriangleLines(&dst, fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_strip_2(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y) };
+  ImageDrawLineStrip(&dst, points, 2, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_strip_3(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  ImageDrawLineStrip(&dst, points, 3, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_strip_4(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  ImageDrawLineStrip(&dst, points, 4, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_strip_5(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  ImageDrawLineStrip(&dst, points, 5, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_strip_6(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  ImageDrawLineStrip(&dst, points, 6, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_strip_7(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  ImageDrawLineStrip(&dst, points, 7, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_strip_8(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  ImageDrawLineStrip(&dst, points, 8, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_fan_3(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  ImageDrawTriangleFan(&dst, points, 3, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_fan_4(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  ImageDrawTriangleFan(&dst, points, 4, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_fan_5(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  ImageDrawTriangleFan(&dst, points, 5, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_fan_6(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  ImageDrawTriangleFan(&dst, points, 6, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_fan_7(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  ImageDrawTriangleFan(&dst, points, 7, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_fan_8(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  ImageDrawTriangleFan(&dst, points, 8, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_strip_3(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  ImageDrawTriangleStrip(&dst, points, 3, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_strip_4(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y) };
+  ImageDrawTriangleStrip(&dst, points, 4, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_strip_5(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y) };
+  ImageDrawTriangleStrip(&dst, points, 5, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_strip_6(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y) };
+  ImageDrawTriangleStrip(&dst, points, 6, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_strip_7(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y) };
+  ImageDrawTriangleStrip(&dst, points, 7, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_strip_8(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, double points_4_x, double points_4_y, double points_5_x, double points_5_y, double points_6_x, double points_6_y, double points_7_x, double points_7_y, double points_8_x, double points_8_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y), fai_rl_vector2(points_4_x, points_4_y), fai_rl_vector2(points_5_x, points_5_y), fai_rl_vector2(points_6_x, points_6_y), fai_rl_vector2(points_7_x, points_7_y), fai_rl_vector2(points_8_x, points_8_y) };
+  ImageDrawTriangleStrip(&dst, points, 8, fai_rl_color(color));
   fai_rl_last_Image = dst;
 }
 
