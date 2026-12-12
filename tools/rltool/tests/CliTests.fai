@@ -1,0 +1,88 @@
+module CliTests
+
+// The parser is pure, so every case renders its result to text and asserts
+// with `Expect.equal`.
+showOptions : Cli.GenOptions -> String
+let showOptions options =
+  let check = if options.check then "true" else "false"
+  "{ check = " ++ check ++ ", header = " ++ options.header ++ " }"
+
+showCommand : Cli.Command -> String
+let showCommand command =
+  match command with
+  | Cli.Gen options -> "gen " ++ showOptions options
+  | Cli.Header -> "header"
+  | Cli.Help -> "help"
+  | Cli.Version -> "version"
+
+showResult : Result Cli.Command String -> String
+let showResult result =
+  match result with
+  | Ok command -> "ok " ++ showCommand command
+  | Err message -> "error: " ++ message
+
+let case001 _ = Expect.all [
+  Expect.equal showResult (Ok Cli.Help) (Cli.parse []),
+  Expect.equal showResult (Ok Cli.Help) (Cli.parse ["help"]),
+  Expect.equal showResult (Ok Cli.Version) (Cli.parse ["version"])
+]
+
+let case002 _ = Expect.all [
+  Expect.equal showResult (Ok Cli.Header) (Cli.parse ["header"]),
+  Expect.equal showResult (Ok Cli.Header) (Cli.parse ["header", "--header", "x/raylib.h"])
+]
+
+let case003 _ =
+  Expect.equal showResult (Ok (Cli.Gen {
+    check = false,
+    header = Cli.defaultHeader
+  })) (Cli.parse ["gen"])
+
+let case004 _ = Expect.all [
+  Expect.equal showResult (Ok (Cli.Gen {
+    check = true,
+    header = Cli.defaultHeader
+  })) (Cli.parse ["gen", "--check"]),
+  Expect.equal showResult (Ok (Cli.Gen {
+    check = true,
+    header = Cli.defaultHeader
+  })) (Cli.parse ["gen", "--check", "--check"])
+]
+
+let case005 _ = Expect.all [
+  Expect.equal showResult (Ok (Cli.Gen {
+    check = false,
+    header = "x/raylib.h"
+  })) (Cli.parse ["gen", "--header", "x/raylib.h"]),
+  Expect.equal showResult (Ok (Cli.Gen {
+    check = true,
+    header = "x/raylib.h"
+  })) (Cli.parse ["gen", "--header", "x/raylib.h", "--check"])
+]
+
+let case006 _ = Expect.all [
+  Expect.equal showResult (Err "unknown command 'nonsense'") (Cli.parse ["nonsense"]),
+  Expect.equal showResult (Err "unknown option '--bogus'") (Cli.parse ["gen", "--bogus"]),
+  Expect.equal showResult (Err "unexpected argument 'extra'") (Cli.parse ["gen", "extra"]),
+  Expect.equal showResult (Err "--header needs a path") (Cli.parse ["gen", "--header"]),
+  Expect.equal showResult (Err "--header is given twice") (Cli.parse [
+    "gen",
+    "--header",
+    "a",
+    "--header",
+    "b"
+  ]),
+  Expect.equal showResult (Err "help takes no arguments") (Cli.parse ["help", "extra"]),
+  Expect.equal showResult (Err "version takes no arguments") (Cli.parse ["version", "extra"]),
+  Expect.equal showResult (Err "unknown option '--check'") (Cli.parse ["header", "--check"])
+]
+
+tests : Test.Suite Test.Context { }
+let tests = Test.describe "cli" [
+  Test.test "an empty argument list is help; help and version take no arguments" case001,
+  Test.test "header takes only its own --header option" case002,
+  Test.test "gen without options means no check and the default header" case003,
+  Test.test "gen accepts --check, once or repeated" case004,
+  Test.test "gen takes a --header path, alone or with --check" case005,
+  Test.test "usage errors name the offending word exactly" case006
+]

@@ -1,0 +1,33 @@
+module Host
+
+import errorhandling.Results as Results
+
+/// What a command may do to the outside world, as a record of functions over an
+/// effect row, so tests can supply fakes. Paths are `/`-separated and relative
+/// to the working directory, which is the repository root.
+public type Host 'e = {
+  fileExists : String -> Result Bool String / 'e,
+  print : String -> Unit / 'e,
+  printError : String -> Unit / 'e,
+  readFile : String -> Result String String / 'e,
+  removeFile : String -> Result Unit String / 'e,
+  writeFile : String -> String -> Result Unit String / 'e
+}
+
+/// The real host over the standard capabilities.
+public over : { console : Console, fs : FileSystem | _ } -> Host { Console, FileSystem }
+let over env = {
+  fileExists = fun p -> withNativePath p (fun path -> FileSystem.exists env.fs path),
+  print = fun s -> env.console.writeLine s,
+  printError = fun s -> env.console.writeError s,
+  readFile = fun p -> withNativePath p env.fs.readFile,
+  removeFile = fun p -> withNativePath p env.fs.removeFile,
+  writeFile = fun p text -> withNativePath p (fun path -> env.fs.writeFile path text)
+}
+
+// Run a FileSystem operation over a `/`-separated path, reporting a `Path.Error`
+// or a `FileSystem.Error` as text.
+withNativePath : String -> (Path.Path -> Result 'a FileSystem.Error / 'e) -> Result 'a String / 'e
+let withNativePath text operation =
+  Path.fromString text |> Results.mapError Path.errorToString |> Results.bind (fun path ->
+    Results.mapError FileSystem.errorToString (operation path))

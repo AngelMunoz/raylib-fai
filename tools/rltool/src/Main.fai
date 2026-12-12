@@ -1,0 +1,43 @@
+module Main
+
+import errorhandling.Results as Results
+
+// The entry of rltool. It parses the arguments, runs one command over the real
+// host and reports the outcome; the last stdout line says which.
+/// Extended runtime adding `ProcessHost.Process` for the native build steps.
+public type AppRuntime = {
+  concurrency : Concurrency,
+  console : Console,
+  env : Env,
+  fs : FileSystem,
+  process : ProcessHost.Process
+}
+
+public runtime : AppRuntime
+let runtime = {
+  concurrency = stdConcurrency,
+  console = stdConsole,
+  env = stdEnv,
+  fs = stdFs,
+  process = ProcessHost.native
+}
+
+// Report a command's outcome: every problem as one `error: …` line on stderr,
+// the `Ok` text on stdout, then exactly one final line saying which.
+report : Console -> Result String (List String) -> Unit / { Console }
+let report console result =
+  match result with
+  | Ok text ->
+    let _ = console.writeLine text
+    console.writeLine "ok"
+  | Err problems ->
+    let _ = List.foldl (fun _ problem -> console.writeError ("error: " ++ problem)) () problems
+    console.writeLine "failed"
+
+public main : AppRuntime -> Unit / { Console, Env, FileSystem }
+let main host =
+  let result =
+    Cli.parse (host.env.args ()) |> Results.mapError (fun problem -> [
+      problem
+    ]) |> Results.bind (fun command -> Commands.run (Host.over host) command)
+  report host.console result

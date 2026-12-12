@@ -14,6 +14,33 @@ path = "."
 [packages.source]
 path = "."
 
+[[packages]]
+id = "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81"
+version = "0.1.0"
+manifest-fingerprint = "blake3:321f46143d6be3c65bfd8e25dedc9b6b81357d1176dc200d91665f59bea146f9"
+checksum = "blake3:c144888cf796e2e9f330fce7ca9a5285f81297c092cae0ca70b4e625f0c833c7"
+released = true
+
+[packages.logical]
+git = "https://github.com/angelmunoz/fai-projects.git"
+subdir = "packages/errorhandling"
+
+[packages.source]
+git = "https://github.com/angelmunoz/fai-projects.git"
+subdir = "packages/errorhandling"
+rev = "sha1:b7a2c43bb8341bf4f7ae5d893231154d1c35b161"
+
+[[packages]]
+id = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+version = "0.1.0"
+manifest-fingerprint = "blake3:38c5f17543acbdd1e1b556a3ffa5dbae2d6087cc9cea0648599acf926fc74ea6"
+
+[packages.logical]
+path = "tools/rltool"
+
+[packages.source]
+path = "tools/rltool"
+
 [[graphs]]
 id = "g-4e36e76dfc3041739487f53516a68c4ad82b8cb87c1b78809a018602fc3dc09e"
 root = "."
@@ -24,3 +51,22 @@ packages = ["p-335a682b72fc420cc5372345419e0264b52fab677c2e0723f3a83fb9c38b9b22"
 edges = []
 branches = []
 resolved-with = "0.1.0"
+
+[[graphs]]
+id = "g-3b16f8523909282253577382dd49b7ff8151108e7b7539aabe3ecf19c7621266"
+root = "tools/rltool"
+target = "aarch64-pc-windows-msvc"
+root-package = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+input-fingerprint = "blake3:96aff91e2cd80078dae5dceccff2608a35f1c5d06f39a8cdba4a8b706320a181"
+packages = [
+    "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81",
+    "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3",
+]
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs.edges]]
+from = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+alias = "errorhandling"
+kind = "normal"
+to = "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81"

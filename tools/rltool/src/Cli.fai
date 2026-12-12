@@ -1,0 +1,81 @@
+module Cli
+
+import errorhandling.Results as Results
+
+// The command line, as data. Parsing is pure: the application's arguments go
+// in and one `Command` or one usage error comes out.
+/// A command the tool runs.
+public type Command =
+  | Gen GenOptions
+  | Header
+  | Help
+  | Version
+
+/// The options `gen` takes.
+public type GenOptions = { check : Bool, header : String }
+
+/// Where `raylib.h` is read when no `--header` is given.
+public defaultHeader : String
+let defaultHeader = "third-party/raylib/raylib.h"
+
+/// The usage text printed for `help`.
+public usage : String
+let usage = String.join "\n" [
+  "rltool - raylib-fai tooling",
+  "",
+  "usage: rltool <command> [options]",
+  "",
+  "commands:",
+  "  gen       regenerate the binding and the C shim from the vendored header",
+  "  header    summarize what the parser finds in raylib.h",
+  "  help      show this usage",
+  "  version   show the tool's version",
+  "",
+  "options:",
+  "  --check           gen writes nothing and fails when a generated file differs",
+  "  --header <path>   read raylib.h from path (default: third-party/raylib/raylib.h)"
+]
+
+/// Parse the application's arguments, without the program name.
+public parse : List String -> Result Command String
+let parse words =
+  match words with
+  | [] -> Ok Help
+  | "help" :: [] -> Ok Help
+  | "help" :: _ -> Err "help takes no arguments"
+  | "version" :: [] -> Ok Version
+  | "version" :: _ -> Err "version takes no arguments"
+  | "header" :: rest -> parseOptions false false None rest |> Results.map (fun _ -> Header)
+  | "gen" :: rest -> parseOptions true false None rest |> Results.map Gen
+  | command :: _ -> Err ("unknown command '" ++ command ++ "'")
+
+// A path may be any non-empty string.
+nonEmptyPath : String -> Option String
+let nonEmptyPath text = if text = "" then None else Some text
+
+// One tail-recursive pass over the words after the command. `allowCheck` says
+// whether `--check` is accepted here; `check` and `header` collect the options
+// seen so far. Both `header` and `gen` parse through this function.
+parseOptions : Bool -> Bool -> Option String -> List String -> Result GenOptions String
+let parseOptions allowCheck check header words =
+  match words with
+  | [] -> Ok { check = check, header = Option.withDefault defaultHeader header }
+  | "--check" :: rest ->
+    if allowCheck then parseOptions allowCheck true header rest else Err "unknown option '--check'"
+  | "--header" :: rest -> parseHeader allowCheck check header rest
+  | word :: _ ->
+    if String.take 2 word = "--" then
+      Err ("unknown option '" ++ word ++ "'")
+    else
+      Err ("unexpected argument '" ++ word ++ "'")
+
+// `--header` seen: the next word is its path, when there is one and it is not empty.
+parseHeader : Bool -> Bool -> Option String -> List String -> Result GenOptions String
+let parseHeader allowCheck check header rest =
+  let path = Option.andThen nonEmptyPath (List.head rest)
+  if Option.isNone path then
+    Err "--header needs a path"
+  else if Option.isSome header then
+    Err "--header is given twice"
+  else
+    parseOptions allowCheck check path (List.drop 1 rest)

@@ -1,0 +1,13 @@
+manifest-version = 1
+
+[package]
+name = "rltool"
+version = "0.1.0"
+publish = false
+fai-version = "^0.1.0"
+description = "raylib-fai tooling: generates the binding and builds the native artifacts"
+test-dir = "tests"
+
+# The binding package has no dependencies. The combinators belong to the tool.
+[dependencies]
+errorhandling = { git = "https://github.com/AngelMunoz/fai-projects.git", subdir = "packages/errorhandling", version = "^0.1.0" }

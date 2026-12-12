@@ -1,5 +1,10 @@
 manifest-version = 1
 
+# The repository root is the binding package and a workspace root. Its only
+# member is the tool package tools/rltool (SPEC.md, section 9).
+[workspace]
+members = ["tools/rltool"]
+
 [package]
 name = "raylib-fai"
 version = "0.1.0"

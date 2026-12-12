@@ -1,0 +1,12 @@
+module Commands
+
+// Run one command against the host. This phase implements `help` and `version`
+// and reports `header` and `gen` as not implemented yet.
+/// Run one command. `Ok` carries the text to print, `Err` every problem found.
+public run : Host.Host 'e -> Cli.Command -> Result String (List String) / 'e
+let run host command =
+  match command with
+  | Cli.Help -> Ok Cli.usage
+  | Cli.Version -> Ok "rltool 0.1.0"
+  | Cli.Header -> Err ["header is not implemented yet: it arrives with phase P3"]
+  | Cli.Gen _ -> Err ["gen is not implemented yet: it arrives with phase P4"]
