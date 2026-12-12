@@ -43,3 +43,248 @@ internal getMousePosition : Unit -> Vector2.Vector2 / { Raylib.Graphics }
 let getMousePosition u =
   let _ = getMousePositionRaw u
   Slots.readVector2 ()
+
+foreign "fai_rl_is_key_pressed_repeat" isKeyPressedRepeatRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsKeyPressedRepeat`: Check if key has been pressed again.
+internal isKeyPressedRepeat : Key.Key -> Bool / { Raylib.Graphics }
+let isKeyPressedRepeat key = isKeyPressedRepeatRaw (Key.toInt key)
+
+foreign "fai_rl_is_key_down" isKeyDownRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsKeyDown`: Check if key is being pressed.
+internal isKeyDown : Key.Key -> Bool / { Raylib.Graphics }
+let isKeyDown key = isKeyDownRaw (Key.toInt key)
+
+foreign "fai_rl_is_key_released" isKeyReleasedRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsKeyReleased`: Check if key has been released once.
+internal isKeyReleased : Key.Key -> Bool / { Raylib.Graphics }
+let isKeyReleased key = isKeyReleasedRaw (Key.toInt key)
+
+foreign "fai_rl_is_key_up" isKeyUpRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsKeyUp`: Check if key is NOT being pressed.
+internal isKeyUp : Key.Key -> Bool / { Raylib.Graphics }
+let isKeyUp key = isKeyUpRaw (Key.toInt key)
+
+foreign "fai_rl_get_key_name" getKeyNameRaw : Int -> String / { Raylib.Graphics }
+
+/// raylib's `GetKeyName`: Get name of a QWERTY key on the current keyboard layout (eg returns string 'q' for KEY_A on an AZERTY keyboard).
+internal getKeyName : Key.Key -> String / { Raylib.Graphics }
+let getKeyName key = getKeyNameRaw (Key.toInt key)
+
+foreign "fai_rl_is_gamepad_available" isGamepadAvailableRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsGamepadAvailable`: Check if gamepad is available.
+internal isGamepadAvailable : Int -> Bool / { Raylib.Graphics }
+let isGamepadAvailable gamepad = isGamepadAvailableRaw gamepad
+
+foreign "fai_rl_is_gamepad_button_pressed" isGamepadButtonPressedRaw : Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsGamepadButtonPressed`: Check if gamepad button has been pressed once.
+internal isGamepadButtonPressed : Int -> GamepadButton.GamepadButton -> Bool / { Raylib.Graphics }
+let isGamepadButtonPressed gamepad button =
+  isGamepadButtonPressedRaw gamepad (GamepadButton.toInt button)
+
+foreign "fai_rl_is_gamepad_button_down" isGamepadButtonDownRaw : Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsGamepadButtonDown`: Check if gamepad button is being pressed.
+internal isGamepadButtonDown : Int -> GamepadButton.GamepadButton -> Bool / { Raylib.Graphics }
+let isGamepadButtonDown gamepad button = isGamepadButtonDownRaw gamepad (GamepadButton.toInt button)
+
+foreign "fai_rl_is_gamepad_button_released" isGamepadButtonReleasedRaw : Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsGamepadButtonReleased`: Check if gamepad button has been released once.
+internal isGamepadButtonReleased : Int -> GamepadButton.GamepadButton -> Bool / { Raylib.Graphics }
+let isGamepadButtonReleased gamepad button =
+  isGamepadButtonReleasedRaw gamepad (GamepadButton.toInt button)
+
+foreign "fai_rl_is_gamepad_button_up" isGamepadButtonUpRaw : Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsGamepadButtonUp`: Check if gamepad button is NOT being pressed.
+internal isGamepadButtonUp : Int -> GamepadButton.GamepadButton -> Bool / { Raylib.Graphics }
+let isGamepadButtonUp gamepad button = isGamepadButtonUpRaw gamepad (GamepadButton.toInt button)
+
+foreign "fai_rl_get_gamepad_button_pressed" getGamepadButtonPressedRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetGamepadButtonPressed`: Get the last gamepad button pressed.
+internal getGamepadButtonPressed : Unit -> Option GamepadButton.GamepadButton / { Raylib.Graphics }
+let getGamepadButtonPressed u =
+  let raw = getGamepadButtonPressedRaw u
+  if raw = 0 then None else GamepadButton.fromInt raw
+
+foreign "fai_rl_get_gamepad_axis_count" getGamepadAxisCountRaw : Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetGamepadAxisCount`: Get axis count for a gamepad.
+internal getGamepadAxisCount : Int -> Int / { Raylib.Graphics }
+let getGamepadAxisCount gamepad = getGamepadAxisCountRaw gamepad
+
+foreign "fai_rl_get_gamepad_axis_movement" getGamepadAxisMovementRaw : Int -> Int -> Float / { Raylib.Graphics }
+
+/// raylib's `GetGamepadAxisMovement`: Get movement value for a gamepad axis.
+internal getGamepadAxisMovement : Int -> GamepadAxis.GamepadAxis -> Float / { Raylib.Graphics }
+let getGamepadAxisMovement gamepad axis = getGamepadAxisMovementRaw gamepad (GamepadAxis.toInt axis)
+
+foreign "fai_rl_set_gamepad_mappings" setGamepadMappingsRaw : String -> Int / { Raylib.Graphics }
+
+/// raylib's `SetGamepadMappings`: Set internal gamepad mappings (SDL_GameControllerDB).
+internal setGamepadMappings : String -> Int / { Raylib.Graphics }
+let setGamepadMappings mappings = setGamepadMappingsRaw mappings
+
+foreign "fai_rl_set_gamepad_vibration" setGamepadVibrationRaw : Int -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetGamepadVibration`: Set gamepad vibration for both motors (duration in seconds).
+internal setGamepadVibration : Int -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+let setGamepadVibration gamepad leftMotor rightMotor duration =
+  setGamepadVibrationRaw gamepad leftMotor rightMotor duration
+
+foreign "fai_rl_is_mouse_button_pressed" isMouseButtonPressedRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsMouseButtonPressed`: Check if mouse button has been pressed once.
+internal isMouseButtonPressed : MouseButton.MouseButton -> Bool / { Raylib.Graphics }
+let isMouseButtonPressed button = isMouseButtonPressedRaw (MouseButton.toInt button)
+
+foreign "fai_rl_is_mouse_button_down" isMouseButtonDownRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsMouseButtonDown`: Check if mouse button is being pressed.
+internal isMouseButtonDown : MouseButton.MouseButton -> Bool / { Raylib.Graphics }
+let isMouseButtonDown button = isMouseButtonDownRaw (MouseButton.toInt button)
+
+foreign "fai_rl_is_mouse_button_released" isMouseButtonReleasedRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsMouseButtonReleased`: Check if mouse button has been released once.
+internal isMouseButtonReleased : MouseButton.MouseButton -> Bool / { Raylib.Graphics }
+let isMouseButtonReleased button = isMouseButtonReleasedRaw (MouseButton.toInt button)
+
+foreign "fai_rl_is_mouse_button_up" isMouseButtonUpRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsMouseButtonUp`: Check if mouse button is NOT being pressed.
+internal isMouseButtonUp : MouseButton.MouseButton -> Bool / { Raylib.Graphics }
+let isMouseButtonUp button = isMouseButtonUpRaw (MouseButton.toInt button)
+
+foreign "fai_rl_get_mouse_x" getMouseXRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetMouseX`: Get mouse position X.
+internal getMouseX : Unit -> Int / { Raylib.Graphics }
+let getMouseX u = getMouseXRaw u
+
+foreign "fai_rl_get_mouse_y" getMouseYRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetMouseY`: Get mouse position Y.
+internal getMouseY : Unit -> Int / { Raylib.Graphics }
+let getMouseY u = getMouseYRaw u
+
+foreign "fai_rl_get_mouse_delta" getMouseDeltaRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetMouseDelta`: Get mouse delta between frames.
+internal getMouseDelta : Unit -> Vector2.Vector2 / { Raylib.Graphics }
+let getMouseDelta u =
+  let _ = getMouseDeltaRaw u
+  Slots.readVector2 ()
+
+foreign "fai_rl_set_mouse_position" setMousePositionRaw : Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetMousePosition`: Set mouse position XY.
+internal setMousePosition : Int -> Int -> Unit / { Raylib.Graphics }
+let setMousePosition x y = setMousePositionRaw x y
+
+foreign "fai_rl_set_mouse_offset" setMouseOffsetRaw : Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetMouseOffset`: Set mouse offset.
+internal setMouseOffset : Int -> Int -> Unit / { Raylib.Graphics }
+let setMouseOffset offsetX offsetY = setMouseOffsetRaw offsetX offsetY
+
+foreign "fai_rl_set_mouse_scale" setMouseScaleRaw : Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetMouseScale`: Set mouse scaling.
+internal setMouseScale : Float -> Float -> Unit / { Raylib.Graphics }
+let setMouseScale scaleX scaleY = setMouseScaleRaw scaleX scaleY
+
+foreign "fai_rl_get_mouse_wheel_move" getMouseWheelMoveRaw : Unit -> Float / { Raylib.Graphics }
+
+/// raylib's `GetMouseWheelMove`: Get mouse wheel movement for X or Y, whichever is larger.
+internal getMouseWheelMove : Unit -> Float / { Raylib.Graphics }
+let getMouseWheelMove u = getMouseWheelMoveRaw u
+
+foreign "fai_rl_get_mouse_wheel_move_v" getMouseWheelMoveVRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetMouseWheelMoveV`: Get mouse wheel movement for both X and Y.
+internal getMouseWheelMoveV : Unit -> Vector2.Vector2 / { Raylib.Graphics }
+let getMouseWheelMoveV u =
+  let _ = getMouseWheelMoveVRaw u
+  Slots.readVector2 ()
+
+foreign "fai_rl_set_mouse_cursor" setMouseCursorRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetMouseCursor`: Set mouse cursor.
+internal setMouseCursor : MouseCursor.MouseCursor -> Unit / { Raylib.Graphics }
+let setMouseCursor cursor = setMouseCursorRaw (MouseCursor.toInt cursor)
+
+foreign "fai_rl_get_touch_x" getTouchXRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetTouchX`: Get touch position X for touch point 0 (relative to screen size).
+internal getTouchX : Unit -> Int / { Raylib.Graphics }
+let getTouchX u = getTouchXRaw u
+
+foreign "fai_rl_get_touch_y" getTouchYRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetTouchY`: Get touch position Y for touch point 0 (relative to screen size).
+internal getTouchY : Unit -> Int / { Raylib.Graphics }
+let getTouchY u = getTouchYRaw u
+
+foreign "fai_rl_get_touch_position" getTouchPositionRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetTouchPosition`: Get touch position XY for a touch point index (relative to screen size).
+internal getTouchPosition : Int -> Vector2.Vector2 / { Raylib.Graphics }
+let getTouchPosition index =
+  let _ = getTouchPositionRaw index
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_touch_point_id" getTouchPointIdRaw : Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetTouchPointId`: Get touch point identifier for provided index.
+internal getTouchPointId : Int -> Int / { Raylib.Graphics }
+let getTouchPointId index = getTouchPointIdRaw index
+
+foreign "fai_rl_get_touch_point_count" getTouchPointCountRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetTouchPointCount`: Get number of touch points.
+internal getTouchPointCount : Unit -> Int / { Raylib.Graphics }
+let getTouchPointCount u = getTouchPointCountRaw u
+
+foreign "fai_rl_show_cursor" showCursorRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `ShowCursor`: Show cursor.
+internal showCursor : Unit -> Unit / { Raylib.Graphics }
+let showCursor u = showCursorRaw u
+
+foreign "fai_rl_hide_cursor" hideCursorRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `HideCursor`: Hide cursor.
+internal hideCursor : Unit -> Unit / { Raylib.Graphics }
+let hideCursor u = hideCursorRaw u
+
+foreign "fai_rl_is_cursor_hidden" isCursorHiddenRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsCursorHidden`: Check if cursor is not visible.
+internal isCursorHidden : Unit -> Bool / { Raylib.Graphics }
+let isCursorHidden u = isCursorHiddenRaw u
+
+foreign "fai_rl_enable_cursor" enableCursorRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `EnableCursor`: Enable cursor (unlock cursor).
+internal enableCursor : Unit -> Unit / { Raylib.Graphics }
+let enableCursor u = enableCursorRaw u
+
+foreign "fai_rl_disable_cursor" disableCursorRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `DisableCursor`: Disable cursor (lock cursor).
+internal disableCursor : Unit -> Unit / { Raylib.Graphics }
+let disableCursor u = disableCursorRaw u
+
+foreign "fai_rl_is_cursor_on_screen" isCursorOnScreenRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsCursorOnScreen`: Check if cursor is on the screen.
+internal isCursorOnScreen : Unit -> Bool / { Raylib.Graphics }
+let isCursorOnScreen u = isCursorOnScreenRaw u

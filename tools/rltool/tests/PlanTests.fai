@@ -3,7 +3,7 @@ module PlanTests
 import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the eight mapped
-// structs with their leaves, the 101 bindings of the committed inputs, every
+// structs with their leaves, the 140 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, and every problem
 // the plan reports. The test worker runs from the repository root.
 // The vendored header's text, read from the repository root.
@@ -61,7 +61,7 @@ let expectedRecords = [
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
 
-// The committed inputs' 101 bindings, in allowlist order.
+// The committed inputs' 140 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
@@ -134,6 +134,45 @@ let expectedBindings = [
   "GetKeyPressed[input] -> Option Key",
   "GetCharPressed[input] -> Option Char",
   "GetMousePosition[input] -> Vector2",
+  "IsKeyPressedRepeat[input] key:Key -> Bool",
+  "IsKeyDown[input] key:Key -> Bool",
+  "IsKeyReleased[input] key:Key -> Bool",
+  "IsKeyUp[input] key:Key -> Bool",
+  "GetKeyName[input] key:Key -> String",
+  "IsGamepadAvailable[input] gamepad:Int -> Bool",
+  "IsGamepadButtonPressed[input] gamepad:Int button:GamepadButton -> Bool",
+  "IsGamepadButtonDown[input] gamepad:Int button:GamepadButton -> Bool",
+  "IsGamepadButtonReleased[input] gamepad:Int button:GamepadButton -> Bool",
+  "IsGamepadButtonUp[input] gamepad:Int button:GamepadButton -> Bool",
+  "GetGamepadButtonPressed[input] -> Option GamepadButton",
+  "GetGamepadAxisCount[input] gamepad:Int -> Int",
+  "GetGamepadAxisMovement[input] gamepad:Int axis:GamepadAxis -> Float",
+  "SetGamepadMappings[input] mappings:String -> Int",
+  "SetGamepadVibration[input] gamepad:Int left_motor:Float right_motor:Float duration:Float -> Unit",
+  "IsMouseButtonPressed[input] button:MouseButton -> Bool",
+  "IsMouseButtonDown[input] button:MouseButton -> Bool",
+  "IsMouseButtonReleased[input] button:MouseButton -> Bool",
+  "IsMouseButtonUp[input] button:MouseButton -> Bool",
+  "GetMouseX[input] -> Int",
+  "GetMouseY[input] -> Int",
+  "GetMouseDelta[input] -> Vector2",
+  "SetMousePosition[input] x:Int y:Int -> Unit",
+  "SetMouseOffset[input] offset_x:Int offset_y:Int -> Unit",
+  "SetMouseScale[input] scale_x:Float scale_y:Float -> Unit",
+  "GetMouseWheelMove[input] -> Float",
+  "GetMouseWheelMoveV[input] -> Vector2",
+  "SetMouseCursor[input] cursor:MouseCursor -> Unit",
+  "GetTouchX[input] -> Int",
+  "GetTouchY[input] -> Int",
+  "GetTouchPosition[input] index:Int -> Vector2",
+  "GetTouchPointId[input] index:Int -> Int",
+  "GetTouchPointCount[input] -> Int",
+  "ShowCursor[input] -> Unit",
+  "HideCursor[input] -> Unit",
+  "IsCursorHidden[input] -> Bool",
+  "EnableCursor[input] -> Unit",
+  "DisableCursor[input] -> Unit",
+  "IsCursorOnScreen[input] -> Bool",
   "DrawRectangle[shapes] pos_x:Int pos_y:Int width:Int height:Int color:Color -> Unit",
   "DrawText[text] text:String pos_x:Int pos_y:Int font_size:Int color:Color -> Unit",
   "GenImageColor[textures] width:Int height:Int color:Color -> Image",
@@ -613,7 +652,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the eight mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 101 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 140 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,

@@ -52,7 +52,7 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 101 entries, in file order.
+// The committed allowlist's 140 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
@@ -125,6 +125,45 @@ let expectedCommitted = [
   "GetKeyPressed input",
   "GetCharPressed input",
   "GetMousePosition input",
+  "IsKeyPressedRepeat input",
+  "IsKeyDown input",
+  "IsKeyReleased input",
+  "IsKeyUp input",
+  "GetKeyName input",
+  "IsGamepadAvailable input",
+  "IsGamepadButtonPressed input",
+  "IsGamepadButtonDown input",
+  "IsGamepadButtonReleased input",
+  "IsGamepadButtonUp input",
+  "GetGamepadButtonPressed input",
+  "GetGamepadAxisCount input",
+  "GetGamepadAxisMovement input",
+  "SetGamepadMappings input",
+  "SetGamepadVibration input",
+  "IsMouseButtonPressed input",
+  "IsMouseButtonDown input",
+  "IsMouseButtonReleased input",
+  "IsMouseButtonUp input",
+  "GetMouseX input",
+  "GetMouseY input",
+  "GetMouseDelta input",
+  "SetMousePosition input",
+  "SetMouseOffset input",
+  "SetMouseScale input",
+  "GetMouseWheelMove input",
+  "GetMouseWheelMoveV input",
+  "SetMouseCursor input",
+  "GetTouchX input",
+  "GetTouchY input",
+  "GetTouchPosition input",
+  "GetTouchPointId input",
+  "GetTouchPointCount input",
+  "ShowCursor input",
+  "HideCursor input",
+  "IsCursorHidden input",
+  "EnableCursor input",
+  "DisableCursor input",
+  "IsCursorOnScreen input",
   "DrawRectangle shapes",
   "DrawText text",
   "GenImageColor textures",
@@ -158,7 +197,7 @@ let expectedCommitted = [
   "TakeScreenshot textures"
 ]
 
-// The committed overrides' fifteen directives, in order.
+// The committed overrides' thirty-one directives, in order.
 expectedOverrides : List String
 let expectedOverrides = [
   "param IsKeyPressed key KeyboardKey",
@@ -175,7 +214,23 @@ let expectedOverrides = [
   "param SetTextureFilter filter TextureFilter",
   "param SetTextureWrap wrap TextureWrap",
   "param GetPixelDataSize format PixelFormat",
-  "param BeginBlendMode mode BlendMode"
+  "param BeginBlendMode mode BlendMode",
+  "param IsKeyPressedRepeat key KeyboardKey",
+  "param IsKeyDown key KeyboardKey",
+  "param IsKeyReleased key KeyboardKey",
+  "param IsKeyUp key KeyboardKey",
+  "param GetKeyName key KeyboardKey",
+  "param IsGamepadButtonPressed button GamepadButton",
+  "param IsGamepadButtonDown button GamepadButton",
+  "param IsGamepadButtonReleased button GamepadButton",
+  "param IsGamepadButtonUp button GamepadButton",
+  "param GetGamepadAxisMovement axis GamepadAxis",
+  "result GetGamepadButtonPressed Option GamepadButton",
+  "param IsMouseButtonPressed button MouseButton",
+  "param IsMouseButtonDown button MouseButton",
+  "param IsMouseButtonReleased button MouseButton",
+  "param IsMouseButtonUp button MouseButton",
+  "param SetMouseCursor cursor MouseCursor"
 ]
 
 let case001 ctx =
@@ -241,6 +296,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the four directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 101 entries in order" case004,
-  Test.test "the committed overrides parse to their fifteen directives in order" case005
+  Test.test "the committed allowlist parses to its 140 entries in order" case004,
+  Test.test "the committed overrides parse to their thirty-one directives in order" case005
 ]

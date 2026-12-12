@@ -20,6 +20,7 @@ public interface Graphics =
   clearBackground : Color.Color -> Unit / { Graphics }
   clearWindowState : Config.Flags -> Unit / { Graphics }
   closeWindow : Unit -> Unit / { Graphics }
+  disableCursor : Unit -> Unit / { Graphics }
   disableEventWaiting : Unit -> Unit / { Graphics }
   drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
   drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
@@ -29,6 +30,7 @@ public interface Graphics =
   drawTexturePro : Texture.Texture -> Rectangle.Rectangle -> Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawTextureRec : Texture.Texture -> Rectangle.Rectangle -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTextureV : Texture.Texture -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  enableCursor : Unit -> Unit / { Graphics }
   enableEventWaiting : Unit -> Unit / { Graphics }
   endBlendMode : Unit -> Unit / { Graphics }
   endDrawing : Unit -> Unit / { Graphics }
@@ -44,11 +46,20 @@ public interface Graphics =
   getClipboardText : Unit -> String / { Graphics }
   getFps : Unit -> Int / { Graphics }
   getFrameTime : Unit -> Float / { Graphics }
+  getGamepadAxisCount : Int -> Int / { Graphics }
+  getGamepadAxisMovement : Int -> GamepadAxis.GamepadAxis -> Float / { Graphics }
+  getGamepadButtonPressed : Unit -> Option GamepadButton.GamepadButton / { Graphics }
   getGamepadName : Int -> String / { Graphics }
+  getKeyName : Key.Key -> String / { Graphics }
   getKeyPressed : Unit -> Option Key.Key / { Graphics }
   getMonitorName : Int -> String / { Graphics }
   getMonitorPosition : Int -> Vector2.Vector2 / { Graphics }
+  getMouseDelta : Unit -> Vector2.Vector2 / { Graphics }
   getMousePosition : Unit -> Vector2.Vector2 / { Graphics }
+  getMouseWheelMove : Unit -> Float / { Graphics }
+  getMouseWheelMoveV : Unit -> Vector2.Vector2 / { Graphics }
+  getMouseX : Unit -> Int / { Graphics }
+  getMouseY : Unit -> Int / { Graphics }
   getPixelDataSize : Int -> Int -> PixelFormat.PixelFormat -> Int / { Graphics }
   getRandomValue : Int -> Int -> Int / { Graphics }
   getRenderHeight : Unit -> Int / { Graphics }
@@ -57,12 +68,33 @@ public interface Graphics =
   getScreenToWorld2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Graphics }
   getScreenWidth : Unit -> Int / { Graphics }
   getTime : Unit -> Float / { Graphics }
+  getTouchPointCount : Unit -> Int / { Graphics }
+  getTouchPointId : Int -> Int / { Graphics }
+  getTouchPosition : Int -> Vector2.Vector2 / { Graphics }
+  getTouchX : Unit -> Int / { Graphics }
+  getTouchY : Unit -> Int / { Graphics }
   getWindowPosition : Unit -> Vector2.Vector2 / { Graphics }
   getWindowScaleDpi : Unit -> Vector2.Vector2 / { Graphics }
   getWorldToScreen2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Graphics }
+  hideCursor : Unit -> Unit / { Graphics }
   initWindow : Int -> Int -> String -> Unit / { Graphics }
+  isCursorHidden : Unit -> Bool / { Graphics }
+  isCursorOnScreen : Unit -> Bool / { Graphics }
+  isGamepadAvailable : Int -> Bool / { Graphics }
+  isGamepadButtonDown : Int -> GamepadButton.GamepadButton -> Bool / { Graphics }
+  isGamepadButtonPressed : Int -> GamepadButton.GamepadButton -> Bool / { Graphics }
+  isGamepadButtonReleased : Int -> GamepadButton.GamepadButton -> Bool / { Graphics }
+  isGamepadButtonUp : Int -> GamepadButton.GamepadButton -> Bool / { Graphics }
   isImageValid : Image.Image -> Bool / { Graphics }
+  isKeyDown : Key.Key -> Bool / { Graphics }
   isKeyPressed : Key.Key -> Bool / { Graphics }
+  isKeyPressedRepeat : Key.Key -> Bool / { Graphics }
+  isKeyReleased : Key.Key -> Bool / { Graphics }
+  isKeyUp : Key.Key -> Bool / { Graphics }
+  isMouseButtonDown : MouseButton.MouseButton -> Bool / { Graphics }
+  isMouseButtonPressed : MouseButton.MouseButton -> Bool / { Graphics }
+  isMouseButtonReleased : MouseButton.MouseButton -> Bool / { Graphics }
+  isMouseButtonUp : MouseButton.MouseButton -> Bool / { Graphics }
   isRenderTextureValid : RenderTexture.RenderTexture -> Bool / { Graphics }
   isTextureValid : Texture.Texture -> Bool / { Graphics }
   isWindowFocused : Unit -> Bool / { Graphics }
@@ -89,6 +121,12 @@ public interface Graphics =
   setClipboardText : String -> Unit / { Graphics }
   setConfigFlags : Config.Flags -> Unit / { Graphics }
   setExitKey : Key.Key -> Unit / { Graphics }
+  setGamepadMappings : String -> Int / { Graphics }
+  setGamepadVibration : Int -> Float -> Float -> Float -> Unit / { Graphics }
+  setMouseCursor : MouseCursor.MouseCursor -> Unit / { Graphics }
+  setMouseOffset : Int -> Int -> Unit / { Graphics }
+  setMousePosition : Int -> Int -> Unit / { Graphics }
+  setMouseScale : Float -> Float -> Unit / { Graphics }
   setRandomSeed : Int -> Unit / { Graphics }
   setTargetFps : Int -> Unit / { Graphics }
   setTextureFilter : Texture.Texture -> TextureFilter.TextureFilter -> Unit / { Graphics }
@@ -104,6 +142,7 @@ public interface Graphics =
   setWindowSize : Int -> Int -> Unit / { Graphics }
   setWindowState : Config.Flags -> Unit / { Graphics }
   setWindowTitle : String -> Unit / { Graphics }
+  showCursor : Unit -> Unit / { Graphics }
   swapScreenBuffer : Unit -> Unit / { Graphics }
   takeScreenshot : String -> Unit / { Graphics }
   toggleBorderlessWindowed : Unit -> Unit / { Graphics }
@@ -125,6 +164,7 @@ let native = { Graphics with
   clearBackground color = Drawing.clearBackground color,
   clearWindowState flags = Window.clearWindowState flags,
   closeWindow u = Window.closeWindow u,
+  disableCursor u = Input.disableCursor u,
   disableEventWaiting u = Window.disableEventWaiting u,
   drawRectangle posX posY width height color = Shapes.drawRectangle posX posY width height color,
   drawText text posX posY fontSize color = Text.drawText text posX posY fontSize color,
@@ -134,6 +174,7 @@ let native = { Graphics with
   drawTexturePro texture srcrec dstrec origin rotation tint = Textures.drawTexturePro texture srcrec dstrec origin rotation tint,
   drawTextureRec texture rec position tint = Textures.drawTextureRec texture rec position tint,
   drawTextureV texture position tint = Textures.drawTextureV texture position tint,
+  enableCursor u = Input.enableCursor u,
   enableEventWaiting u = Window.enableEventWaiting u,
   endBlendMode u = Drawing.endBlendMode u,
   endDrawing u = Drawing.endDrawing u,
@@ -149,11 +190,20 @@ let native = { Graphics with
   getClipboardText u = Window.getClipboardText u,
   getFps u = Timing.getFps u,
   getFrameTime u = Timing.getFrameTime u,
+  getGamepadAxisCount gamepad = Input.getGamepadAxisCount gamepad,
+  getGamepadAxisMovement gamepad axis = Input.getGamepadAxisMovement gamepad axis,
+  getGamepadButtonPressed u = Input.getGamepadButtonPressed u,
   getGamepadName gamepad = Input.getGamepadName gamepad,
+  getKeyName key = Input.getKeyName key,
   getKeyPressed u = Input.getKeyPressed u,
   getMonitorName monitor = Window.getMonitorName monitor,
   getMonitorPosition monitor = Window.getMonitorPosition monitor,
+  getMouseDelta u = Input.getMouseDelta u,
   getMousePosition u = Input.getMousePosition u,
+  getMouseWheelMove u = Input.getMouseWheelMove u,
+  getMouseWheelMoveV u = Input.getMouseWheelMoveV u,
+  getMouseX u = Input.getMouseX u,
+  getMouseY u = Input.getMouseY u,
   getPixelDataSize width height format = Textures.getPixelDataSize width height format,
   getRandomValue min max = Timing.getRandomValue min max,
   getRenderHeight u = Window.getRenderHeight u,
@@ -162,12 +212,33 @@ let native = { Graphics with
   getScreenToWorld2D position camera = Drawing.getScreenToWorld2D position camera,
   getScreenWidth u = Window.getScreenWidth u,
   getTime u = Timing.getTime u,
+  getTouchPointCount u = Input.getTouchPointCount u,
+  getTouchPointId index = Input.getTouchPointId index,
+  getTouchPosition index = Input.getTouchPosition index,
+  getTouchX u = Input.getTouchX u,
+  getTouchY u = Input.getTouchY u,
   getWindowPosition u = Window.getWindowPosition u,
   getWindowScaleDpi u = Window.getWindowScaleDpi u,
   getWorldToScreen2D position camera = Drawing.getWorldToScreen2D position camera,
+  hideCursor u = Input.hideCursor u,
   initWindow width height title = Window.initWindow width height title,
+  isCursorHidden u = Input.isCursorHidden u,
+  isCursorOnScreen u = Input.isCursorOnScreen u,
+  isGamepadAvailable gamepad = Input.isGamepadAvailable gamepad,
+  isGamepadButtonDown gamepad button = Input.isGamepadButtonDown gamepad button,
+  isGamepadButtonPressed gamepad button = Input.isGamepadButtonPressed gamepad button,
+  isGamepadButtonReleased gamepad button = Input.isGamepadButtonReleased gamepad button,
+  isGamepadButtonUp gamepad button = Input.isGamepadButtonUp gamepad button,
   isImageValid image = Textures.isImageValid image,
+  isKeyDown key = Input.isKeyDown key,
   isKeyPressed key = Input.isKeyPressed key,
+  isKeyPressedRepeat key = Input.isKeyPressedRepeat key,
+  isKeyReleased key = Input.isKeyReleased key,
+  isKeyUp key = Input.isKeyUp key,
+  isMouseButtonDown button = Input.isMouseButtonDown button,
+  isMouseButtonPressed button = Input.isMouseButtonPressed button,
+  isMouseButtonReleased button = Input.isMouseButtonReleased button,
+  isMouseButtonUp button = Input.isMouseButtonUp button,
   isRenderTextureValid target = Textures.isRenderTextureValid target,
   isTextureValid texture = Textures.isTextureValid texture,
   isWindowFocused u = Window.isWindowFocused u,
@@ -194,6 +265,12 @@ let native = { Graphics with
   setClipboardText text = Window.setClipboardText text,
   setConfigFlags flags = Window.setConfigFlags flags,
   setExitKey key = Input.setExitKey key,
+  setGamepadMappings mappings = Input.setGamepadMappings mappings,
+  setGamepadVibration gamepad leftMotor rightMotor duration = Input.setGamepadVibration gamepad leftMotor rightMotor duration,
+  setMouseCursor cursor = Input.setMouseCursor cursor,
+  setMouseOffset offsetX offsetY = Input.setMouseOffset offsetX offsetY,
+  setMousePosition x y = Input.setMousePosition x y,
+  setMouseScale scaleX scaleY = Input.setMouseScale scaleX scaleY,
   setRandomSeed seed = Timing.setRandomSeed seed,
   setTargetFps fps = Timing.setTargetFps fps,
   setTextureFilter texture filter = Textures.setTextureFilter texture filter,
@@ -209,6 +286,7 @@ let native = { Graphics with
   setWindowSize width height = Window.setWindowSize width height,
   setWindowState flags = Window.setWindowState flags,
   setWindowTitle title = Window.setWindowTitle title,
+  showCursor u = Input.showCursor u,
   swapScreenBuffer u = Timing.swapScreenBuffer u,
   takeScreenshot fileName = Textures.takeScreenshot fileName,
   toggleBorderlessWindowed u = Window.toggleBorderlessWindowed u,

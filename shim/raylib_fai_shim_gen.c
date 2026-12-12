@@ -328,6 +328,96 @@ FAI_RL_EXPORT int64_t fai_rl_get_char_pressed(void) { return (int64_t)GetCharPre
 
 FAI_RL_EXPORT void fai_rl_get_mouse_position(void) { fai_rl_last_Vector2 = GetMousePosition(); }
 
+FAI_RL_EXPORT int64_t fai_rl_is_key_pressed_repeat(int64_t key) { return IsKeyPressedRepeat((KeyboardKey)key) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_key_down(int64_t key) { return IsKeyDown((KeyboardKey)key) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_key_released(int64_t key) { return IsKeyReleased((KeyboardKey)key) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_key_up(int64_t key) { return IsKeyUp((KeyboardKey)key) ? 1 : 0; }
+
+FAI_RL_EXPORT const char *fai_rl_get_key_name(int64_t key, int64_t *out_len) {
+  const char *result = GetKeyName((KeyboardKey)key);
+  if (!result) { result = ""; }
+  *out_len = (int64_t)strlen(result);
+  return result;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_gamepad_available(int64_t gamepad) { return IsGamepadAvailable((int)gamepad) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_gamepad_button_pressed(int64_t gamepad, int64_t button) { return IsGamepadButtonPressed((int)gamepad, (GamepadButton)button) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_gamepad_button_down(int64_t gamepad, int64_t button) { return IsGamepadButtonDown((int)gamepad, (GamepadButton)button) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_gamepad_button_released(int64_t gamepad, int64_t button) { return IsGamepadButtonReleased((int)gamepad, (GamepadButton)button) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_gamepad_button_up(int64_t gamepad, int64_t button) { return IsGamepadButtonUp((int)gamepad, (GamepadButton)button) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_get_gamepad_button_pressed(void) { return (int64_t)GetGamepadButtonPressed(); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_gamepad_axis_count(int64_t gamepad) { return (int64_t)GetGamepadAxisCount((int)gamepad); }
+
+FAI_RL_EXPORT double fai_rl_get_gamepad_axis_movement(int64_t gamepad, int64_t axis) { return (double)GetGamepadAxisMovement((int)gamepad, (GamepadAxis)axis); }
+
+FAI_RL_EXPORT int64_t fai_rl_set_gamepad_mappings(const char *mappings, int64_t mappings_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, mappings, mappings_len);
+  return (int64_t)SetGamepadMappings(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_set_gamepad_vibration(int64_t gamepad, double left_motor, double right_motor, double duration) {
+  SetGamepadVibration((int)gamepad, (float)left_motor, (float)right_motor, (float)duration);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_mouse_button_pressed(int64_t button) { return IsMouseButtonPressed((MouseButton)button) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_mouse_button_down(int64_t button) { return IsMouseButtonDown((MouseButton)button) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_mouse_button_released(int64_t button) { return IsMouseButtonReleased((MouseButton)button) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_mouse_button_up(int64_t button) { return IsMouseButtonUp((MouseButton)button) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_get_mouse_x(void) { return (int64_t)GetMouseX(); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_mouse_y(void) { return (int64_t)GetMouseY(); }
+
+FAI_RL_EXPORT void fai_rl_get_mouse_delta(void) { fai_rl_last_Vector2 = GetMouseDelta(); }
+
+FAI_RL_EXPORT void fai_rl_set_mouse_position(int64_t x, int64_t y) { SetMousePosition((int)x, (int)y); }
+
+FAI_RL_EXPORT void fai_rl_set_mouse_offset(int64_t offset_x, int64_t offset_y) { SetMouseOffset((int)offset_x, (int)offset_y); }
+
+FAI_RL_EXPORT void fai_rl_set_mouse_scale(double scale_x, double scale_y) { SetMouseScale((float)scale_x, (float)scale_y); }
+
+FAI_RL_EXPORT double fai_rl_get_mouse_wheel_move(void) { return (double)GetMouseWheelMove(); }
+
+FAI_RL_EXPORT void fai_rl_get_mouse_wheel_move_v(void) { fai_rl_last_Vector2 = GetMouseWheelMoveV(); }
+
+FAI_RL_EXPORT void fai_rl_set_mouse_cursor(int64_t cursor) { SetMouseCursor((MouseCursor)cursor); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_touch_x(void) { return (int64_t)GetTouchX(); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_touch_y(void) { return (int64_t)GetTouchY(); }
+
+FAI_RL_EXPORT void fai_rl_get_touch_position(int64_t index) { fai_rl_last_Vector2 = GetTouchPosition((int)index); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_touch_point_id(int64_t index) { return (int64_t)GetTouchPointId((int)index); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_touch_point_count(void) { return (int64_t)GetTouchPointCount(); }
+
+FAI_RL_EXPORT void fai_rl_show_cursor(void) { ShowCursor(); }
+
+FAI_RL_EXPORT void fai_rl_hide_cursor(void) { HideCursor(); }
+
+FAI_RL_EXPORT int64_t fai_rl_is_cursor_hidden(void) { return IsCursorHidden() ? 1 : 0; }
+
+FAI_RL_EXPORT void fai_rl_enable_cursor(void) { EnableCursor(); }
+
+FAI_RL_EXPORT void fai_rl_disable_cursor(void) { DisableCursor(); }
+
+FAI_RL_EXPORT int64_t fai_rl_is_cursor_on_screen(void) { return IsCursorOnScreen() ? 1 : 0; }
+
 // --- shapes -------------------------------------------------------------
 
 FAI_RL_EXPORT void fai_rl_draw_rectangle(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t color) {

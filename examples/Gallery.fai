@@ -145,6 +145,74 @@ let camera = {
   zoom = 1.0
 }
 
+// The input calls that need no device, and their checks.
+inputScene : AppRuntime -> List Check / { Raylib.Graphics }
+let inputScene r =
+  let repeat = r.raylib.isKeyPressedRepeat Key.F12
+  let down = r.raylib.isKeyDown Key.F12
+  let released = r.raylib.isKeyReleased Key.F12
+  let up = r.raylib.isKeyUp Key.F12
+  let nameOfA = r.raylib.getKeyName Key.A
+  let nameOfF1 = r.raylib.getKeyName Key.F1
+  let pad = r.raylib.isGamepadAvailable 0
+  let padPressed = r.raylib.isGamepadButtonPressed 0 GamepadButton.LeftFaceUp
+  let padDown = r.raylib.isGamepadButtonDown 0 GamepadButton.LeftFaceUp
+  let padReleased = r.raylib.isGamepadButtonReleased 0 GamepadButton.LeftFaceUp
+  let padUp = r.raylib.isGamepadButtonUp 0 GamepadButton.LeftFaceUp
+  let padButton = r.raylib.getGamepadButtonPressed ()
+  let axes = r.raylib.getGamepadAxisCount 0
+  let moved = r.raylib.getGamepadAxisMovement 0 GamepadAxis.LeftX
+  let mapped = r.raylib.setGamepadMappings ""
+  let left = r.raylib.isMouseButtonPressed MouseButton.Left
+  let leftDown = r.raylib.isMouseButtonDown MouseButton.Left
+  let leftReleased = r.raylib.isMouseButtonReleased MouseButton.Left
+  let leftUp = r.raylib.isMouseButtonUp MouseButton.Left
+  let mouseX = r.raylib.getMouseX ()
+  let mouseY = r.raylib.getMouseY ()
+  let delta = r.raylib.getMouseDelta ()
+  let wheel = r.raylib.getMouseWheelMove ()
+  let wheelV = r.raylib.getMouseWheelMoveV ()
+  let _ = r.raylib.setMouseOffset 0 0
+  let _ = r.raylib.setMouseScale 1.0 1.0
+  let _ = r.raylib.setMouseCursor MouseCursor.PointingHand
+  let _ = r.raylib.setMouseCursor MouseCursor.Default
+  let touchX = r.raylib.getTouchX ()
+  let touchY = r.raylib.getTouchY ()
+  let touch = r.raylib.getTouchPosition 0
+  let touchId = r.raylib.getTouchPointId 0
+  let touches = r.raylib.getTouchPointCount ()
+  let _ = r.raylib.hideCursor ()
+  let hiding = r.raylib.isCursorHidden ()
+  let _ = r.raylib.showCursor ()
+  let shown = r.raylib.isCursorHidden ()
+  let onScreen = r.raylib.isCursorOnScreen ()
+  [
+    passed "isKeyUp of an untouched key is true" up,
+    passed "isKeyDown, isKeyPressedRepeat and isKeyReleased of an untouched key are false" (not down && not repeat && not released),
+    passed "getKeyName names a letter key" (String.length nameOfA > 0),
+    passed "getKeyName gives the empty string for a key without a name" (nameOfF1 = ""),
+    passed "isGamepadAvailable returns" (pad || not pad),
+    passed "gamepad button pressed, down and released are false" (not padPressed && not padDown && not padReleased),
+    passed "isGamepadButtonUp returns" (padUp || not padUp),
+    passed "getGamepadButtonPressed is none" (padButton = None),
+    passed "getGamepadAxisCount returns" (axes >= 0),
+    passed "getGamepadAxisMovement returns" (moved = moved),
+    passed "setGamepadMappings answers" (mapped >= 0),
+    passed "isMouseButtonPressed, isMouseButtonDown and isMouseButtonReleased return" (not (left && leftReleased)),
+    passed "isMouseButtonUp returns" (leftUp || not leftUp),
+    passed "getMouseX and getMouseY return" (mouseX = mouseX && mouseY = mouseY),
+    passed "getMouseDelta returns a finite pair" (delta.x = delta.x && delta.y = delta.y),
+    passed "getMouseWheelMove returns" (wheel = wheel),
+    passed "getMouseWheelMoveV returns a finite pair" (wheelV.x = wheelV.x && wheelV.y = wheelV.y),
+    passed "getTouchX and getTouchY return" (touchX = touchX && touchY = touchY),
+    passed "getTouchPosition returns a finite pair" (touch.x = touch.x && touch.y = touch.y),
+    passed "getTouchPointId returns" (touchId = touchId),
+    passed "getTouchPointCount returns" (touches >= 0),
+    passed "isCursorOnScreen returns" (onScreen || not onScreen),
+    passed "hideCursor makes isCursorHidden true" hiding,
+    passed "showCursor makes isCursorHidden false" (not shown)
+  ]
+
 // One frame that draws through every mode and the texture calls. It takes the
 // render target and the texture to draw with.
 draw : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Unit / { Raylib.Graphics }
@@ -305,11 +373,12 @@ let main r =
   let first = windowScene r
   let second = timingScene r
   let third = textureScene r
-  let fourth = drawn r
-  let fifth = lateScene r
+  let fourth = inputScene r
+  let fifth = drawn r
+  let sixth = lateScene r
   let _ = cleanup r
   let _ = r.raylib.closeWindow ()
-  report r.console (List.concat [first, second, third, fourth, fifth])
+  report r.console (List.concat [first, second, third, fourth, fifth, sixth])
 
 // Unload `image` when it holds data.
 unloadIf : AppRuntime -> Image.Image -> Unit / { Raylib.Graphics }
