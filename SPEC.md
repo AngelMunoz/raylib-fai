@@ -46,13 +46,13 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `tests/ColorSpec.fai` | fifteen named cases: packing, and each color function with a value raylib returns, seen through `rgba` |
 | `tests/GeneratedSpec.fai` | fifteen named cases, one per generated module and region |
 | `tests/RecordSpec.fai` | ten named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (21), `c` (9), `fai` (9), `native` (18), `build` (16) and `fetch` (17) |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (22), `c` (10), `fai` (10), `native` (18), `build` (16) and `fetch` (17) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 14 named suites and 643 contracts, 809 tests, pass (2026-12-12;
+  for the tool: 14 named suites and 651 contracts, 820 tests, pass (2026-12-12;
   the 33 `forall`s of `src/Color.fai` also pass on ten runs at the default
   seed, on seven other seeds at 5,000 trials each, and at 20,000 trials).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
@@ -374,10 +374,11 @@ so a function that reports flags (`GetGestureDetected`) can return
 | C string and memory utilities (`TextCopy`, `TextFormat`, `MemAlloc`, ...) | about 40 | Not bound: Fai's `String`, `Int`, `Float` and `Char` cover them. |
 | File utilities (`LoadFileData`, `SaveFileText`, ...) | about 15 | Not bound: Fai's `FileSystem` capability covers them. |
 
-A function that needs a pointer array of fixed small size (`DrawLineStrip`,
-`DrawTriangleFan`, `CheckCollisionPointPoly`) can get explicit fixed-size
-variants later (`drawLineStrip3` taking three points). Treat that as an
-enhancement, not as part of the first pass.
+A function that takes a pointer array of mapped structs followed by a count
+(`DrawLineStrip`, `DrawTriangleFan`, `CheckCollisionPointPoly`) has fixed-size
+variants instead of one binding: `drawLineStrip3` takes three points and the
+shim builds the array (9.1, `variant`). The pointer itself is never mapped. An
+array of anything else stays unmapped.
 
 ### 6.7 Building and linking
 
@@ -827,8 +828,9 @@ about 65), font information and glyph records, and fixed-size variants for the
 pointer-array draws. Bound so far: the monitor information, the shapes texture,
 the gestures, `exportFontAsCode`, `getGlyphInfo`, `loadImageAnim`,
 `getImageColor`, `checkCollisionLines`, and the 66 image generators,
-manipulations, color functions and draws (section 12, step 6). Left: the
-window icons and the fixed-size variants.
+manipulations, color functions and draws (section 12, step 6), and the
+generator makes the fixed-size variants since the first half of step 7. Left:
+their bindings, with the window icons.
 
 **P3: beyond 2D.** The 3D camera and basic 3D drawing, models with scalar
 parameters, non-streaming audio, shaders with scalar uniforms.
@@ -843,7 +845,7 @@ stereo; automation-event recording.
 | Need | Blocked functions | Way around |
 |---|---|---|
 | A byte buffer | `LoadImageFromMemory`, `UpdateTexture`, `GetImageData`-style pixel access, `SetPixelColor`, audio sample updates, uniform arrays | None. Load from files instead. |
-| A pointer array | `DrawLineStrip`, `DrawTriangleFan`, `DrawTriangleStrip`, `CheckCollisionPointPoly`, `SetWindowIcons`; `ImageDrawLineStrip`, `ImageDrawTriangleFan`, `ImageDrawTriangleStrip` | Fixed-size variants (P2). `CheckCollisionLines` is bound: its one out parameter is a record result |
+| A pointer array | `DrawLineStrip`, `DrawTriangleFan`, `DrawTriangleStrip`, `CheckCollisionPointPoly`, `SetWindowIcons`; `ImageDrawLineStrip`, `ImageDrawTriangleFan`, `ImageDrawTriangleStrip` | Fixed-size variants (P2): the generator makes one binding per size, a method per size taking that many elements (9.1, `variant`). The bindings follow. `CheckCollisionLines` is bound: its one out parameter is a record result |
 | Codepoint list | `LoadFontEx`, `DrawTextCodepoints`, `MeasureTextCodepoints`, `GenImageFontAtlas` | `loadFontEx` calls raylib with `NULL, 0` (raylib's default charset); custom codepoints stay unavailable |
 | A function pointer | the 10 setters | None needed |
 
@@ -913,6 +915,7 @@ P3. A name must be an `RLAPI` function in the header and may occur once.
 | `result <function> Option Char` | the `int` result is a codepoint, `0` meaning none |
 | `result <function> Record <name>` | the result and the pointer parameters come back as one Fai record of that name, generated into the area module (9.3, record results) |
 | `drop <function> <pointer> <count>` | the pointer parameter is always passed `NULL` and the `int` right after it `0`; neither is in the C or the Fai signature |
+| `variant <function> <size>` | the function's pointer array is bound at that fixed size: one more binding of the function, with one parameter per element and without the count (9.3, fixed-size variants) |
 
 The header erases enumerations to `int`, which is why their types live here.
 Every directive is checked against the header and the allowlist: a stale or
@@ -932,7 +935,7 @@ record.
 | `src/Config.fai`, `src/Gesture.fai` | the flag sets (9.3): opaque `Flags`, one value per flag, `none`, `combine`, `all`, `contains`, `toInt` and the internal `fromInt` |
 | `src/<Area>.fai` | one per area, always present: the record types of its record results, the private `foreign` declarations and the `internal` wrappers |
 | `src/Slots.fai` | always present: per struct that some function returns or rewrites, the private `foreign` getters and one `internal` reader of every field at once; the readers of the `int` slot when a record result needs them |
-| `shim/raylib_fai_shim_gen.c` | result slots and getters, struct builders, one export per function |
+| `shim/raylib_fai_shim_gen.c` | result slots and getters, struct builders, one export per binding |
 | `src/Raylib.fai` | generated whole: `version`, the `Graphics` interface and the instance `native` |
 | `src/Color.fai` | the named colors, the one region left, between marker comments |
 
@@ -957,6 +960,10 @@ lower-case one. `DrawTextureNPatch` splits as `Draw`, `Texture`, `N`, `Patch`.
 - The Fai name lower-cases the first word and capitalizes the rest:
   `GetFPS` → `getFps`, `OpenURL` → `openUrl`, `GetTouchPointId` →
   `getTouchPointId`, `DrawTextureNPatch` → `drawTextureNPatch`.
+- A fixed-size variant (below) carries its size as its last word:
+  `DrawLineStrip` at three points is `fai_rl_draw_line_strip_3` in the shim,
+  `drawLineStrip3` as its method, `drawLineStrip3Raw` as its raw foreign, and
+  its plan line is named `DrawLineStrip3`.
 - A raw foreign is the Fai name with `Raw`, the slot getters too
   (`lastVector2XRaw`), unless that is the method name of another binding of
   the same area; then it is the Fai name with `Foreign`: with `LoadImage` and
@@ -1083,7 +1090,8 @@ owned struct is copied before the call (6.4).
 | `Color` | `Color.Color` | `Int`, unpacked by `Color.rgba` |
 | a mapped struct by value | its record | one scalar per leaf field, in header order, named `<parameter>_<path>` and rebuilt by a struct builder |
 | a pointer to a mapped struct that is not an array, when the function has a `result … Record` directive, or when the result is `void` and no other pointer stays in the signature (a dropped one and a `const char *` do not count) | its record; under a record directive a field of the record, otherwise the Fai result is the record as raylib left it | the leaf fields, as above; the shim passes a local's address and stores the result in the slot. A struct that owns its data (`Tables.copies`: `Image`) is copied first, so the record the export was called with stays valid (6.4) |
-| a pointer to a mapped struct that is an array: `const`, or followed by an `int` named `count` or ending in `Count` | error: `the parameter <Function>.<name> cannot be mapped: an array of <Record>, which the FFI cannot carry` | |
+| a pointer to a mapped struct that is an array: `const`, or followed by an `int` named `count` or ending in `Count` | error: `the parameter <Function>.<name> cannot be mapped: an array of <Record>, which the FFI cannot carry`, unless the function has a `variant` directive: then the array is one record parameter per element (fixed-size variants, below) | |
+| an `int` right behind a variant's array, the count | not in the signature | not in the C signature; the call passes the size |
 | any other pointer to a mapped struct, beside another pointer or beside a result, without a `result … Record` directive | error: `the parameter <Function>.<name> cannot be mapped: <type>, a pointer that is not the one out parameter of a function with a void result` | |
 | a `const` pointer to anything else (`const void *`, `const unsigned char *`) | `Int`, the address | `Int`, `int64_t`, cast to the pointer type at the call |
 | a pointer to an `int` type or to `bool` under a `result … Record` directive | not in the signature: a field of the record | not in the C signature; the export declares a zeroed local and passes its address |
@@ -1107,6 +1115,50 @@ beyond the one out parameter, the dropped one and text. The planner refused
 all nineteen. Since the third step of P10 the two record results among them,
 `LoadImageAnim` and `CheckCollisionLines`, return a record; the other seventeen
 stay refused.
+
+**Fixed-size variants.** A function that takes a pointer array of mapped
+structs followed by a count (`DrawLineStrip`, `SetWindowIcons`,
+`ImageDrawTriangleFan`) gets a binding per size instead. A
+`variant <Function> <size>` directive makes one binding of the function for
+that size, and a function with such directives is planned once per directive,
+in the file order of its directives, instead of once as itself. The size is
+from 2 to 16.
+
+The array is the parameter that is a pointer to a mapped struct with an `int`
+right behind it; that count leaves the signature. The method takes one
+parameter per element in its place, each the record of the array's struct,
+named after the parameter with the element's number: `points1`, `points2`,
+`points3`. `drawLineStrip3 : Vector2.Vector2 -> Vector2.Vector2 ->
+Vector2.Vector2 -> Color.Color -> Unit`. Every other parameter is planned as
+it is without the directive. The array does not count as the out parameter: a
+variant of `ImageDrawLineStrip` keeps `dst` as its out parameter, copied
+before the call (6.4), and returns the image drawn on. The wrapper's doc
+comment names the size and the array: `/// raylib's `DrawLineStrip` with 3
+points: Draw lines sequence (using gl lines).`
+
+The shim export takes the leaf fields of every element, named `<parameter>_<n>_<leaf>`,
+declares the array in a local with the struct's builder and passes it with the
+size. Such an export always breaks the line:
+
+```c
+FAI_RL_EXPORT void fai_rl_draw_line_strip_3(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {
+  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };
+  DrawLineStrip(points, 3, fai_rl_color(color));
+}
+```
+
+The struct builder is emitted as for a struct taken by value; a file whose
+bindings are variants alone holds no result slot and no copy function. The
+local comes after the out struct's builder and its copy and before the call.
+
+A variant directive is checked against the header and the other directives.
+Its problems are `overrides line <n>: <Function> has no array of a mapped
+struct followed by a count`, `overrides line <n>: <Function> has two variant
+directives for <size>` and `the function <Function> has a drop directive and a
+variant directive`; a line that is not `variant <function> <size>` is
+`line <n>: variant needs <function> <size from 2 to 16>, found '<line>'`. As
+for every directive, a `variant` of a function that is not in the allowlist is
+`overrides line <n>: <Function> is not in the allowlist`.
 
 **Results.**
 
@@ -1234,7 +1286,8 @@ result of the area, a blank line before the first `foreign`.
 
 **The Fai modules.** An area module holds, per binding in plan order, the
 `foreign` line and then the wrapper: a doc comment
-`/// raylib's `<Function>`: <the header's comment>.`, the `internal` signature
+`/// raylib's `<Function>`: <the header's comment>.`, with ` with <size>
+<array>` before the colon for a variant; the `internal` signature
 over Fai types with the effect `{ Raylib.Graphics }`, and the body. Every
 parameter crosses through its wrapper unchanged except a color
 (`Color.rgba`), an enumeration or flag set (`toInt`) and a struct, which opens
@@ -1281,8 +1334,12 @@ through a pointer is rebuilt into a local named after the parameter, passed as
 is copied in between, `local = fai_rl_copy_image(local);`, where the copy
 function stands behind the builders, a comment of four lines and raylib's own
 `ImageCopy` behind a check of the data pointer: an image without data comes
-back as it is, so one that is invalid stays invalid. The wrapper of such a
-binding says so in a second doc comment line, naming its parameter: `/// It
+back as it is, so one that is invalid stays invalid. An array parameter of a
+variant is built next, into a local named after the parameter: one call to
+its struct's builder per element, `Vector2 points[] = {
+fai_rl_vector2(points_1_x, points_1_y), … };`.
+The wrapper of a binding that copies an image says so in a second doc comment
+line, naming its parameter: `/// It
 takes a copy of <name>: the image given is left as it was.` A string result is
 four
 statements: keep raylib's pointer, turn `NULL` into `""`, write `*out_len`
@@ -1302,7 +1359,8 @@ the whole plan is clean. The messages are fixed:
 `the field <struct>.<field> cannot be mapped: <type>`,
 `the functions <a> and <b> would both be named <name>` (each binding's method
 name and raw foreign name counted, once per name, after the entries' problems),
-and one message per directive problem, all prefixed `overrides line <n>: `.
+and one message per directive problem, all prefixed `overrides line <n>: `
+(fixed-size variants above).
 
 ### 9.4 Acceptance
 
@@ -1457,7 +1515,7 @@ which phases took each task.
 | P7 | **Native tooling**, done on Windows in two steps. `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` (P7a); `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1` (P7b). | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
 | P8 | **P1 scope.** A first step fixed what a dry run of all 216 functions found in the generator and the build command: a crashed compiler reported as a successful build, a text result on a function without parameters, several `Color` parameters with one name, and a raw foreign taking a wrapper's name. Then six batches that each end with a commit: window and timing; textures; drawing (which needs the render textures); input; shapes; text. The gallery example grows with each. All six batches are done: 216 functions, `gallery: 79 passed, 0 failed`. What 8.3 blocks stays unbound and is listed in `README.md`; monitor information, the glyph records and the fixed-size variants belong to P2. | Every P1 function is bound, or listed in `README.md` as blocked or left to the owner; the gallery example calls each one that an unattended run can; section 10 passes for each batch. | T3 |
 | P9 | **Color math** in Fai, done: thirteen functions in `src/Color.fai` (7.3) with 38 `example`s that hold raylib's values and 32 `forall`s, fifteen named cases in `tests/ColorSpec.fai`, and ten checks and two swatches in the gallery. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law: `gallery: 89 passed, 0 failed` on both run paths, and the port compared with raylib's own functions on 55,018 calls. | T4 |
-| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in seven steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`): done, with goldens for both and no binding using them until step 4. (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions: done, with 32 checks in the gallery. (5) An image a function rewrites is copied first, so the `Image *` functions stay pure and the image given keeps its data (6.4): done, with a golden for the export and its file and a rehearsal through the real shim; no binding uses it until step 6. (6) The 66 image functions: done, with 75 checks in the gallery, most reading a pixel back through `getImageColor`; one base image is given to every function that changes an image, read again after the last call and unloaded last. (7) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
+| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in seven steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`): done, with goldens for both and no binding using them until step 4. (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions: done, with 32 checks in the gallery. (5) An image a function rewrites is copied first, so the `Image *` functions stay pure and the image given keeps its data (6.4): done, with a golden for the export and its file and a rehearsal through the real shim; no binding uses it until step 6. (6) The 66 image functions: done, with 75 checks in the gallery, most reading a pixel back through `getImageColor`; one base image is given to every function that changes an image, read again after the last call and unloaded last. (7) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons, in two commits: the generator's `variant` directive is done, with a named case in each of the `plan`, `c` and `fai` suites (a plan per size, the export and the wrapper as goldens) and a dry run of all the intended directives through the real shim; no binding uses it until the second commit. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. | Written and reviewed. Each is verified by the owner on that system, because none can run here. | T6, T7 |
 | P12 | **Release hygiene.** License, `changelog.md`, CI for steps 1 to 4 of section 10, `README.md`. | CI is green on a fresh checkout. The tag `v0.1.0` is left to the owner. | T10 |
 | P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each. | T8, T9 |

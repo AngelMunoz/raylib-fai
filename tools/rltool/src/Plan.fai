@@ -18,6 +18,7 @@ public type ParamPlan =
   | OutStructParam { cName : String, record : Records.Record }
   | PointerParam { cName : String, cType : String }
   | StructParam { cName : String, record : Records.Record }
+  | ArrayParam { cName : String, count : Int, record : Records.Record }
   | TextParam String
 
 /// How the raylib result crosses the shim.
@@ -61,6 +62,8 @@ public type Binding = {
 /// once: record problems first, then per entry in allowlist order, then the
 /// declared names', then the directives' in file order. An entry with any
 /// problem, or whose function has a directive problem, contributes no binding.
+/// An entry whose function has usable `variant` directives contributes one
+/// binding per size, in the directives' file order.
 public plan : Model.Header -> List Allowlist.Entry -> List Overrides.Directive -> Result (List Binding) (List String)
 let plan header entries directives =
   let checkedOut = checked header entries directives
@@ -76,7 +79,7 @@ let built result = Result.withDefault [] result
 // The whole run assembled: every problem in its order — the records', the
 // entries', the declared names', the directives' — or the bindings of the
 // entries with no problem at all.
-assemble : Result (List Records.Record) (List String) -> Checked -> List (Result Binding (List String)) -> Result (List Binding) (List String)
+assemble : Result (List Records.Record) (List String) -> Checked -> List (Result (List Binding) (List String)) -> Result (List Binding) (List String)
 let assemble recordOut checkedOut outcomes =
   let surviving = kept checkedOut.blocked outcomes
   let problems =
@@ -180,28 +183,85 @@ let unNamed firsts name = List.filter (fun pair -> not (firstOf pair = name)) fi
 public rawOf : List Binding -> Binding -> String
 let rawOf bindings binding =
   if takesItsRawName bindings binding then
-    Naming.lowerCamel binding.function ++ "Foreign"
+    methodName binding ++ "Foreign"
   else
-    Naming.lowerCamel binding.function ++ "Raw"
+    methodName binding ++ "Raw"
 
 // Whether another binding of `bindings` has the subject binding's raw name as
 // its method name.
 takesItsRawName : List Binding -> Binding -> Bool
 let takesItsRawName bindings binding =
-  List.member (rawCandidate binding) (List.map methodName (List.filter (otherFunction binding) bindings))
+  List.member (rawCandidate binding) (List.map methodName (List.filter (otherBinding binding) bindings))
 
 // The raw name a binding would take when no other binding has it: its method
 // name with `Raw`.
 rawCandidate : Binding -> String
 let rawCandidate binding = methodName binding ++ "Raw"
 
-// A binding's method name: its function in lower camel case.
-methodName : Binding -> String
-let methodName binding = Naming.lowerCamel binding.function
+/// The size of a variant binding, read from its array parameter; 0 for a function bound without one.
+public variantOf : Binding -> Int
+let variantOf binding = Option.withDefault 0 (Option.map countOf (List.find isArray binding.params))
 
-// Whether `other` is not the subject binding's own function.
-otherFunction : Binding -> Binding -> Bool
-let otherFunction binding other = not (other.function = binding.function)
+// Whether a parameter is a fixed-size array.
+isArray : ParamPlan -> Bool
+let isArray plan =
+  match plan with
+  | ArrayParam _ -> true
+  | _ -> false
+
+// An array parameter's size, 0 for any other parameter.
+countOf : ParamPlan -> Int
+let countOf plan =
+  match plan with
+  | ArrayParam array -> array.count
+  | _ -> 0
+
+/// The C name of a binding's array parameter, `""` when it has none.
+public arrayName : Binding -> String
+let arrayName binding =
+  Option.withDefault "" (Option.map namedArray (List.find isArray binding.params))
+
+// The C name of an array parameter, `""` for any other parameter.
+namedArray : ParamPlan -> String
+let namedArray plan =
+  match plan with
+  | ArrayParam array -> array.cName
+  | _ -> ""
+
+/// The size of a variant binding behind its name, `""` for the function itself.
+public sizeOf : Binding -> String
+let sizeOf binding = if variantOf binding = 0 then "" else Int.toString (variantOf binding)
+
+/// A binding's method name: its function in lower camel case, its variant's size behind it.
+public methodName : Binding -> String
+let methodName binding = Naming.lowerCamel binding.function ++ sizeOf binding
+
+/// A binding's name as the plan shows it: its function, its variant's size behind it.
+public name : Binding -> String
+let name binding = binding.function ++ sizeOf binding
+
+/// The C name of a binding's export: `fai_rl_`, its function in snake case, `_` and its variant's size.
+public exportName : Binding -> String
+let exportName binding = "fai_rl_" ++ Naming.snake binding.function ++ exportSize binding
+
+// `_` and the variant's size, `""` for the function itself.
+exportSize : Binding -> String
+let exportSize binding =
+  if variantOf binding = 0 then "" else "_" ++ Int.toString (variantOf binding)
+
+/// The C name of the `i`-th element of the array parameter whose C name is `cName`.
+public elementCName : String -> Int -> String
+let elementCName cName i = cName ++ "_" ++ Int.toString i
+example: elementCName "points" 2 = "points_2"
+example: sizeOf initWindow = ""
+example: methodName initWindow = "initWindow"
+example: exportName initWindow = "fai_rl_init_window"
+
+// Whether `other` is not the subject binding itself: another function, or the
+// same one at another size.
+otherBinding : Binding -> Binding -> Bool
+let otherBinding binding other =
+  not (other.function = binding.function && variantOf other = variantOf binding)
 
 // The problems of `records`, `[]` when it succeeded.
 recordProblems : Result (List Records.Record) (List String) -> List String
@@ -211,11 +271,11 @@ let recordProblems recordOut =
   | Err problems -> problems
 
 // The problems of every entry outcome, in order.
-entryProblems : List (Result Binding (List String)) -> List String
+entryProblems : List (Result (List Binding) (List String)) -> List String
 let entryProblems outcomes = List.concatMap problemsOf outcomes
 
 // The problems of one outcome, `[]` for `Ok`.
-problemsOf : Result Binding (List String) -> List String
+problemsOf : Result (List Binding) (List String) -> List String
 let problemsOf outcome =
   match outcome with
   | Ok _ -> []
@@ -223,19 +283,23 @@ let problemsOf outcome =
 
 // The bindings of the outcomes that are `Ok` and not blocked by a directive
 // problem, in order.
-kept : List String -> List (Result Binding (List String)) -> List Binding
+kept : List String -> List (Result (List Binding) (List String)) -> List Binding
 let kept blocked outcomes =
   match outcomes with
   | [] -> []
-  | Ok binding :: rest ->
-    if List.member binding.function blocked then kept blocked rest else binding :: kept blocked rest
+  | Ok bindings :: rest ->
+    List.append (List.filter (allowedIn blocked) bindings) (kept blocked rest)
   | Err _ :: rest -> kept blocked rest
+
+// Whether a binding's function has no directive problem.
+allowedIn : List String -> Binding -> Bool
+let allowedIn blocked binding = not (List.member binding.function blocked)
 
 /// One binding as one line, for tests: `<Function>[<area>] <param> … -> <result>`.
 public show : Binding -> String
 let show binding =
   let params = String.join " " (List.map paramText binding.params)
-  binding.function ++ "[" ++ binding.area ++ "]" ++ withParams params ++ " -> " ++ resultText binding.result
+  name binding ++ "[" ++ binding.area ++ "]" ++ withParams params ++ " -> " ++ resultText binding.result
 
 // The space before the parameters, `""` when there are none.
 withParams : String -> String
@@ -256,7 +320,13 @@ let paramText plan =
   | OutStructParam out -> "&" ++ out.cName ++ ":" ++ out.record.name
   | PointerParam pointer -> pointer.cName ++ ":Int"
   | StructParam struct -> struct.cName ++ ":" ++ struct.record.name
+  | ArrayParam array ->
+    String.join " " (List.map (elementText array) (List.range 1 (array.count + 1)))
   | TextParam name -> name ++ ":String"
+
+// One element of an array parameter as it reads in the plan: its C name and the record.
+elementText : { cName : String, count : Int, record : Records.Record } -> Int -> String
+let elementText array i = elementCName array.cName i ++ ":" ++ array.record.name
 
 // One result as it reads in the Fai signature.
 resultText : ResultPlan -> String
@@ -292,11 +362,12 @@ type Context = {
   function : String,
   pointerCount : Int,
   records : List Records.Record,
+  variant : Int,
   voidResult : Bool
 }
 
 // One entry planned: its declaration, or the not-an-RLAPI problem.
-outcomeOf : Model.Header -> Checked -> List Records.Record -> Allowlist.Entry -> Result Binding (List String)
+outcomeOf : Model.Header -> Checked -> List Records.Record -> Allowlist.Entry -> Result (List Binding) (List String)
 let outcomeOf header checkedOut records entry =
   match findDecl entry.function header.decls with
   | None -> Err [
@@ -304,27 +375,75 @@ let outcomeOf header checkedOut records entry =
   ]
   | Some decl -> planned header checkedOut records entry decl
 
-// One entry with its declaration: its context built, its parameters and result
-// planned.
-planned : Model.Header -> Checked -> List Records.Record -> Allowlist.Entry -> Model.Decl -> Result Binding (List String)
+// One entry with its declaration: one binding per size of its variant
+// directives, in their file order, or the one binding of the function itself.
+planned : Model.Header -> Checked -> List Records.Record -> Allowlist.Entry -> Model.Decl -> Result (List Binding) (List String)
 let planned header checkedOut records entry decl =
+  allSized (List.map (sizedBinding header checkedOut records entry decl) (sizesOf checkedOut entry.function))
+
+// The sizes an entry is planned with: those of its usable variant directives,
+// in file order, or `[0]` for the function itself.
+sizesOf : Checked -> String -> List Int
+let sizesOf checkedOut function =
+  let sizes = variantSizes checkedOut function
+  if List.isEmpty sizes then [0] else sizes
+
+// The sizes of the usable variant directives of `function`, in file order.
+variantSizes : Checked -> String -> List Int
+let variantSizes checkedOut function = List.concatMap (sizeOn function) checkedOut.usable
+
+// `[size]` for the function's variant directive, `[]` for any other directive.
+sizeOn : String -> Overrides.Directive -> List Int
+let sizeOn function directive =
+  match directive with
+  | Overrides.Variant d -> if d.function = function then [d.size] else []
+  | _ -> []
+
+// One entry planned for one size of its arrays, or its problems.
+sizedBinding : Model.Header -> Checked -> List Records.Record -> Allowlist.Entry -> Model.Decl -> Int -> Result Binding (List String)
+let sizedBinding header checkedOut records entry decl variant =
   let context = {
     aliases = header.aliases,
     checked = checkedOut,
     function = entry.function,
     pointerCount = List.length (countedPointers header checkedOut decl),
     records = records,
+    variant = variant,
     voidResult = Types.isBase Model.Void (Types.resolve header.aliases decl.result)
   }
   match settled context decl with
-  | Ok pair -> Ok {
-    area = entry.area,
-    comment = decl.comment,
-    function = entry.function,
-    params = firstOf pair,
-    result = secondOf pair
-  }
+  | Ok pair -> bound context entry decl pair
   | Err problems -> Err problems
+
+// The binding of one planned entry, or the problem of a variant on a function
+// that also drops an array: the two directives cannot both hold.
+bound : Context -> Allowlist.Entry -> Model.Decl -> (List ParamPlan * ResultPlan) -> Result Binding (List String)
+let bound context entry decl pair =
+  if not (context.variant = 0) && List.any isDropped (firstOf pair) then
+    Err ["the function " ++ context.function ++ " has a drop directive and a variant directive"]
+  else
+    Ok {
+      area = entry.area,
+      comment = decl.comment,
+      function = entry.function,
+      params = firstOf pair,
+      result = secondOf pair
+    }
+
+// Whether a parameter was dropped by a directive.
+isDropped : ParamPlan -> Bool
+let isDropped plan =
+  match plan with
+  | DroppedParam _ -> true
+  | _ -> false
+
+// The bindings of every size in order, or the problems of the first size that has any.
+allSized : List (Result Binding (List String)) -> Result (List Binding) (List String)
+let allSized outcomes =
+  match outcomes with
+  | [] -> Ok []
+  | Ok binding :: rest -> Results.map (fun bindings -> binding :: bindings) (allSized rest)
+  | Err problems :: _ -> Err problems
 
 // The parameters and result of one declaration planned, or every problem of
 // the entry: a variadic one first, then the parameters', then the result's.
@@ -361,20 +480,21 @@ let walked context params plans problems =
   | param :: rest -> oneParam context rest param |> stepped context rest plans problems
 
 // The walk after one parameter was planned: on with its plan, past the count
-// parameter a dropped pointer consumes; a problem is collected and the walk
-// goes on without the parameter.
+// parameter a dropped pointer or a fixed-size array consumes; a problem is
+// collected and the walk goes on without the parameter.
 stepped : Context -> List Model.Param -> List ParamPlan -> List String -> Result ParamPlan String -> (List ParamPlan * List String)
 let stepped context rest plans problems outcome =
   match outcome with
   | Ok plan -> walked context (skipDropped plan rest) (List.append plans [plan]) problems
   | Err problem -> walked context rest plans (List.append problems [problem])
 
-// The parameters left after one plan: a dropped pointer consumes the count
-// parameter behind it.
+// The parameters left after one plan: a dropped pointer or a fixed-size array
+// consumes the count parameter behind it.
 skipDropped : ParamPlan -> List Model.Param -> List Model.Param
 let skipDropped plan rest =
   match plan with
   | DroppedParam _ -> List.drop 1 rest
+  | ArrayParam _ -> List.drop 1 rest
   | _ -> rest
 
 // One parameter planned: a valid `drop` directive wins, then the name must
@@ -601,8 +721,7 @@ let leafSort context resolved =
 plannedPointer : Context -> Model.Param -> Model.CType -> PointerSort -> Result ParamPlan String
 let plannedPointer context param resolved sort =
   match sort with
-  | AnArrayOf record ->
-    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: an array of " ++ record.name ++ ", which the FFI cannot carry")
+  | AnArrayOf record -> arrayOrRefused context param record
   | TheOutParam record -> Ok (OutStructParam { cName = scalarName param, record = record })
   | AnotherStructPointer ->
     Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved ++ ", a pointer that is not the one out parameter of a function with a void result")
@@ -615,6 +734,15 @@ let plannedPointer context param resolved sort =
     })
   | AnOutParam ->
     Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved ++ ", an out parameter the FFI cannot carry")
+
+// A pointer to an array: one struct parameter per element under a variant
+// directive, the refusal without one.
+arrayOrRefused : Context -> Model.Param -> Records.Record -> Result ParamPlan String
+let arrayOrRefused context param record =
+  if context.variant = 0 then
+    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: an array of " ++ record.name ++ ", which the FFI cannot carry")
+  else
+    Ok (ArrayParam { cName = scalarName param, count = context.variant, record = record })
 
 // The Fai type a pointer parameter of a record result writes through: `Int` for
 // a pointer to an int type, `Bool` for a pointer to `bool`, `""` for any other
@@ -674,11 +802,17 @@ countedPointers : Model.Header -> Checked -> Model.Decl -> List Model.Param
 let countedPointers header checkedOut decl =
   List.filter (counted header checkedOut decl) decl.params
 
-// Whether a parameter counts as a pointer of the signature: a dropped one and
-// a text pointer do not.
+// Whether a parameter counts as a pointer of the signature: a dropped one, a
+// text pointer and the array a variant takes do not.
 counted : Model.Header -> Checked -> Model.Decl -> Model.Param -> Bool
 let counted header checkedOut decl param =
-  isPointer param.ctype && not (Types.isPointerTo Model.Char param.ctype) && not (Option.isSome (droppedOn checkedOut decl param))
+  isPointer param.ctype && not (Types.isPointerTo Model.Char param.ctype) && not (Option.isSome (droppedOn checkedOut decl param)) && not (variantArray header checkedOut decl param)
+
+// Whether the parameter is the array a variant directive of the function
+// takes out of the signature.
+variantArray : Model.Header -> Checked -> Model.Decl -> Model.Param -> Bool
+let variantArray header checkedOut decl param =
+  not (List.isEmpty (variantSizes checkedOut decl.name)) && Option.withDefault false (Option.map (isArrayParameter header param) (nextAfter param.name decl.params))
 
 // The usable `drop` directive over this parameter, if any.
 droppedOn : Checked -> Model.Decl -> Model.Param -> Option Overrides.Directive
@@ -989,6 +1123,7 @@ let functionOf directive =
   | Overrides.ResultChar d -> d.function
   | Overrides.ResultEnum d -> d.function
   | Overrides.ResultRecord d -> d.function
+  | Overrides.Variant d -> d.function
 
 // A directive's 1-based line.
 lineOf : Overrides.Directive -> Int
@@ -999,6 +1134,7 @@ let lineOf directive =
   | Overrides.ResultChar d -> d.line
   | Overrides.ResultEnum d -> d.line
   | Overrides.ResultRecord d -> d.line
+  | Overrides.Variant d -> d.line
 
 // One known directive by its kind.
 byKind : Model.Header -> Scan -> Overrides.Directive -> Scan
@@ -1009,6 +1145,7 @@ let byKind header acc directive =
   | Overrides.ResultChar d -> charResult header acc d
   | Overrides.ResultEnum d -> enumResult header acc d
   | Overrides.ResultRecord d -> recordDirective header acc d
+  | Overrides.Variant d -> varianted header acc d
 
 // A `param` directive: the duplicate key is counted first, then the parameter,
 // its int-ness and its enumeration.
@@ -1050,6 +1187,68 @@ let recordDirective header acc d =
 recordProblem : { function : String, line : Int, name : String } -> Option String
 let recordProblem d =
   if isTypeName d.name then None else Some (overridesError d.line (d.name ++ " is not a type name"))
+
+// A `variant <function> <size>` directive: the duplicate key first, then the
+// array the function must have.
+varianted : Model.Header -> Scan -> { function : String, line : Int, size : Int } -> Scan
+let varianted header acc d =
+  let key = "variant " ++ d.function ++ " " ++ Int.toString d.size
+  if List.member key acc.seen then
+    failed acc d.function (overridesError d.line (d.function ++ " has two variant directives for " ++ Int.toString d.size))
+  else
+    applied acc d.function (Overrides.Variant d) key (variantProblem header d)
+
+// The problem of a `variant` directive against the header, `None` when the
+// function has an array parameter.
+variantProblem : Model.Header -> { function : String, line : Int, size : Int } -> Option String
+let variantProblem header d =
+  if hasArrayParameter header d.function then
+    None
+  else
+    Some (overridesError d.line (d.function ++ " has no array of a mapped struct followed by a count"))
+
+// Whether the function has an array parameter: a pointer to a mapped struct
+// with the count behind it.
+hasArrayParameter : Model.Header -> String -> Bool
+let hasArrayParameter header functionName =
+  Option.withDefault false (Option.map (arraysIn header) (findDecl functionName header.decls))
+
+// Whether one declaration has an array parameter.
+arraysIn : Model.Header -> Model.Decl -> Bool
+let arraysIn header decl = paramsHaveArray header decl.params
+
+// Whether the parameters hold one that is an array, looking at the rest behind each.
+paramsHaveArray : Model.Header -> List Model.Param -> Bool
+let paramsHaveArray header params =
+  match params with
+  | [] -> false
+  | param :: rest -> arrayBehind header param rest || paramsHaveArray header rest
+
+// Whether the parameter is an array, the count in front of the rest behind it.
+arrayBehind : Model.Header -> Model.Param -> List Model.Param -> Bool
+let arrayBehind header param rest =
+  match rest with
+  | next :: _ -> isArrayParameter header param next
+  | [] -> false
+
+// Whether a parameter is an array: a pointer to a mapped struct, the count behind it.
+isArrayParameter : Model.Header -> Model.Param -> Model.Param -> Bool
+let isArrayParameter header param next =
+  pointsToMapped header param.ctype && countName next.name && intOf header.aliases next.ctype
+
+// Whether a type is a pointer to one of the mapped structs, aliases followed.
+pointsToMapped : Model.Header -> Model.CType -> Bool
+let pointsToMapped header ctype =
+  match Types.resolve header.aliases ctype with
+  | Model.Pointer pointer -> namedMapped header (Types.resolve header.aliases pointer.inner)
+  | _ -> false
+
+// Whether a resolved type names one of the mapped structs.
+namedMapped : Model.Header -> Model.CType -> Bool
+let namedMapped header resolved =
+  match resolved with
+  | Model.Base (Model.Named name) -> Option.isSome (Tables.findStruct name)
+  | _ -> false
 
 // Whether `name` can name a type: an upper-case letter, then letters and digits.
 isTypeName : String -> Bool

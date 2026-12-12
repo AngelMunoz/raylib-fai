@@ -3,15 +3,16 @@ module Overrides
 // The parser for tools/overrides.txt (SPEC 9.1): one directive per line, with
 // every problem reported together. The directives say what the header cannot
 // express: a parameter's enumeration, a dropped array, the result's
-// enumeration or codepoint, and the record a result and its out parameters
-// make together.
-/// One directive of the overrides (tools/overrides.txt). `line` is its 1-based line.
+// enumeration or codepoint, the record a result and its out parameters make
+// together, and the size of a fixed-size variant of a pointer array.
+/// One directive of the overrides (tools/overrides.txt). `line` is its 1-based line; a `Variant` names its function and the size of a fixed-size variant of a pointer array.
 public type Directive =
   | Drop { count : String, function : String, line : Int, pointer : String }
   | Param { enum : String, function : String, line : Int, parameter : String }
   | ResultChar { function : String, line : Int }
   | ResultEnum { enum : String, function : String, line : Int }
   | ResultRecord { function : String, line : Int, name : String }
+  | Variant { function : String, line : Int, size : Int }
 
 /// Parse the overrides. Blank lines and `#` comments are ignored. Every
 /// problem is reported, each as `line <n>: <message>`, in file order.
@@ -72,7 +73,7 @@ let known n line kind rest acc =
 
 // Whether `kind` names a directive.
 isKind : String -> Bool
-let isKind kind = kind = "drop" || kind = "param" || kind = "result"
+let isKind kind = kind = "drop" || kind = "param" || kind = "result" || kind = "variant"
 
 // The directive by its kind, or the unknown-kind problem.
 dispatch : Int -> String -> String -> List String -> Scan -> Scan
@@ -81,6 +82,7 @@ let dispatch n line kind rest acc =
   | "drop" -> drop n line rest acc
   | "param" -> param n line rest acc
   | "result" -> result n line rest acc
+  | "variant" -> variant n line rest acc
   | other -> { acc with errors = problem n ("unknown directive '" ++ other ++ "'") :: acc.errors }
 
 // A `param <function> <parameter> <enum>` line.
@@ -152,6 +154,30 @@ let recordResult n line function tail acc =
     errors = problem n (needs "result" "<function> Record <name>" line) :: acc.errors
   }
 
+// A `variant <function> <size>` line: the size is from 2 to 16.
+variant : Int -> String -> List String -> Scan -> Scan
+let variant n line words acc =
+  match words with
+  | function :: size :: [] -> variantOf n line function size acc
+  | _ -> { acc with
+    errors = problem n (needs "variant" "<function> <size from 2 to 16>" line) :: acc.errors
+  }
+
+// The directive for a size that reads as one from 2 to 16, the problem otherwise.
+variantOf : Int -> String -> String -> String -> Scan -> Scan
+let variantOf n line function size acc =
+  match Int.fromString size |> Option.andThen sized with
+  | Some count -> { acc with
+    directives = Variant { function = function, line = n, size = count } :: acc.directives
+  }
+  | None -> { acc with
+    errors = problem n (needs "variant" "<function> <size from 2 to 16>" line) :: acc.errors
+  }
+
+// The size when it is from 2 to 16, `None` otherwise.
+sized : Int -> Option Int
+let sized size = if size >= 2 && size <= 16 then Some size else None
+
 // The wrong-shape problem of one directive.
 needs : String -> String -> String -> String
 let needs directive what line = directive ++ " needs " ++ what ++ ", found '" ++ line ++ "'"
@@ -198,4 +224,16 @@ example: parse "result F Option\n" = Err [
 ]
 example: parse "result F Option Key extra\n" = Err [
   "line 1: result needs <function> Option <enum>, found 'result F Option Key extra'"
+]
+example: parse "variant DrawLineStrip 3\n" = Ok [
+  Variant { function = "DrawLineStrip", line = 1, size = 3 }
+]
+example: parse "variant DrawLineStrip x\n" = Err [
+  "line 1: variant needs <function> <size from 2 to 16>, found 'variant DrawLineStrip x'"
+]
+example: parse "variant DrawLineStrip 1\n" = Err [
+  "line 1: variant needs <function> <size from 2 to 16>, found 'variant DrawLineStrip 1'"
+]
+example: parse "variant DrawLineStrip\n" = Err [
+  "line 1: variant needs <function> <size from 2 to 16>, found 'variant DrawLineStrip'"
 ]

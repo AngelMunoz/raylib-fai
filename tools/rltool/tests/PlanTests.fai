@@ -498,7 +498,13 @@ let showParamPlan plan =
   | Plan.OutStructParam out -> "out " ++ out.cName ++ " " ++ showRecordFull out.record
   | Plan.PointerParam pointer -> "pointer " ++ pointer.cName ++ " (" ++ pointer.cType ++ ")"
   | Plan.StructParam struct -> "struct " ++ struct.cName ++ " " ++ showRecordFull struct.record
+  | Plan.ArrayParam array ->
+    "array " ++ String.join " " (List.map (elementShown array) (List.range 1 (array.count + 1)))
   | Plan.TextParam name -> "text " ++ name
+
+// One element of an array parameter with the details `Plan.show` hides.
+elementShown : { cName : String, count : Int, record : Records.Record } -> Int -> String
+let elementShown array i = Plan.elementCName array.cName i ++ " " ++ showRecordFull array.record
 
 // One result plan with the details `Plan.show` hides.
 showResultPlan : Plan.ResultPlan -> String
@@ -558,6 +564,33 @@ let recordFor function name line = Overrides.ResultRecord {
   name = name
 }
 
+// A `variant` directive on a chosen line.
+variantFor : String -> Int -> Int -> Overrides.Directive
+let variantFor function size line = Overrides.Variant {
+  function = function,
+  line = line,
+  size = size
+}
+
+// The hand-made binding of `InitWindow`, for the size checks.
+initWindow : Plan.Binding
+let initWindow = {
+  area = "window",
+  comment = "",
+  function = "InitWindow",
+  params = [Plan.IntParam "width", Plan.IntParam "height", Plan.TextParam "title"],
+  result = Plan.UnitResult
+}
+
+// The one binding `DrawLineStrip` plans with its size-3 variant, or
+// `initWindow` when planning fails.
+variantStrip : Model.Header -> Plan.Binding
+let variantStrip header =
+  Results.valueOr (fun _ ->
+    initWindow) (oneBinding header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+    variantFor "DrawLineStrip" 3 1
+  ])
+
 // One `RLAPI` declaration snippet per shape.
 updateSnippet : String
 let updateSnippet = "RLAPI void UpdateTexture(Texture2D texture, const void *pixels);"
@@ -595,6 +628,10 @@ let snatchSnippet = "RLAPI void Snatch(int A1);"
 lineStripSnippet : String
 let lineStripSnippet =
   "RLAPI void DrawLineStrip(const Vector2 *points, int pointCount, Color color);"
+
+collisionPolySnippet : String
+let collisionPolySnippet =
+  "RLAPI bool CheckCollisionPointPoly(Vector2 point, const Vector2 *points, int pointCount);"
 
 iconsSnippet : String
 let iconsSnippet = "RLAPI void SetWindowIcons(Image *images, int count);"
@@ -1049,6 +1086,50 @@ let checkRecordResults header = Expect.all [
   ])
 ]
 
+let case022 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkVariants
+
+// A `variant` directive binds an array a fixed size at a time.
+checkVariants : Model.Header -> Test.Check
+let checkVariants header = Expect.all [
+  Expect.equal shownOne (Ok "DrawLineStrip3[shapes] points_1:Vector2 points_2:Vector2 points_3:Vector2 color:Color -> Unit") (oneLine header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+    variantFor "DrawLineStrip" 3 1
+  ]),
+  Expect.equal shownOne (Ok "DrawLineStrip5[shapes] points_1:Vector2 points_2:Vector2 points_3:Vector2 points_4:Vector2 points_5:Vector2 color:Color -> Unit") (oneLine header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+    variantFor "DrawLineStrip" 5 1
+  ]),
+  Expect.equal shownOne (Ok "CheckCollisionPointPoly4[shapes] point:Vector2 points_1:Vector2 points_2:Vector2 points_3:Vector2 points_4:Vector2 -> Bool") (oneLine header collisionPolySnippet (entryFor "shapes" "CheckCollisionPointPoly") [
+    variantFor "CheckCollisionPointPoly" 4 1
+  ]),
+  Expect.equal shownOne (Ok "SetWindowIcons2[window] images_1:Image images_2:Image -> Unit") (oneLine header iconsSnippet (entryFor "window" "SetWindowIcons") [
+    variantFor "SetWindowIcons" 2 1
+  ]),
+  Expect.equal shownOne (Ok "ImageDrawLineStrip3[textures] &dst:Image points_1:Vector2 points_2:Vector2 points_3:Vector2 color:Color -> Image") (oneLine header imageLineStripSnippet (entryFor "textures" "ImageDrawLineStrip") [
+    variantFor "ImageDrawLineStrip" 3 1
+  ]),
+  Expect.equal showShown (Ok [
+    "DrawLineStrip5[shapes] points_1:Vector2 points_2:Vector2 points_3:Vector2 points_4:Vector2 points_5:Vector2 color:Color -> Unit",
+    "DrawLineStrip3[shapes] points_1:Vector2 points_2:Vector2 points_3:Vector2 color:Color -> Unit"
+  ]) (plannedFromText header (listing "shapes" "DrawLineStrip") [
+    variantFor "DrawLineStrip" 5 1,
+    variantFor "DrawLineStrip" 3 2
+  ]),
+  Expect.equal asText "failed [the parameter DrawLineStrip.points cannot be mapped: an array of Vector2, which the FFI cannot carry]" (planTextWith header (listing "shapes" "DrawLineStrip") []),
+  Expect.equal asText "failed [overrides line 1: DrawLine has no array of a mapped struct followed by a count]" (planTextWith header (listing "shapes" "DrawLine") [
+    variantFor "DrawLine" 3 1
+  ]),
+  Expect.equal asText "failed [overrides line 2: DrawLineStrip has two variant directives for 3]" (planTextWith header (listing "shapes" "DrawLineStrip") [
+    variantFor "DrawLineStrip" 3 1,
+    variantFor "DrawLineStrip" 3 2
+  ]),
+  Expect.equal asText "failed [the function DrawLineStrip has a drop directive and a variant directive]" (planTextWith header (listing "shapes" "DrawLineStrip") [
+    dropFor "DrawLineStrip" "points" "pointCount" 1,
+    variantFor "DrawLineStrip" 3 2
+  ]),
+  Expect.equal asText "fai_rl_draw_line_strip_3" (Plan.exportName (variantStrip header)),
+  Expect.equal asText "drawLineStrip3Raw" (Plan.rawOf [variantStrip header] (variantStrip header)),
+  Expect.equal asText "" (Plan.sizeOf initWindow)
+]
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the nine mapped structs with their leaves" case001,
@@ -1071,5 +1152,6 @@ let tests = Test.describe "plan" [
   Test.test "every problem of a declaration is reported at once" case018,
   Test.test "a text parameter is no other pointer" case019,
   Test.test "a Color result, a glyph record and a flag set plan their bindings" case020,
-  Test.test "a record result plans its out leaf and its out struct" case021
+  Test.test "a record result plans its out leaf and its out struct" case021,
+  Test.test "a variant directive binds an array a fixed size at a time" case022
 ]

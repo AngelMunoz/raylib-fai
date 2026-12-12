@@ -618,6 +618,30 @@ let gestureResult = Overrides.ResultEnum {
   line = 1
 }
 
+// A `variant` directive on a chosen line.
+variantFor : String -> Int -> Int -> Overrides.Directive
+let variantFor function size line = Overrides.Variant {
+  function = function,
+  line = line,
+  size = size
+}
+
+// One `RLAPI` declaration snippet per variant shape.
+lineStripSnippet : String
+let lineStripSnippet =
+  "RLAPI void DrawLineStrip(const Vector2 *points, int pointCount, Color color);"
+
+collisionPolySnippet : String
+let collisionPolySnippet =
+  "RLAPI bool CheckCollisionPointPoly(Vector2 point, const Vector2 *points, int pointCount);"
+
+iconsSnippet : String
+let iconsSnippet = "RLAPI void SetWindowIcons(Image *images, int count);"
+
+imageLineStripSnippet : String
+let imageLineStripSnippet =
+  "RLAPI void ImageDrawLineStrip(Image *dst, const Vector2 *points, int pointCount, Color color);"
+
 let case005 _ = Expect.all [
   Expect.isTrue "the builders ruler starts with its title" (Text.startsWith "// --- Struct builders " (C.ruler "Struct builders")),
   Expect.equal Int.toString 75 (String.length (C.ruler "window")),
@@ -804,6 +828,71 @@ let ownedFileGolden header =
     imageCropExportGolden
   ] ++ "\n"
 
+let case010 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkVariants
+
+// A variant builds its array in a local and passes its size.
+checkVariants : Model.Header -> Test.Check
+let checkVariants header = Expect.all [
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT void fai_rl_draw_line_strip_3(double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {",
+    "  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };",
+    "  DrawLineStrip(points, 3, fai_rl_color(color));",
+    "}"
+  ])) (oneExport header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+    variantFor "DrawLineStrip" 3 1
+  ]),
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT void fai_rl_set_window_icons_2(int64_t images_1_data, int64_t images_1_width, int64_t images_1_height, int64_t images_1_mipmaps, int64_t images_1_format, int64_t images_2_data, int64_t images_2_width, int64_t images_2_height, int64_t images_2_mipmaps, int64_t images_2_format) {",
+    "  Image images[] = { fai_rl_image(images_1_data, images_1_width, images_1_height, images_1_mipmaps, images_1_format), fai_rl_image(images_2_data, images_2_width, images_2_height, images_2_mipmaps, images_2_format) };",
+    "  SetWindowIcons(images, 2);",
+    "}"
+  ])) (oneExport header iconsSnippet (entryFor "window" "SetWindowIcons") [
+    variantFor "SetWindowIcons" 2 1
+  ]),
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT void fai_rl_image_draw_line_strip_3(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double points_1_x, double points_1_y, double points_2_x, double points_2_y, double points_3_x, double points_3_y, int64_t color) {",
+    "  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);",
+    "  dst = fai_rl_copy_image(dst);",
+    "  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y), fai_rl_vector2(points_3_x, points_3_y) };",
+    "  ImageDrawLineStrip(&dst, points, 3, fai_rl_color(color));",
+    "  fai_rl_last_Image = dst;",
+    "}"
+  ])) (oneExport header imageLineStripSnippet (entryFor "textures" "ImageDrawLineStrip") [
+    variantFor "ImageDrawLineStrip" 3 1
+  ]),
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT int64_t fai_rl_check_collision_point_poly_2(double point_x, double point_y, double points_1_x, double points_1_y, double points_2_x, double points_2_y) {",
+    "  Vector2 points[] = { fai_rl_vector2(points_1_x, points_1_y), fai_rl_vector2(points_2_x, points_2_y) };",
+    "  return CheckCollisionPointPoly(fai_rl_vector2(point_x, point_y), points, 2) ? 1 : 0;",
+    "}"
+  ])) (oneExport header collisionPolySnippet (entryFor "shapes" "CheckCollisionPointPoly") [
+    variantFor "CheckCollisionPointPoly" 2 1
+  ]),
+  Expect.isTrue "the DrawLineStrip file builds its Vector2 elements" (String.contains (variantFile header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+    variantFor "DrawLineStrip" 3 1
+  ]) "static Vector2 fai_rl_vector2(double x, double y) {"),
+  Expect.isTrue "the DrawLineStrip file holds no copy function" (not (String.contains (variantFile header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+    variantFor "DrawLineStrip" 3 1
+  ]) "fai_rl_copy_image")),
+  Expect.isTrue "the ImageDrawLineStrip file builds Image and Vector2" (String.contains (variantFile header imageLineStripSnippet (entryFor "textures" "ImageDrawLineStrip") [
+    variantFor "ImageDrawLineStrip" 3 1
+  ]) "static Image fai_rl_image(" && String.contains (variantFile header imageLineStripSnippet (entryFor "textures" "ImageDrawLineStrip") [
+    variantFor "ImageDrawLineStrip" 3 1
+  ]) "static Vector2 fai_rl_vector2("),
+  Expect.isTrue "the ImageDrawLineStrip file holds the copy function" (String.contains (variantFile header imageLineStripSnippet (entryFor "textures" "ImageDrawLineStrip") [
+    variantFor "ImageDrawLineStrip" 3 1
+  ]) "static Image fai_rl_copy_image(Image value) {")
+]
+
+// The whole generated file for the one binding planned for `entry` with
+// `directives`, `""` when planning fails.
+variantFile : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> String
+let variantFile header snippet entry directives =
+  Results.valueOr (fun _ ->
+    "") (Results.map (fun binding -> C.file "6.2" [
+    binding
+  ]) (oneBinding header snippet entry directives))
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "c" [
   Test.test "the 14 exports equal the hand-written shim, function for function" case001,
@@ -814,5 +903,6 @@ let tests = Test.describe "c" [
   Test.test "the text result on a function without parameters takes only the length pointer" case006,
   Test.test "every color parameter is named after its raylib parameter" case007,
   Test.test "a record result stores its struct in its slot and its scalar in the int slot" case008,
-  Test.test "an out parameter of an owned struct is copied before the call" case009
+  Test.test "an out parameter of an owned struct is copied before the call" case009,
+  Test.test "a variant builds its array in a local and passes its size" case010
 ]

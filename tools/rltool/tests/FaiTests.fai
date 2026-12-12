@@ -745,6 +745,22 @@ let collisionLinesResult = Overrides.ResultRecord {
 charResultDirective : Overrides.Directive
 let charResultDirective = Overrides.ResultChar { function = "GetCharPressed", line = 2 }
 
+// A `variant` directive on a chosen line.
+variantFor : String -> Int -> Int -> Overrides.Directive
+let variantFor function size line = Overrides.Variant {
+  function = function,
+  line = line,
+  size = size
+}
+
+// One `RLAPI` declaration snippet per variant shape.
+lineStripSnippet : String
+let lineStripSnippet =
+  "RLAPI void DrawLineStrip(const Vector2 *points, int pointCount, Color color);"
+
+iconsSnippet : String
+let iconsSnippet = "RLAPI void SetWindowIcons(Image *images, int count);"
+
 // The record named `name` in `header`, an empty record when there is none.
 recordNamed : Model.Header -> String -> Records.Record
 let recordNamed header name =
@@ -988,6 +1004,44 @@ let checkCopiedImage header = Expect.all [
   Expect.isTrue "the wrapper of a texture's out parameter has no copy line" (not (String.contains (shownText (oneWrapper header mipmapsSnippet (entryFor "textures" "GenTextureMipmaps") [])) "takes a copy"))
 ]
 
+let case010 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkVariants
+
+// A variant takes one parameter per element and names itself with its size.
+checkVariants : Model.Header -> Test.Check
+let checkVariants header =
+  let binding =
+    Results.valueOr (fun _ ->
+      noBinding) (oneBinding header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+      variantFor "DrawLineStrip" 3 1
+    ])
+  let moduleText = Fai.raylibModule "6.2" [binding]
+  Expect.all [
+    Expect.equal shownText (Ok "foreign \"fai_rl_draw_line_strip_3\" drawLineStrip3Raw : Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }") (oneForeign header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+      variantFor "DrawLineStrip" 3 1
+    ]),
+    Expect.equal shownText (Ok (golden [
+      "/// raylib's `DrawLineStrip` with 3 points: Draw lines sequence (using gl lines).",
+      "internal drawLineStrip3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }",
+      "let drawLineStrip3 points1 points2 points3 color =",
+      "  drawLineStrip3Raw points1.x points1.y points2.x points2.y points3.x points3.y (Color.rgba color)"
+    ])) (oneWrapper header lineStripSnippet (entryFor "shapes" "DrawLineStrip") [
+      variantFor "DrawLineStrip" 3 1
+    ]),
+    Expect.equal shownText (Ok "foreign \"fai_rl_set_window_icons_2\" setWindowIcons2Raw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }") (oneForeign header iconsSnippet (entryFor "window" "SetWindowIcons") [
+      variantFor "SetWindowIcons" 2 1
+    ]),
+    Expect.equal shownText (Ok (golden [
+      "/// raylib's `SetWindowIcons` with 2 images: Set icon for window (multiple images, RGBA 32bit).",
+      "internal setWindowIcons2 : Image.Image -> Image.Image -> Unit / { Raylib.Graphics }",
+      "let setWindowIcons2 images1 images2 =",
+      "  setWindowIcons2Raw images1.data images1.width images1.height images1.mipmaps images1.format images2.data images2.width images2.height images2.mipmaps images2.format"
+    ])) (oneWrapper header iconsSnippet (entryFor "window" "SetWindowIcons") [
+      variantFor "SetWindowIcons" 2 1
+    ]),
+    Expect.isTrue "the capability's interface names the method with its size" (String.contains moduleText "  drawLineStrip3 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }"),
+    Expect.isTrue "the capability's instance calls the area's method" (String.contains moduleText "  drawLineStrip3 points1 points2 points3 color = Shapes.drawLineStrip3 points1 points2 points3 color")
+  ]
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "fai" [
   Test.test "the Window module of the former inputs is exact" case001,
@@ -998,5 +1052,6 @@ let tests = Test.describe "fai" [
   Test.test "the parameter-name rules hold and the refusal names the parameter" case006,
   Test.test "the two load-image bindings name their raw foreigns apart" case007,
   Test.test "a record result types its area module and reads its slots" case008,
-  Test.test "a wrapper that rewrites an owned image says it takes a copy" case009
+  Test.test "a wrapper that rewrites an owned image says it takes a copy" case009,
+  Test.test "a variant takes one parameter per element and names itself with its size" case010
 ]

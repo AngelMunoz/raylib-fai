@@ -33,6 +33,7 @@ let showDirective directive =
   | Overrides.ResultChar d -> "result " ++ d.function ++ " Option Char"
   | Overrides.ResultEnum d -> "result " ++ d.function ++ " Option " ++ d.enum
   | Overrides.ResultRecord d -> "result " ++ d.function ++ " Record " ++ d.name
+  | Overrides.Variant d -> "variant " ++ d.function ++ " " ++ Int.toString d.size
 
 // A directives result with every directive shown.
 shownDirectives : Result (List Overrides.Directive) (List String) -> Result (List String) (List String)

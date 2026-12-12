@@ -252,6 +252,7 @@ paramRecord : Plan.ResultPlan -> List Records.Record -> Plan.ParamPlan -> List R
 let paramRecord result kept plan =
   match plan with
   | Plan.StructParam struct -> addRecord kept struct.record
+  | Plan.ArrayParam array -> addRecord kept array.record
   | _ -> outParam result kept plan
 
 /// The records some binding rebuilds as an out parameter it rewrites, in the
@@ -327,9 +328,9 @@ let resultGlue plan =
   | Plan.TextResult -> ""
   | _ -> " "
 
-// The C name of one binding's export: `fai_rl_` plus its function in snake case.
+// The C name of one binding's export, as `Plan.exportName` spells it.
 exportName : Plan.Binding -> String
-let exportName binding = "fai_rl_" ++ Naming.snake binding.function
+let exportName binding = Plan.exportName binding
 
 // The C type of one binding's result as it stands in the signature.
 resultType : Plan.ResultPlan -> String
@@ -379,7 +380,15 @@ let paramDecl result plan =
     if isRecordResult result then [] else List.map (leafParam out.cName) out.record.leaves
   | Plan.PointerParam pointer -> ["int64_t " ++ pointer.cName]
   | Plan.StructParam struct -> List.map (leafParam struct.cName) struct.record.leaves
+  | Plan.ArrayParam array ->
+    List.concat (List.map (elementDecls array) (List.range 1 (array.count + 1)))
   | Plan.TextParam name -> ["const char *" ++ name, "int64_t " ++ name ++ "_len"]
+
+// One element of an array parameter's declarations: one per leaf field, named
+// `<parameter>_<index>_<path>`.
+elementDecls : { cName : String, count : Int, record : Records.Record } -> Int -> List String
+let elementDecls array i =
+  List.map (leafParam (Plan.elementCName array.cName i)) array.record.leaves
 
 // One leaf's parameter of a struct parameter: `<cName>_<path>`.
 leafParam : String -> Records.Leaf -> String
@@ -403,29 +412,34 @@ onOneLine : Plan.Binding -> String -> Bool
 let onOneLine binding signature = not (isWide binding) && String.length (signature ++ " {") <= 100
 
 // Whether a binding has a record result, a text parameter, an out struct
-// parameter or a text result, the shapes that always break the line.
+// parameter, an array parameter or a text result, the shapes that always break
+// the line.
 isWide : Plan.Binding -> Bool
 let isWide binding =
   isRecordResult binding.result || hasWideParam binding.params || not (List.isEmpty (lengthPointer binding.result))
 
-// Whether any parameter is a text or out struct parameter.
+// Whether any parameter is a text, out struct or array parameter; an array
+// parameter always breaks the line too.
 hasWideParam : List Plan.ParamPlan -> Bool
 let hasWideParam params =
   match params with
   | [] -> false
   | Plan.TextParam _ :: _ -> true
   | Plan.OutStructParam _ :: _ -> true
+  | Plan.ArrayParam _ :: _ -> true
   | _ :: rest -> hasWideParam rest
 
 // The export's statements, in order: under a record result the out locals,
-// the text locals, the call and its stores, the text frees; otherwise the
-// text locals, the out struct's builder, the call, the text frees.
+// the text locals, the array locals, the call and its stores, the text frees;
+// otherwise the text locals, the out struct's builder, the array locals, the
+// call, the text frees.
 exportStatements : Plan.Binding -> List String
 let exportStatements binding =
   if isRecordResult binding.result then
     List.concat [
       outLocals binding.params,
       textInits binding.params,
+      arrayLocals binding.params,
       callLines binding,
       textFrees binding.params
     ]
@@ -433,6 +447,7 @@ let exportStatements binding =
     List.concat [
       textInits binding.params,
       outBuilder binding.params,
+      arrayLocals binding.params,
       callLines binding,
       textFrees binding.params
     ]
@@ -493,6 +508,25 @@ let outBuilder params =
   | [] -> []
   | Plan.OutStructParam out :: _ -> builderStatements out
   | _ :: rest -> outBuilder rest
+
+// The local array of every array parameter, in parameter order.
+arrayLocals : List Plan.ParamPlan -> List String
+let arrayLocals params = List.concatMap arrayLocal params
+
+// One array parameter's local: the elements built in order into an array named
+// after the parameter.
+arrayLocal : Plan.ParamPlan -> List String
+let arrayLocal plan =
+  match plan with
+  | Plan.ArrayParam array -> [
+    array.record.name ++ " " ++ array.cName ++ "[] = { " ++ String.join ", " (List.map (elementCall array) (List.range 1 (array.count + 1))) ++ " };"
+  ]
+  | _ -> []
+
+// One element of an array parameter, rebuilt from its leaves.
+elementCall : { cName : String, count : Int, record : Records.Record } -> Int -> String
+let elementCall array i =
+  builderName array.record ++ "(" ++ String.join ", " (List.map (leafArg (Plan.elementCName array.cName i)) array.record.leaves) ++ ")"
 
 // One out struct parameter's builder statement, then its copy statement when
 // its struct owns its data.
@@ -617,6 +651,7 @@ let plainArg plan =
   | Plan.StructParam struct -> [
     builderName struct.record ++ "(" ++ String.join ", " (List.map (leafArg struct.cName) struct.record.leaves) ++ ")"
   ]
+  | Plan.ArrayParam array -> [array.cName, Int.toString array.count]
   | Plan.TextParam _ -> []
 
 // One leaf's argument of a struct parameter's builder call: `<cName>_<path>`.

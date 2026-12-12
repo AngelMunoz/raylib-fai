@@ -37,7 +37,7 @@ let raylibModule version bindings = (String.join "\n" (raylibLines version bindi
 /// so the raw foreign's name avoids the area's other declarations.
 public foreignLine : List Plan.Binding -> Plan.Binding -> String
 let foreignLine bindings binding =
-  "foreign \"fai_rl_" ++ Naming.snake binding.function ++ "\" " ++ Plan.rawOf bindings binding ++ " : " ++ (String.join " -> " (foreignTypes binding)) ++ " / { Raylib.Graphics }"
+  "foreign \"" ++ Plan.exportName binding ++ "\" " ++ Plan.rawOf bindings binding ++ " : " ++ (String.join " -> " (foreignTypes binding)) ++ " / { Raylib.Graphics }"
 
 // The types one binding's foreign declares: every argument's type, then the
 // result's; a foreign without arguments takes `Unit`.
@@ -685,9 +685,9 @@ let areaOf binding =
 sameArea : Plan.Binding -> Tables.Area -> Bool
 let sameArea binding area = area.allowlist = binding.area
 
-// The Fai method name of one binding: the raylib function in lower camel case.
+// The Fai method name of one binding, as `Plan.methodName` spells it.
 methodName : Plan.Binding -> String
-let methodName binding = Naming.lowerCamel binding.function
+let methodName binding = Plan.methodName binding
 
 // The wrapper's doc comment: the header's comment behind the raylib name, then
 // the line of every out parameter the binding copies before it rewrites it.
@@ -715,8 +715,17 @@ let copyDoc out table =
 // The wrapper's first doc line: the header's comment behind the raylib name.
 docOf : Plan.Binding -> String
 let docOf binding =
-  let head = "/// raylib's `" ++ binding.function ++ "`"
+  let head = "/// raylib's `" ++ binding.function ++ "`" ++ arrayNote binding
   if binding.comment = "" then head ++ "." else head ++ ": " ++ binding.comment ++ "."
+
+// The part of a wrapper's doc that says what a variant takes, `""` for the
+// function itself: ` with 3 points`.
+arrayNote : Plan.Binding -> String
+let arrayNote binding =
+  if Plan.variantOf binding = 0 then
+    ""
+  else
+    " with " ++ Int.toString (Plan.variantOf binding) ++ " " ++ Plan.arrayName binding
 
 // The wrapper's `internal` signature, never wrapped; the record result of the
 // area is the module's own, so the area is spelled empty.
@@ -734,26 +743,32 @@ let signatureTypes area binding =
   else
     String.join " -> " (List.append args [resultType area binding.result])
 
-// The type one parameter has in the wrapper's signature.
-paramType : Plan.ParamPlan -> String
-let paramType plan =
+// The types one parameter has in the wrapper's signature: one, or one per
+// element of an array parameter.
+paramTypes : Plan.ParamPlan -> List String
+let paramTypes plan =
   match plan with
-  | Plan.BoolParam _ -> "Bool"
-  | Plan.ColorParam _ -> "Color.Color"
-  | Plan.DroppedParam _ -> "Unit"
-  | Plan.EnumParam enum -> enumType enum.table
-  | Plan.FlagsParam flags -> flagsType flags.table
-  | Plan.FloatParam _ -> "Float"
-  | Plan.IntParam _ -> "Int"
-  | Plan.OutLeafParam leaf -> leaf.faiType
-  | Plan.OutStructParam out -> recordType out.record
-  | Plan.PointerParam _ -> "Int"
-  | Plan.StructParam struct -> recordType struct.record
-  | Plan.TextParam _ -> "String"
+  | Plan.ArrayParam array -> List.map (elementType array.record) (List.range 1 (array.count + 1))
+  | Plan.BoolParam _ -> ["Bool"]
+  | Plan.ColorParam _ -> ["Color.Color"]
+  | Plan.DroppedParam _ -> ["Unit"]
+  | Plan.EnumParam enum -> [enumType enum.table]
+  | Plan.FlagsParam flags -> [flagsType flags.table]
+  | Plan.FloatParam _ -> ["Float"]
+  | Plan.IntParam _ -> ["Int"]
+  | Plan.OutLeafParam leaf -> [leaf.faiType]
+  | Plan.OutStructParam out -> [recordType out.record]
+  | Plan.PointerParam _ -> ["Int"]
+  | Plan.StructParam struct -> [recordType struct.record]
+  | Plan.TextParam _ -> ["String"]
+
+// The type of one element of an array of `record`.
+elementType : Records.Record -> Int -> String
+let elementType record i = recordType record
 
 // The types every kept parameter has, in plan order.
 wrapperParamTypes : Plan.ResultPlan -> List Plan.ParamPlan -> List String
-let wrapperParamTypes result params = List.map paramType (keptParams result params)
+let wrapperParamTypes result params = List.concatMap paramTypes (keptParams result params)
 
 // The type of the result as the foreign crosses it.
 rawResult : Plan.ResultPlan -> String
@@ -813,6 +828,8 @@ let optionTail table =
 rawParamTypes : Plan.ResultPlan -> Plan.ParamPlan -> List String
 let rawParamTypes result plan =
   match plan with
+  | Plan.ArrayParam array ->
+    List.concat (List.map (elementRawTypes array.record) (List.range 1 (array.count + 1)))
   | Plan.BoolParam _ -> ["Bool"]
   | Plan.ColorParam _ -> ["Int"]
   | Plan.DroppedParam _ -> []
@@ -826,6 +843,10 @@ let rawParamTypes result plan =
   | Plan.PointerParam _ -> ["Int"]
   | Plan.StructParam struct -> List.map leafScalar struct.record.leaves
   | Plan.TextParam _ -> ["String"]
+
+// The raw types of one element of an array of `record`.
+elementRawTypes : Records.Record -> Int -> List String
+let elementRawTypes record i = List.map leafScalar record.leaves
 
 // The record's type in its own module.
 recordType : Records.Record -> String
@@ -920,6 +941,7 @@ let argText binding =
 argOf : Plan.Binding -> Plan.ParamPlan -> List String
 let argOf binding plan =
   match plan with
+  | Plan.ArrayParam array -> List.concatMap (elementArgs array) (List.range 1 (array.count + 1))
   | Plan.BoolParam name -> [paramName name]
   | Plan.ColorParam name -> ["(Color.rgba " ++ name ++ ")"]
   | Plan.DroppedParam _ -> []
@@ -935,6 +957,10 @@ let argOf binding plan =
   | Plan.PointerParam pointer -> [paramName pointer.cName]
   | Plan.StructParam struct -> leafArgs (paramName struct.cName) struct.record
   | Plan.TextParam name -> [paramName name]
+
+// One element of an array parameter's leaf accesses.
+elementArgs : { cName : String, count : Int, record : Records.Record } -> Int -> List String
+let elementArgs array i = leafArgs (paramName (Plan.elementCName array.cName i)) array.record
 
 // One struct parameter's leaf accesses, in leaf order.
 leafArgs : String -> Records.Record -> List String
@@ -961,26 +987,30 @@ let keptPlan result plan =
 // The Fai parameter names, in plan order, `u` when there is none.
 paramNamesOf : Plan.Binding -> String
 let paramNamesOf binding =
-  let names = List.map paramFaiName (keptParams binding.result binding.params)
+  let names = List.concatMap paramFaiNames (keptParams binding.result binding.params)
   if List.isEmpty names then "u" else String.join " " names
 
-// The Fai name of one parameter: a color's is the raylib name, any other the C
-// name through `paramName`.
-paramFaiName : Plan.ParamPlan -> String
-let paramFaiName plan =
+// The Fai names one parameter has: one, or one per element of an array parameter.
+paramFaiNames : Plan.ParamPlan -> List String
+let paramFaiNames plan =
   match plan with
-  | Plan.BoolParam name -> paramName name
-  | Plan.DroppedParam _ -> ""
-  | Plan.ColorParam name -> name
-  | Plan.EnumParam enum -> paramName enum.cName
-  | Plan.FlagsParam flags -> paramName flags.cName
-  | Plan.FloatParam name -> paramName name
-  | Plan.IntParam name -> paramName name
-  | Plan.OutLeafParam leaf -> paramName leaf.cName
-  | Plan.OutStructParam out -> paramName out.cName
-  | Plan.PointerParam pointer -> paramName pointer.cName
-  | Plan.StructParam struct -> paramName struct.cName
-  | Plan.TextParam name -> paramName name
+  | Plan.ArrayParam array -> List.map (elementName array) (List.range 1 (array.count + 1))
+  | Plan.BoolParam name -> [paramName name]
+  | Plan.DroppedParam _ -> []
+  | Plan.ColorParam name -> [name]
+  | Plan.EnumParam enum -> [paramName enum.cName]
+  | Plan.FlagsParam flags -> [paramName flags.cName]
+  | Plan.FloatParam name -> [paramName name]
+  | Plan.IntParam name -> [paramName name]
+  | Plan.OutLeafParam leaf -> [paramName leaf.cName]
+  | Plan.OutStructParam out -> [paramName out.cName]
+  | Plan.PointerParam pointer -> [paramName pointer.cName]
+  | Plan.StructParam struct -> [paramName struct.cName]
+  | Plan.TextParam name -> [paramName name]
+
+// The Fai name of one element of an array parameter.
+elementName : { cName : String, count : Int, record : Records.Record } -> Int -> String
+let elementName array i = paramName (Plan.elementCName array.cName i)
 
 // The hand-made binding of `CloseWindow`, for the examples.
 closeWindowSample : Plan.Binding
