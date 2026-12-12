@@ -926,10 +926,15 @@ root, `fai run -p rltool -- <command>` runs it. It depends on `errorhandling`
 only, and the binding package stays dependency-free.
 
 Its core is pure. Parsing, planning and emitting are functions from text to
-`Result` and `Validation`, covered by contracts and named suites. Fallible steps
-compose with the `errorhandling` combinators (`Results.bind`, `Traverse`,
-`Validation`), never as nested `match` expressions. Only the commands touch the
-host, through a `Host 'e` capability record that tests back with a fake.
+`Result`, covered by contracts and named suites. Fallible steps compose with
+the `errorhandling` combinators (`Results`, and `Traverse` for a list of
+them), never as nested `match` expressions (**measured**, 2026-12-12: 254
+`match` expressions in the tool's sources, none inside another's arm, and
+none in the hand-written binding sources). Where every problem of a run must
+be reported at once, the planner threads a `Scan` record of what it found
+(`errors`, `blocked`, `seen`, `usable`) instead of stopping at the first.
+Only the commands touch the host, through a `Host 'e` capability record that
+tests back with a fake.
 
 Fai programs cannot set an exit code, so every command ends its output with one
 line, `ok` or `failed`, and reports problems as `error: …` lines on stderr. A
