@@ -53,7 +53,7 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 239 entries, in file order.
+// The committed allowlist's 305 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
@@ -294,10 +294,76 @@ let expectedCommitted = [
   "GetPixelDataSize textures",
   "TakeScreenshot textures",
   "LoadImageAnim textures",
-  "GetImageColor textures"
+  "GetImageColor textures",
+  "ImageFormat textures",
+  "ImageToPOT textures",
+  "ImageCrop textures",
+  "ImageAlphaCrop textures",
+  "ImageAlphaClear textures",
+  "ImageAlphaMask textures",
+  "ImageAlphaPremultiply textures",
+  "ImageBlurGaussian textures",
+  "ImageResize textures",
+  "ImageResizeNN textures",
+  "ImageResizeCanvas textures",
+  "ImageMipmaps textures",
+  "ImageDither textures",
+  "ImageFlipVertical textures",
+  "ImageFlipHorizontal textures",
+  "ImageRotate textures",
+  "ImageRotateCW textures",
+  "ImageRotateCCW textures",
+  "ImageColorTint textures",
+  "ImageColorInvert textures",
+  "ImageColorGrayscale textures",
+  "ImageColorContrast textures",
+  "ImageColorBrightness textures",
+  "ImageColorReplace textures",
+  "GenImageGradientLinear textures",
+  "GenImageGradientRadial textures",
+  "GenImageGradientSquare textures",
+  "GenImageChecked textures",
+  "GenImageWhiteNoise textures",
+  "GenImagePerlinNoise textures",
+  "GenImageCellular textures",
+  "GenImageText textures",
+  "ImageCopy textures",
+  "ImageFromImage textures",
+  "ImageFromChannel textures",
+  "ImageTextEx textures",
+  "GetImageAlphaBorder textures",
+  "ImageClearBackground textures",
+  "ImageDrawPixel textures",
+  "ImageDrawPixelV textures",
+  "ImageDrawLine textures",
+  "ImageDrawLineV textures",
+  "ImageDrawLineEx textures",
+  "ImageDrawTriangle textures",
+  "ImageDrawTriangleGradient textures",
+  "ImageDrawTriangleLines textures",
+  "ImageDrawRectangle textures",
+  "ImageDrawRectangleV textures",
+  "ImageDrawRectangleRec textures",
+  "ImageDrawRectanglePro textures",
+  "ImageDrawRectangleLines textures",
+  "ImageDrawRectangleLinesEx textures",
+  "ImageDrawRectangleGradientEx textures",
+  "ImageDrawCircle textures",
+  "ImageDrawCircleV textures",
+  "ImageDrawCircleGradient textures",
+  "ImageDrawCircleLines textures",
+  "ImageDrawCircleLinesV textures",
+  "ImageDrawImage textures",
+  "ImageDrawImageRec textures",
+  "ImageDrawImagePro textures",
+  "ImageDrawImageEx textures",
+  "ImageDrawText textures",
+  "ImageDrawTextEx textures",
+  "ImageDrawTextPro textures",
+  "ImageText textures"
 ]
 
-// The committed overrides' 37 directives, in order.
+// The committed overrides' 38 directives, in order.
 expectedOverrides : List String
 let expectedOverrides = [
   "param IsKeyPressed key KeyboardKey",
@@ -336,7 +402,8 @@ let expectedOverrides = [
   "param IsGestureDetected gesture Gesture",
   "result GetGestureDetected Option Gesture",
   "result LoadImageAnim Record ImageAnim",
-  "result CheckCollisionLines Record LineCrossing"
+  "result CheckCollisionLines Record LineCrossing",
+  "param ImageFormat newFormat PixelFormat"
 ]
 
 let case001 ctx =
@@ -406,6 +473,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the five directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 239 entries in order" case004,
-  Test.test "the committed overrides parse to their 37 directives in order" case005
+  Test.test "the committed allowlist parses to its 305 entries in order" case004,
+  Test.test "the committed overrides parse to their 38 directives in order" case005
 ]

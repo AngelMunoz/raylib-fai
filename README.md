@@ -4,7 +4,7 @@
 a `Raylib.Graphics` capability that a Fai program receives through its runtime,
 implemented over a small C shim.
 
-**Status: generated end to end.** Two hundred and thirty-nine raylib functions
+**Status: generated end to end.** Three hundred and five raylib functions
 work through both run paths of `fai 0.1.0` on Windows on ARM: the window,
 monitor, timing, drawing, input, gesture, shape, text, texture and image
 functions that a 2D program needs. raylib's color functions are written in Fai
@@ -37,7 +37,7 @@ fai run -C . -p rltool --no-daemon -- fetch       # official prebuilt raylib int
 fai run -C . -p rltool --no-daemon -- build       # native/<target>/raylib_fai_shim.{dll,lib}
 fai run -C . --no-daemon                          # JIT: loads the shim DLL, opens the example window
 fai run -C . --no-daemon --bin proofs             # 13 checks of every crossing shape; ends with `proofs: 13 passed, 0 failed`
-fai run -C . --no-daemon --bin gallery            # calls the bound functions and checks what is deterministic; ends with `gallery: 121 passed, 0 failed`
+fai run -C . --no-daemon --bin gallery            # calls the bound functions and checks what is deterministic; ends with `gallery: 196 passed, 0 failed`
 fai run -C . -p rltool --no-daemon -- exe proofs  # AOT: fai build inside the Visual Studio environment, exe beside the DLL
 native\aarch64-pc-windows-msvc\proofs.exe          # the same 13 checks from the built executable
 ```
@@ -80,10 +80,29 @@ cannot carry (SPEC.md, section 8.3). They have no binding:
 
 `loadFontEx` is bound without its codepoints: it loads raylib's default
 charset. `loadImageAnim` gives the size of one frame and the frame count; the
-other frames follow in its data, which no bound function reads. The image
-functions and fixed-size variants of the pointer-array functions are the next
-tier; the 3D, shader and VR modes, and the text, file and memory utilities, are
-out of scope.
+other frames follow in its data, which no bound function reads.
+`imageDrawTextPro` is bound but draws nothing: raylib 6.2 leaves it a `TODO`.
+Fixed-size variants of the pointer-array functions are the next tier; the 3D,
+shader and VR modes, and the text, file and memory utilities, are out of scope.
+
+### Images
+
+The image generators, the functions that change an image and the draws into an
+image are all there, and they are pure: each returns a new image and leaves
+the one it was given untouched, because raylib frees the data of an image it
+rewrites and the shim hands it a copy instead. Unload both when done.
+
+```fai
+let canvas = r.raylib.imageClearBackground (r.raylib.genImageColor 64 64 Color.raywhite) Color.blue
+let marked = r.raylib.imageDrawCircle canvas 32 32 16 Color.red
+let cropped = r.raylib.imageCrop canvas { height = 16.0, width = 16.0, x = 0.0, y = 0.0 }
+let pixel = r.raylib.getImageColor marked 32 32
+```
+
+`canvas` still has none but blue pixels after `marked` and `cropped` were
+made, and `Color.rgba pixel` is `0xE62937FF`. The copy costs one pass over the
+pixel data per call, so these are functions for preparing an image, not for
+redrawing one every frame.
 
 ### Colors
 
@@ -133,7 +152,7 @@ line, `ok` or `failed`.
 | `src/<Enum>.fai` | generated enumeration unions (`Key`, `LogType`, …) and the `Config` and `Gesture` flag sets |
 | `src/<Type>.fai` | the record types: `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `GlyphInfo`, `Font` |
 | `shim/raylib_fai_shim.h` | the hand-written half of the C shim: the export macro and the string and color helpers |
-| `shim/raylib_fai_shim_gen.c` | the generated half: one export per bound function |
+| `shim/raylib_fai_shim_gen.c` | the generated half: one export per bound function, the struct builders, the copy of a rewritten image and the result slots |
 | `tools/` | `allowlist.txt` and `overrides.txt` |
 | `tools/rltool/` | the generator and the three native commands, a Fai workspace member |
 | `examples/` | package executables (declared in `fai.toml`): `hello-world`, `proofs` and the `gallery` that calls every bound function it can; `resources/` holds the example font, Anonymous Pro Bold, under the SIL Open Font License kept beside it, and a two-frame GIF the image checks load |

@@ -106,6 +106,15 @@ static NPatchInfo fai_rl_n_patch_info(double source_x, double source_y, double s
   return v;
 }
 
+// The copy of a struct that a function rewrites through its pointer: raylib
+// frees the data of the struct it is given, so the copy takes that place, and
+// the Fai record the export was called with stays valid. One without data is
+// returned as it is.
+static Image fai_rl_copy_image(Image value) {
+  if (!value.data) return value;
+  return ImageCopy(value);
+}
+
 // --- Result slots -------------------------------------------------------
 
 //
@@ -898,6 +907,440 @@ FAI_RL_EXPORT void fai_rl_load_image_anim(const char *file_name, int64_t file_na
 
 FAI_RL_EXPORT int64_t fai_rl_get_image_color(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t x, int64_t y) {
   return fai_rl_packed(GetImageColor(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), (int)x, (int)y));
+}
+
+FAI_RL_EXPORT void fai_rl_image_format(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t new_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageFormat(&image, (PixelFormat)new_format);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_to_pot(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t fill) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageToPOT(&image, fai_rl_color(fill));
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_crop(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, double crop_x, double crop_y, double crop_width, double crop_height) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageCrop(&image, fai_rl_rectangle(crop_x, crop_y, crop_width, crop_height));
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_alpha_crop(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, double threshold) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageAlphaCrop(&image, (float)threshold);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_alpha_clear(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t color, double threshold) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageAlphaClear(&image, fai_rl_color(color), (float)threshold);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_alpha_mask(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t alpha_mask_data, int64_t alpha_mask_width, int64_t alpha_mask_height, int64_t alpha_mask_mipmaps, int64_t alpha_mask_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageAlphaMask(&image, fai_rl_image(alpha_mask_data, alpha_mask_width, alpha_mask_height, alpha_mask_mipmaps, alpha_mask_format));
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_alpha_premultiply(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageAlphaPremultiply(&image);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_blur_gaussian(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t blur_size) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageBlurGaussian(&image, (int)blur_size);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_resize(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t new_width, int64_t new_height) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageResize(&image, (int)new_width, (int)new_height);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_resize_nn(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t new_width, int64_t new_height) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageResizeNN(&image, (int)new_width, (int)new_height);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_resize_canvas(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t new_width, int64_t new_height, int64_t offset_x, int64_t offset_y, int64_t fill) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageResizeCanvas(&image, (int)new_width, (int)new_height, (int)offset_x, (int)offset_y, fai_rl_color(fill));
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_mipmaps(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageMipmaps(&image);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_dither(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t r_bpp, int64_t g_bpp, int64_t b_bpp, int64_t a_bpp) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageDither(&image, (int)r_bpp, (int)g_bpp, (int)b_bpp, (int)a_bpp);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_flip_vertical(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageFlipVertical(&image);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_flip_horizontal(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageFlipHorizontal(&image);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_rotate(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t degrees) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageRotate(&image, (int)degrees);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_rotate_cw(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageRotateCW(&image);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_rotate_ccw(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageRotateCCW(&image);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_color_tint(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t color) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageColorTint(&image, fai_rl_color(color));
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_color_invert(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageColorInvert(&image);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_color_grayscale(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageColorGrayscale(&image);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_color_contrast(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t contrast) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageColorContrast(&image, (int)contrast);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_color_brightness(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t brightness) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageColorBrightness(&image, (int)brightness);
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_image_color_replace(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t color, int64_t replace) {
+  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
+  image = fai_rl_copy_image(image);
+  ImageColorReplace(&image, fai_rl_color(color), fai_rl_color(replace));
+  fai_rl_last_Image = image;
+}
+
+FAI_RL_EXPORT void fai_rl_gen_image_gradient_linear(int64_t width, int64_t height, int64_t direction, int64_t start, int64_t end) {
+  fai_rl_last_Image = GenImageGradientLinear((int)width, (int)height, (int)direction, fai_rl_color(start), fai_rl_color(end));
+}
+
+FAI_RL_EXPORT void fai_rl_gen_image_gradient_radial(int64_t width, int64_t height, double density, int64_t inner, int64_t outer) {
+  fai_rl_last_Image = GenImageGradientRadial((int)width, (int)height, (float)density, fai_rl_color(inner), fai_rl_color(outer));
+}
+
+FAI_RL_EXPORT void fai_rl_gen_image_gradient_square(int64_t width, int64_t height, double density, int64_t inner, int64_t outer) {
+  fai_rl_last_Image = GenImageGradientSquare((int)width, (int)height, (float)density, fai_rl_color(inner), fai_rl_color(outer));
+}
+
+FAI_RL_EXPORT void fai_rl_gen_image_checked(int64_t width, int64_t height, int64_t checks_x, int64_t checks_y, int64_t col1, int64_t col2) {
+  fai_rl_last_Image = GenImageChecked((int)width, (int)height, (int)checks_x, (int)checks_y, fai_rl_color(col1), fai_rl_color(col2));
+}
+
+FAI_RL_EXPORT void fai_rl_gen_image_white_noise(int64_t width, int64_t height, double factor) { fai_rl_last_Image = GenImageWhiteNoise((int)width, (int)height, (float)factor); }
+
+FAI_RL_EXPORT void fai_rl_gen_image_perlin_noise(int64_t width, int64_t height, int64_t offset_x, int64_t offset_y, double scale) {
+  fai_rl_last_Image = GenImagePerlinNoise((int)width, (int)height, (int)offset_x, (int)offset_y, (float)scale);
+}
+
+FAI_RL_EXPORT void fai_rl_gen_image_cellular(int64_t width, int64_t height, int64_t tile_size) { fai_rl_last_Image = GenImageCellular((int)width, (int)height, (int)tile_size); }
+
+FAI_RL_EXPORT void fai_rl_gen_image_text(int64_t width, int64_t height, const char *text, int64_t text_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  fai_rl_last_Image = GenImageText((int)width, (int)height, t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_image_copy(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  fai_rl_last_Image = ImageCopy(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format));
+}
+
+FAI_RL_EXPORT void fai_rl_image_from_image(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, double rec_x, double rec_y, double rec_width, double rec_height) {
+  fai_rl_last_Image = ImageFromImage(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height));
+}
+
+FAI_RL_EXPORT void fai_rl_image_from_channel(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t selected_channel) {
+  fai_rl_last_Image = ImageFromChannel(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), (int)selected_channel);
+}
+
+FAI_RL_EXPORT void fai_rl_image_text_ex(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, const char *text, int64_t text_len, double font_size, double spacing, int64_t tint) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  fai_rl_last_Image = ImageTextEx(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), t.text ? t.text : "", (float)font_size, (float)spacing, fai_rl_color(tint));
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_get_image_alpha_border(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, double threshold) {
+  fai_rl_last_Rectangle = GetImageAlphaBorder(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), (float)threshold);
+}
+
+FAI_RL_EXPORT void fai_rl_image_clear_background(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageClearBackground(&dst, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_pixel(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t pos_x, int64_t pos_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawPixel(&dst, (int)pos_x, (int)pos_y, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_pixel_v(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double position_x, double position_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawPixelV(&dst, fai_rl_vector2(position_x, position_y), fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t start_pos_x, int64_t start_pos_y, int64_t end_pos_x, int64_t end_pos_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawLine(&dst, (int)start_pos_x, (int)start_pos_y, (int)end_pos_x, (int)end_pos_y, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_v(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double start_x, double start_y, double end_x, double end_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawLineV(&dst, fai_rl_vector2(start_x, start_y), fai_rl_vector2(end_x, end_y), fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_line_ex(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double start_x, double start_y, double end_x, double end_y, int64_t thick, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawLineEx(&dst, fai_rl_vector2(start_x, start_y), fai_rl_vector2(end_x, end_y), (int)thick, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawTriangle(&dst, fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_gradient(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, int64_t c1, int64_t c2, int64_t c3) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawTriangleGradient(&dst, fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(c1), fai_rl_color(c2), fai_rl_color(c3));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_triangle_lines(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawTriangleLines(&dst, fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_rectangle(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawRectangle(&dst, (int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_rectangle_v(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double position_x, double position_y, double size_x, double size_y, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawRectangleV(&dst, fai_rl_vector2(position_x, position_y), fai_rl_vector2(size_x, size_y), fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_rectangle_rec(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double rec_x, double rec_y, double rec_width, double rec_height, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawRectangleRec(&dst, fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_rectangle_pro(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double rec_x, double rec_y, double rec_width, double rec_height, double origin_x, double origin_y, double rotation, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawRectanglePro(&dst, fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), fai_rl_vector2(origin_x, origin_y), (float)rotation, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_rectangle_lines(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawRectangleLines(&dst, (int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_rectangle_lines_ex(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double rec_x, double rec_y, double rec_width, double rec_height, int64_t thick, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawRectangleLinesEx(&dst, fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), (int)thick, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_rectangle_gradient_ex(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double rec_x, double rec_y, double rec_width, double rec_height, int64_t col1, int64_t col2, int64_t col3, int64_t col4) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawRectangleGradientEx(&dst, fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), fai_rl_color(col1), fai_rl_color(col2), fai_rl_color(col3), fai_rl_color(col4));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_circle(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t center_x, int64_t center_y, int64_t radius, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawCircle(&dst, (int)center_x, (int)center_y, (int)radius, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_circle_v(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double center_x, double center_y, int64_t radius, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawCircleV(&dst, fai_rl_vector2(center_x, center_y), (int)radius, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_circle_gradient(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double center_x, double center_y, double radius, int64_t inner, int64_t outer) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawCircleGradient(&dst, fai_rl_vector2(center_x, center_y), (float)radius, fai_rl_color(inner), fai_rl_color(outer));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_circle_lines(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t center_x, int64_t center_y, int64_t radius, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawCircleLines(&dst, (int)center_x, (int)center_y, (int)radius, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_circle_lines_v(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, double center_x, double center_y, int64_t radius, int64_t color) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawCircleLinesV(&dst, fai_rl_vector2(center_x, center_y), (int)radius, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_image(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t src_data, int64_t src_width, int64_t src_height, int64_t src_mipmaps, int64_t src_format, int64_t pos_x, int64_t pos_y, int64_t tint) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawImage(&dst, fai_rl_image(src_data, src_width, src_height, src_mipmaps, src_format), (int)pos_x, (int)pos_y, fai_rl_color(tint));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_image_rec(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t src_data, int64_t src_width, int64_t src_height, int64_t src_mipmaps, int64_t src_format, double src_rec_x, double src_rec_y, double src_rec_width, double src_rec_height, double position_x, double position_y, int64_t tint) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawImageRec(&dst, fai_rl_image(src_data, src_width, src_height, src_mipmaps, src_format), fai_rl_rectangle(src_rec_x, src_rec_y, src_rec_width, src_rec_height), fai_rl_vector2(position_x, position_y), fai_rl_color(tint));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_image_pro(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t src_data, int64_t src_width, int64_t src_height, int64_t src_mipmaps, int64_t src_format, double src_rec_x, double src_rec_y, double src_rec_width, double src_rec_height, double dst_rec_x, double dst_rec_y, double dst_rec_width, double dst_rec_height, double origin_x, double origin_y, double rotation, int64_t tint) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawImagePro(&dst, fai_rl_image(src_data, src_width, src_height, src_mipmaps, src_format), fai_rl_rectangle(src_rec_x, src_rec_y, src_rec_width, src_rec_height), fai_rl_rectangle(dst_rec_x, dst_rec_y, dst_rec_width, dst_rec_height), fai_rl_vector2(origin_x, origin_y), (float)rotation, fai_rl_color(tint));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_image_ex(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t src_data, int64_t src_width, int64_t src_height, int64_t src_mipmaps, int64_t src_format, double position_x, double position_y, double rotation, double scale, int64_t tint) {
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawImageEx(&dst, fai_rl_image(src_data, src_width, src_height, src_mipmaps, src_format), fai_rl_vector2(position_x, position_y), (float)rotation, (float)scale, fai_rl_color(tint));
+  fai_rl_last_Image = dst;
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_text(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, const char *text, int64_t text_len, int64_t pos_x, int64_t pos_y, int64_t font_size, int64_t color) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawText(&dst, t.text ? t.text : "", (int)pos_x, (int)pos_y, (int)font_size, fai_rl_color(color));
+  fai_rl_last_Image = dst;
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_text_ex(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, const char *text, int64_t text_len, double position_x, double position_y, double font_size, double spacing, int64_t tint) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawTextEx(&dst, fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), t.text ? t.text : "", fai_rl_vector2(position_x, position_y), (float)font_size, (float)spacing, fai_rl_color(tint));
+  fai_rl_last_Image = dst;
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_image_draw_text_pro(int64_t dst_data, int64_t dst_width, int64_t dst_height, int64_t dst_mipmaps, int64_t dst_format, int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, const char *text, int64_t text_len, double position_x, double position_y, double origin_x, double origin_y, double rotation, double font_size, double spacing, int64_t tint) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  Image dst = fai_rl_image(dst_data, dst_width, dst_height, dst_mipmaps, dst_format);
+  dst = fai_rl_copy_image(dst);
+  ImageDrawTextPro(&dst, fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), t.text ? t.text : "", fai_rl_vector2(position_x, position_y), fai_rl_vector2(origin_x, origin_y), (float)rotation, (float)font_size, (float)spacing, fai_rl_color(tint));
+  fai_rl_last_Image = dst;
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_image_text(const char *text, int64_t text_len, int64_t font_size, int64_t color) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  fai_rl_last_Image = ImageText(t.text ? t.text : "", (int)font_size, fai_rl_color(color));
+  fai_rl_text_free(&t);
 }
 
 // --- text ---------------------------------------------------------------

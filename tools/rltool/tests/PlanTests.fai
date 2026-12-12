@@ -3,7 +3,7 @@ module PlanTests
 import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the nine mapped
-// structs with their leaves, the 239 bindings of the committed inputs, every
+// structs with their leaves, the 305 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, every problem the
 // plan reports, and the pointer rules that refuse what the FFI cannot carry.
 // The test worker runs from the repository root.
@@ -63,7 +63,7 @@ let expectedRecords = [
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
 
-// The committed inputs' 239 bindings, in allowlist order.
+// The committed inputs' 305 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
@@ -304,7 +304,73 @@ let expectedBindings = [
   "GetPixelDataSize[textures] width:Int height:Int format:PixelFormat -> Int",
   "TakeScreenshot[textures] file_name:String -> Unit",
   "LoadImageAnim[textures] file_name:String &frames -> ImageAnim",
-  "GetImageColor[textures] image:Image x:Int y:Int -> Color"
+  "GetImageColor[textures] image:Image x:Int y:Int -> Color",
+  "ImageFormat[textures] &image:Image new_format:PixelFormat -> Image",
+  "ImageToPOT[textures] &image:Image fill:Color -> Image",
+  "ImageCrop[textures] &image:Image crop:Rectangle -> Image",
+  "ImageAlphaCrop[textures] &image:Image threshold:Float -> Image",
+  "ImageAlphaClear[textures] &image:Image color:Color threshold:Float -> Image",
+  "ImageAlphaMask[textures] &image:Image alpha_mask:Image -> Image",
+  "ImageAlphaPremultiply[textures] &image:Image -> Image",
+  "ImageBlurGaussian[textures] &image:Image blur_size:Int -> Image",
+  "ImageResize[textures] &image:Image new_width:Int new_height:Int -> Image",
+  "ImageResizeNN[textures] &image:Image new_width:Int new_height:Int -> Image",
+  "ImageResizeCanvas[textures] &image:Image new_width:Int new_height:Int offset_x:Int offset_y:Int fill:Color -> Image",
+  "ImageMipmaps[textures] &image:Image -> Image",
+  "ImageDither[textures] &image:Image r_bpp:Int g_bpp:Int b_bpp:Int a_bpp:Int -> Image",
+  "ImageFlipVertical[textures] &image:Image -> Image",
+  "ImageFlipHorizontal[textures] &image:Image -> Image",
+  "ImageRotate[textures] &image:Image degrees:Int -> Image",
+  "ImageRotateCW[textures] &image:Image -> Image",
+  "ImageRotateCCW[textures] &image:Image -> Image",
+  "ImageColorTint[textures] &image:Image color:Color -> Image",
+  "ImageColorInvert[textures] &image:Image -> Image",
+  "ImageColorGrayscale[textures] &image:Image -> Image",
+  "ImageColorContrast[textures] &image:Image contrast:Int -> Image",
+  "ImageColorBrightness[textures] &image:Image brightness:Int -> Image",
+  "ImageColorReplace[textures] &image:Image color:Color replace:Color -> Image",
+  "GenImageGradientLinear[textures] width:Int height:Int direction:Int start:Color end:Color -> Image",
+  "GenImageGradientRadial[textures] width:Int height:Int density:Float inner:Color outer:Color -> Image",
+  "GenImageGradientSquare[textures] width:Int height:Int density:Float inner:Color outer:Color -> Image",
+  "GenImageChecked[textures] width:Int height:Int checks_x:Int checks_y:Int col1:Color col2:Color -> Image",
+  "GenImageWhiteNoise[textures] width:Int height:Int factor:Float -> Image",
+  "GenImagePerlinNoise[textures] width:Int height:Int offset_x:Int offset_y:Int scale:Float -> Image",
+  "GenImageCellular[textures] width:Int height:Int tile_size:Int -> Image",
+  "GenImageText[textures] width:Int height:Int text:String -> Image",
+  "ImageCopy[textures] image:Image -> Image",
+  "ImageFromImage[textures] image:Image rec:Rectangle -> Image",
+  "ImageFromChannel[textures] image:Image selected_channel:Int -> Image",
+  "ImageTextEx[textures] font:Font text:String font_size:Float spacing:Float tint:Color -> Image",
+  "GetImageAlphaBorder[textures] image:Image threshold:Float -> Rectangle",
+  "ImageClearBackground[textures] &dst:Image color:Color -> Image",
+  "ImageDrawPixel[textures] &dst:Image pos_x:Int pos_y:Int color:Color -> Image",
+  "ImageDrawPixelV[textures] &dst:Image position:Vector2 color:Color -> Image",
+  "ImageDrawLine[textures] &dst:Image start_pos_x:Int start_pos_y:Int end_pos_x:Int end_pos_y:Int color:Color -> Image",
+  "ImageDrawLineV[textures] &dst:Image start:Vector2 end:Vector2 color:Color -> Image",
+  "ImageDrawLineEx[textures] &dst:Image start:Vector2 end:Vector2 thick:Int color:Color -> Image",
+  "ImageDrawTriangle[textures] &dst:Image v1:Vector2 v2:Vector2 v3:Vector2 color:Color -> Image",
+  "ImageDrawTriangleGradient[textures] &dst:Image v1:Vector2 v2:Vector2 v3:Vector2 c1:Color c2:Color c3:Color -> Image",
+  "ImageDrawTriangleLines[textures] &dst:Image v1:Vector2 v2:Vector2 v3:Vector2 color:Color -> Image",
+  "ImageDrawRectangle[textures] &dst:Image pos_x:Int pos_y:Int width:Int height:Int color:Color -> Image",
+  "ImageDrawRectangleV[textures] &dst:Image position:Vector2 size:Vector2 color:Color -> Image",
+  "ImageDrawRectangleRec[textures] &dst:Image rec:Rectangle color:Color -> Image",
+  "ImageDrawRectanglePro[textures] &dst:Image rec:Rectangle origin:Vector2 rotation:Float color:Color -> Image",
+  "ImageDrawRectangleLines[textures] &dst:Image pos_x:Int pos_y:Int width:Int height:Int color:Color -> Image",
+  "ImageDrawRectangleLinesEx[textures] &dst:Image rec:Rectangle thick:Int color:Color -> Image",
+  "ImageDrawRectangleGradientEx[textures] &dst:Image rec:Rectangle col1:Color col2:Color col3:Color col4:Color -> Image",
+  "ImageDrawCircle[textures] &dst:Image center_x:Int center_y:Int radius:Int color:Color -> Image",
+  "ImageDrawCircleV[textures] &dst:Image center:Vector2 radius:Int color:Color -> Image",
+  "ImageDrawCircleGradient[textures] &dst:Image center:Vector2 radius:Float inner:Color outer:Color -> Image",
+  "ImageDrawCircleLines[textures] &dst:Image center_x:Int center_y:Int radius:Int color:Color -> Image",
+  "ImageDrawCircleLinesV[textures] &dst:Image center:Vector2 radius:Int color:Color -> Image",
+  "ImageDrawImage[textures] &dst:Image src:Image pos_x:Int pos_y:Int tint:Color -> Image",
+  "ImageDrawImageRec[textures] &dst:Image src:Image src_rec:Rectangle position:Vector2 tint:Color -> Image",
+  "ImageDrawImagePro[textures] &dst:Image src:Image src_rec:Rectangle dst_rec:Rectangle origin:Vector2 rotation:Float tint:Color -> Image",
+  "ImageDrawImageEx[textures] &dst:Image src:Image position:Vector2 rotation:Float scale:Float tint:Color -> Image",
+  "ImageDrawText[textures] &dst:Image text:String pos_x:Int pos_y:Int font_size:Int color:Color -> Image",
+  "ImageDrawTextEx[textures] &dst:Image font:Font text:String position:Vector2 font_size:Float spacing:Float tint:Color -> Image",
+  "ImageDrawTextPro[textures] &dst:Image font:Font text:String position:Vector2 origin:Vector2 rotation:Float font_size:Float spacing:Float tint:Color -> Image",
+  "ImageText[textures] text:String font_size:Int color:Color -> Image"
 ]
 
 // The committed allowlist, parsed; its problems joined into one text.
@@ -987,7 +1053,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the nine mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 239 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 305 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,

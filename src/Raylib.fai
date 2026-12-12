@@ -100,7 +100,15 @@ public interface Graphics =
   exportFontAsCode : Font.Font -> String -> Bool / { Graphics }
   exportImage : Image.Image -> String -> Bool / { Graphics }
   exportImageAsCode : Image.Image -> String -> Bool / { Graphics }
+  genImageCellular : Int -> Int -> Int -> Image.Image / { Graphics }
+  genImageChecked : Int -> Int -> Int -> Int -> Color.Color -> Color.Color -> Image.Image / { Graphics }
   genImageColor : Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  genImageGradientLinear : Int -> Int -> Int -> Color.Color -> Color.Color -> Image.Image / { Graphics }
+  genImageGradientRadial : Int -> Int -> Float -> Color.Color -> Color.Color -> Image.Image / { Graphics }
+  genImageGradientSquare : Int -> Int -> Float -> Color.Color -> Color.Color -> Image.Image / { Graphics }
+  genImagePerlinNoise : Int -> Int -> Int -> Int -> Float -> Image.Image / { Graphics }
+  genImageText : Int -> Int -> String -> Image.Image / { Graphics }
+  genImageWhiteNoise : Int -> Int -> Float -> Image.Image / { Graphics }
   genTextureMipmaps : Texture.Texture -> Texture.Texture / { Graphics }
   getCharPressed : Unit -> Option Char / { Graphics }
   getClipboardImage : Unit -> Image.Image / { Graphics }
@@ -123,6 +131,7 @@ public interface Graphics =
   getGlyphAtlasRec : Font.Font -> Int -> Rectangle.Rectangle / { Graphics }
   getGlyphIndex : Font.Font -> Int -> Int / { Graphics }
   getGlyphInfo : Font.Font -> Int -> GlyphInfo.GlyphInfo / { Graphics }
+  getImageAlphaBorder : Image.Image -> Float -> Rectangle.Rectangle / { Graphics }
   getImageColor : Image.Image -> Int -> Int -> Color.Color / { Graphics }
   getKeyName : Key.Key -> String / { Graphics }
   getKeyPressed : Unit -> Option Key.Key / { Graphics }
@@ -164,6 +173,63 @@ public interface Graphics =
   getWindowScaleDpi : Unit -> Vector2.Vector2 / { Graphics }
   getWorldToScreen2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Graphics }
   hideCursor : Unit -> Unit / { Graphics }
+  imageAlphaClear : Image.Image -> Color.Color -> Float -> Image.Image / { Graphics }
+  imageAlphaCrop : Image.Image -> Float -> Image.Image / { Graphics }
+  imageAlphaMask : Image.Image -> Image.Image -> Image.Image / { Graphics }
+  imageAlphaPremultiply : Image.Image -> Image.Image / { Graphics }
+  imageBlurGaussian : Image.Image -> Int -> Image.Image / { Graphics }
+  imageClearBackground : Image.Image -> Color.Color -> Image.Image / { Graphics }
+  imageColorBrightness : Image.Image -> Int -> Image.Image / { Graphics }
+  imageColorContrast : Image.Image -> Int -> Image.Image / { Graphics }
+  imageColorGrayscale : Image.Image -> Image.Image / { Graphics }
+  imageColorInvert : Image.Image -> Image.Image / { Graphics }
+  imageColorReplace : Image.Image -> Color.Color -> Color.Color -> Image.Image / { Graphics }
+  imageColorTint : Image.Image -> Color.Color -> Image.Image / { Graphics }
+  imageCopy : Image.Image -> Image.Image / { Graphics }
+  imageCrop : Image.Image -> Rectangle.Rectangle -> Image.Image / { Graphics }
+  imageDither : Image.Image -> Int -> Int -> Int -> Int -> Image.Image / { Graphics }
+  imageDrawCircle : Image.Image -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawCircleGradient : Image.Image -> Vector2.Vector2 -> Float -> Color.Color -> Color.Color -> Image.Image / { Graphics }
+  imageDrawCircleLines : Image.Image -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawCircleLinesV : Image.Image -> Vector2.Vector2 -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawCircleV : Image.Image -> Vector2.Vector2 -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawImage : Image.Image -> Image.Image -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawImageEx : Image.Image -> Image.Image -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Image.Image / { Graphics }
+  imageDrawImagePro : Image.Image -> Image.Image -> Rectangle.Rectangle -> Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Image.Image / { Graphics }
+  imageDrawImageRec : Image.Image -> Image.Image -> Rectangle.Rectangle -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLine : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineEx : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawLineV : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawPixel : Image.Image -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawPixelV : Image.Image -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawRectangle : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawRectangleGradientEx : Image.Image -> Rectangle.Rectangle -> Color.Color -> Color.Color -> Color.Color -> Color.Color -> Image.Image / { Graphics }
+  imageDrawRectangleLines : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawRectangleLinesEx : Image.Image -> Rectangle.Rectangle -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawRectanglePro : Image.Image -> Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Image.Image / { Graphics }
+  imageDrawRectangleRec : Image.Image -> Rectangle.Rectangle -> Color.Color -> Image.Image / { Graphics }
+  imageDrawRectangleV : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawText : Image.Image -> String -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTextEx : Image.Image -> Font.Font -> String -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTextPro : Image.Image -> Font.Font -> String -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Float -> Float -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangle : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleGradient : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Color.Color -> Color.Color -> Image.Image / { Graphics }
+  imageDrawTriangleLines : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Graphics }
+  imageFlipHorizontal : Image.Image -> Image.Image / { Graphics }
+  imageFlipVertical : Image.Image -> Image.Image / { Graphics }
+  imageFormat : Image.Image -> PixelFormat.PixelFormat -> Image.Image / { Graphics }
+  imageFromChannel : Image.Image -> Int -> Image.Image / { Graphics }
+  imageFromImage : Image.Image -> Rectangle.Rectangle -> Image.Image / { Graphics }
+  imageMipmaps : Image.Image -> Image.Image / { Graphics }
+  imageResize : Image.Image -> Int -> Int -> Image.Image / { Graphics }
+  imageResizeCanvas : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageResizeNn : Image.Image -> Int -> Int -> Image.Image / { Graphics }
+  imageRotate : Image.Image -> Int -> Image.Image / { Graphics }
+  imageRotateCcw : Image.Image -> Image.Image / { Graphics }
+  imageRotateCw : Image.Image -> Image.Image / { Graphics }
+  imageText : String -> Int -> Color.Color -> Image.Image / { Graphics }
+  imageTextEx : Font.Font -> String -> Float -> Float -> Color.Color -> Image.Image / { Graphics }
+  imageToPot : Image.Image -> Color.Color -> Image.Image / { Graphics }
   initWindow : Int -> Int -> String -> Unit / { Graphics }
   isCursorHidden : Unit -> Bool / { Graphics }
   isCursorOnScreen : Unit -> Bool / { Graphics }
@@ -343,7 +409,15 @@ let native = { Graphics with
   exportFontAsCode font fileName = Text.exportFontAsCode font fileName,
   exportImage image fileName = Textures.exportImage image fileName,
   exportImageAsCode image fileName = Textures.exportImageAsCode image fileName,
+  genImageCellular width height tileSize = Textures.genImageCellular width height tileSize,
+  genImageChecked width height checksX checksY col1 col2 = Textures.genImageChecked width height checksX checksY col1 col2,
   genImageColor width height color = Textures.genImageColor width height color,
+  genImageGradientLinear width height direction start end = Textures.genImageGradientLinear width height direction start end,
+  genImageGradientRadial width height density inner outer = Textures.genImageGradientRadial width height density inner outer,
+  genImageGradientSquare width height density inner outer = Textures.genImageGradientSquare width height density inner outer,
+  genImagePerlinNoise width height offsetX offsetY scale = Textures.genImagePerlinNoise width height offsetX offsetY scale,
+  genImageText width height text = Textures.genImageText width height text,
+  genImageWhiteNoise width height factor = Textures.genImageWhiteNoise width height factor,
   genTextureMipmaps texture = Textures.genTextureMipmaps texture,
   getCharPressed u = Input.getCharPressed u,
   getClipboardImage u = Textures.getClipboardImage u,
@@ -366,6 +440,7 @@ let native = { Graphics with
   getGlyphAtlasRec font codepoint = Text.getGlyphAtlasRec font codepoint,
   getGlyphIndex font codepoint = Text.getGlyphIndex font codepoint,
   getGlyphInfo font codepoint = Text.getGlyphInfo font codepoint,
+  getImageAlphaBorder image threshold = Textures.getImageAlphaBorder image threshold,
   getImageColor image x y = Textures.getImageColor image x y,
   getKeyName key = Input.getKeyName key,
   getKeyPressed u = Input.getKeyPressed u,
@@ -407,6 +482,63 @@ let native = { Graphics with
   getWindowScaleDpi u = Window.getWindowScaleDpi u,
   getWorldToScreen2D position camera = Drawing.getWorldToScreen2D position camera,
   hideCursor u = Input.hideCursor u,
+  imageAlphaClear image color threshold = Textures.imageAlphaClear image color threshold,
+  imageAlphaCrop image threshold = Textures.imageAlphaCrop image threshold,
+  imageAlphaMask image alphaMask = Textures.imageAlphaMask image alphaMask,
+  imageAlphaPremultiply image = Textures.imageAlphaPremultiply image,
+  imageBlurGaussian image blurSize = Textures.imageBlurGaussian image blurSize,
+  imageClearBackground dst color = Textures.imageClearBackground dst color,
+  imageColorBrightness image brightness = Textures.imageColorBrightness image brightness,
+  imageColorContrast image contrast = Textures.imageColorContrast image contrast,
+  imageColorGrayscale image = Textures.imageColorGrayscale image,
+  imageColorInvert image = Textures.imageColorInvert image,
+  imageColorReplace image color replace = Textures.imageColorReplace image color replace,
+  imageColorTint image color = Textures.imageColorTint image color,
+  imageCopy image = Textures.imageCopy image,
+  imageCrop image crop = Textures.imageCrop image crop,
+  imageDither image rBpp gBpp bBpp aBpp = Textures.imageDither image rBpp gBpp bBpp aBpp,
+  imageDrawCircle dst centerX centerY radius color = Textures.imageDrawCircle dst centerX centerY radius color,
+  imageDrawCircleGradient dst center radius inner outer = Textures.imageDrawCircleGradient dst center radius inner outer,
+  imageDrawCircleLines dst centerX centerY radius color = Textures.imageDrawCircleLines dst centerX centerY radius color,
+  imageDrawCircleLinesV dst center radius color = Textures.imageDrawCircleLinesV dst center radius color,
+  imageDrawCircleV dst center radius color = Textures.imageDrawCircleV dst center radius color,
+  imageDrawImage dst src posX posY tint = Textures.imageDrawImage dst src posX posY tint,
+  imageDrawImageEx dst src position rotation scale tint = Textures.imageDrawImageEx dst src position rotation scale tint,
+  imageDrawImagePro dst src srcRec dstRec origin rotation tint = Textures.imageDrawImagePro dst src srcRec dstRec origin rotation tint,
+  imageDrawImageRec dst src srcRec position tint = Textures.imageDrawImageRec dst src srcRec position tint,
+  imageDrawLine dst startPosX startPosY endPosX endPosY color = Textures.imageDrawLine dst startPosX startPosY endPosX endPosY color,
+  imageDrawLineEx dst start end thick color = Textures.imageDrawLineEx dst start end thick color,
+  imageDrawLineV dst start end color = Textures.imageDrawLineV dst start end color,
+  imageDrawPixel dst posX posY color = Textures.imageDrawPixel dst posX posY color,
+  imageDrawPixelV dst position color = Textures.imageDrawPixelV dst position color,
+  imageDrawRectangle dst posX posY width height color = Textures.imageDrawRectangle dst posX posY width height color,
+  imageDrawRectangleGradientEx dst rec col1 col2 col3 col4 = Textures.imageDrawRectangleGradientEx dst rec col1 col2 col3 col4,
+  imageDrawRectangleLines dst posX posY width height color = Textures.imageDrawRectangleLines dst posX posY width height color,
+  imageDrawRectangleLinesEx dst rec thick color = Textures.imageDrawRectangleLinesEx dst rec thick color,
+  imageDrawRectanglePro dst rec origin rotation color = Textures.imageDrawRectanglePro dst rec origin rotation color,
+  imageDrawRectangleRec dst rec color = Textures.imageDrawRectangleRec dst rec color,
+  imageDrawRectangleV dst position size color = Textures.imageDrawRectangleV dst position size color,
+  imageDrawText dst text posX posY fontSize color = Textures.imageDrawText dst text posX posY fontSize color,
+  imageDrawTextEx dst font text position fontSize spacing tint = Textures.imageDrawTextEx dst font text position fontSize spacing tint,
+  imageDrawTextPro dst font text position origin rotation fontSize spacing tint = Textures.imageDrawTextPro dst font text position origin rotation fontSize spacing tint,
+  imageDrawTriangle dst v1 v2 v3 color = Textures.imageDrawTriangle dst v1 v2 v3 color,
+  imageDrawTriangleGradient dst v1 v2 v3 c1 c2 c3 = Textures.imageDrawTriangleGradient dst v1 v2 v3 c1 c2 c3,
+  imageDrawTriangleLines dst v1 v2 v3 color = Textures.imageDrawTriangleLines dst v1 v2 v3 color,
+  imageFlipHorizontal image = Textures.imageFlipHorizontal image,
+  imageFlipVertical image = Textures.imageFlipVertical image,
+  imageFormat image newFormat = Textures.imageFormat image newFormat,
+  imageFromChannel image selectedChannel = Textures.imageFromChannel image selectedChannel,
+  imageFromImage image rec = Textures.imageFromImage image rec,
+  imageMipmaps image = Textures.imageMipmaps image,
+  imageResize image newWidth newHeight = Textures.imageResize image newWidth newHeight,
+  imageResizeCanvas image newWidth newHeight offsetX offsetY fill = Textures.imageResizeCanvas image newWidth newHeight offsetX offsetY fill,
+  imageResizeNn image newWidth newHeight = Textures.imageResizeNn image newWidth newHeight,
+  imageRotate image degrees = Textures.imageRotate image degrees,
+  imageRotateCcw image = Textures.imageRotateCcw image,
+  imageRotateCw image = Textures.imageRotateCw image,
+  imageText text fontSize color = Textures.imageText text fontSize color,
+  imageTextEx font text fontSize spacing tint = Textures.imageTextEx font text fontSize spacing tint,
+  imageToPot image fill = Textures.imageToPot image fill,
   initWindow width height title = Window.initWindow width height title,
   isCursorHidden u = Input.isCursorHidden u,
   isCursorOnScreen u = Input.isCursorOnScreen u,

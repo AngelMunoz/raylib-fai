@@ -51,3 +51,4 @@ param IsGestureDetected gesture Gesture
 result GetGestureDetected Option Gesture
 result LoadImageAnim Record ImageAnim
 result CheckCollisionLines Record LineCrossing
+param ImageFormat newFormat PixelFormat

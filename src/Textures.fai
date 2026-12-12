@@ -234,3 +234,629 @@ foreign "fai_rl_get_image_color" getImageColorRaw : Int -> Int -> Int -> Int -> 
 internal getImageColor : Image.Image -> Int -> Int -> Color.Color / { Raylib.Graphics }
 let getImageColor image x y =
   Color.getColor (getImageColorRaw image.data image.width image.height image.mipmaps image.format x y)
+
+foreign "fai_rl_image_format" imageFormatRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageFormat`: Convert image data to desired format.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageFormat : Image.Image -> PixelFormat.PixelFormat -> Image.Image / { Raylib.Graphics }
+let imageFormat image newFormat =
+  let _ =
+    imageFormatRaw image.data image.width image.height image.mipmaps image.format (PixelFormat.toInt newFormat)
+  Slots.readImage ()
+
+foreign "fai_rl_image_to_pot" imageToPotRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageToPOT`: Convert image to POT (power-of-two).
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageToPot : Image.Image -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageToPot image fill =
+  let _ =
+    imageToPotRaw image.data image.width image.height image.mipmaps image.format (Color.rgba fill)
+  Slots.readImage ()
+
+foreign "fai_rl_image_crop" imageCropRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageCrop`: Crop an image to a defined rectangle.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageCrop : Image.Image -> Rectangle.Rectangle -> Image.Image / { Raylib.Graphics }
+let imageCrop image crop =
+  let _ =
+    imageCropRaw image.data image.width image.height image.mipmaps image.format crop.x crop.y crop.width crop.height
+  Slots.readImage ()
+
+foreign "fai_rl_image_alpha_crop" imageAlphaCropRaw : Int -> Int -> Int -> Int -> Int -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageAlphaCrop`: Crop image depending on alpha value.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageAlphaCrop : Image.Image -> Float -> Image.Image / { Raylib.Graphics }
+let imageAlphaCrop image threshold =
+  let _ = imageAlphaCropRaw image.data image.width image.height image.mipmaps image.format threshold
+  Slots.readImage ()
+
+foreign "fai_rl_image_alpha_clear" imageAlphaClearRaw : Int -> Int -> Int -> Int -> Int -> Int -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageAlphaClear`: Clear alpha channel to desired color.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageAlphaClear : Image.Image -> Color.Color -> Float -> Image.Image / { Raylib.Graphics }
+let imageAlphaClear image color threshold =
+  let _ =
+    imageAlphaClearRaw image.data image.width image.height image.mipmaps image.format (Color.rgba color) threshold
+  Slots.readImage ()
+
+foreign "fai_rl_image_alpha_mask" imageAlphaMaskRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageAlphaMask`: Apply alpha mask to image.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageAlphaMask : Image.Image -> Image.Image -> Image.Image / { Raylib.Graphics }
+let imageAlphaMask image alphaMask =
+  let _ =
+    imageAlphaMaskRaw image.data image.width image.height image.mipmaps image.format alphaMask.data alphaMask.width alphaMask.height alphaMask.mipmaps alphaMask.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_alpha_premultiply" imageAlphaPremultiplyRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageAlphaPremultiply`: Premultiply alpha channel.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageAlphaPremultiply : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageAlphaPremultiply image =
+  let _ = imageAlphaPremultiplyRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_blur_gaussian" imageBlurGaussianRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageBlurGaussian`: Apply Gaussian blur using a box blur approximation.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageBlurGaussian : Image.Image -> Int -> Image.Image / { Raylib.Graphics }
+let imageBlurGaussian image blurSize =
+  let _ =
+    imageBlurGaussianRaw image.data image.width image.height image.mipmaps image.format blurSize
+  Slots.readImage ()
+
+foreign "fai_rl_image_resize" imageResizeRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageResize`: Resize image (Bicubic scaling algorithm).
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageResize : Image.Image -> Int -> Int -> Image.Image / { Raylib.Graphics }
+let imageResize image newWidth newHeight =
+  let _ =
+    imageResizeRaw image.data image.width image.height image.mipmaps image.format newWidth newHeight
+  Slots.readImage ()
+
+foreign "fai_rl_image_resize_nn" imageResizeNnRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageResizeNN`: Resize image (Nearest-Neighbor scaling algorithm).
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageResizeNn : Image.Image -> Int -> Int -> Image.Image / { Raylib.Graphics }
+let imageResizeNn image newWidth newHeight =
+  let _ =
+    imageResizeNnRaw image.data image.width image.height image.mipmaps image.format newWidth newHeight
+  Slots.readImage ()
+
+foreign "fai_rl_image_resize_canvas" imageResizeCanvasRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageResizeCanvas`: Resize canvas and fill with color.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageResizeCanvas : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageResizeCanvas image newWidth newHeight offsetX offsetY fill =
+  let _ =
+    imageResizeCanvasRaw image.data image.width image.height image.mipmaps image.format newWidth newHeight offsetX offsetY (Color.rgba fill)
+  Slots.readImage ()
+
+foreign "fai_rl_image_mipmaps" imageMipmapsRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageMipmaps`: Compute all mipmap levels for a provided image.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageMipmaps : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageMipmaps image =
+  let _ = imageMipmapsRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_dither" imageDitherRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDither`: Dither image data to 16bpp or lower (Floyd-Steinberg dithering).
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageDither : Image.Image -> Int -> Int -> Int -> Int -> Image.Image / { Raylib.Graphics }
+let imageDither image rBpp gBpp bBpp aBpp =
+  let _ =
+    imageDitherRaw image.data image.width image.height image.mipmaps image.format rBpp gBpp bBpp aBpp
+  Slots.readImage ()
+
+foreign "fai_rl_image_flip_vertical" imageFlipVerticalRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageFlipVertical`: Flip image vertically.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageFlipVertical : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageFlipVertical image =
+  let _ = imageFlipVerticalRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_flip_horizontal" imageFlipHorizontalRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageFlipHorizontal`: Flip image horizontally.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageFlipHorizontal : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageFlipHorizontal image =
+  let _ = imageFlipHorizontalRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_rotate" imageRotateRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageRotate`: Rotate image by input angle in degrees (-359 to 359).
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageRotate : Image.Image -> Int -> Image.Image / { Raylib.Graphics }
+let imageRotate image degrees =
+  let _ = imageRotateRaw image.data image.width image.height image.mipmaps image.format degrees
+  Slots.readImage ()
+
+foreign "fai_rl_image_rotate_cw" imageRotateCwRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageRotateCW`: Rotate image clockwise 90deg.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageRotateCw : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageRotateCw image =
+  let _ = imageRotateCwRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_rotate_ccw" imageRotateCcwRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageRotateCCW`: Rotate image counter-clockwise 90deg.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageRotateCcw : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageRotateCcw image =
+  let _ = imageRotateCcwRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_color_tint" imageColorTintRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageColorTint`: Modify image color: tint.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageColorTint : Image.Image -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageColorTint image color =
+  let _ =
+    imageColorTintRaw image.data image.width image.height image.mipmaps image.format (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_color_invert" imageColorInvertRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageColorInvert`: Modify image color: invert.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageColorInvert : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageColorInvert image =
+  let _ = imageColorInvertRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_color_grayscale" imageColorGrayscaleRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageColorGrayscale`: Modify image color: grayscale.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageColorGrayscale : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageColorGrayscale image =
+  let _ = imageColorGrayscaleRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_color_contrast" imageColorContrastRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageColorContrast`: Modify image color: contrast (-100 to 100).
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageColorContrast : Image.Image -> Int -> Image.Image / { Raylib.Graphics }
+let imageColorContrast image contrast =
+  let _ =
+    imageColorContrastRaw image.data image.width image.height image.mipmaps image.format contrast
+  Slots.readImage ()
+
+foreign "fai_rl_image_color_brightness" imageColorBrightnessRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageColorBrightness`: Modify image color: brightness (-255 to 255).
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageColorBrightness : Image.Image -> Int -> Image.Image / { Raylib.Graphics }
+let imageColorBrightness image brightness =
+  let _ =
+    imageColorBrightnessRaw image.data image.width image.height image.mipmaps image.format brightness
+  Slots.readImage ()
+
+foreign "fai_rl_image_color_replace" imageColorReplaceRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageColorReplace`: Modify image color: replace color.
+/// It takes a copy of `image`: the image given is left as it was.
+internal imageColorReplace : Image.Image -> Color.Color -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageColorReplace image color replace =
+  let _ =
+    imageColorReplaceRaw image.data image.width image.height image.mipmaps image.format (Color.rgba color) (Color.rgba replace)
+  Slots.readImage ()
+
+foreign "fai_rl_gen_image_gradient_linear" genImageGradientLinearRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `GenImageGradientLinear`: Generate image: linear gradient, direction in degrees [0..360], 0=Vertical gradient.
+internal genImageGradientLinear : Int -> Int -> Int -> Color.Color -> Color.Color -> Image.Image / { Raylib.Graphics }
+let genImageGradientLinear width height direction start end =
+  let _ = genImageGradientLinearRaw width height direction (Color.rgba start) (Color.rgba end)
+  Slots.readImage ()
+
+foreign "fai_rl_gen_image_gradient_radial" genImageGradientRadialRaw : Int -> Int -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `GenImageGradientRadial`: Generate image: radial gradient.
+internal genImageGradientRadial : Int -> Int -> Float -> Color.Color -> Color.Color -> Image.Image / { Raylib.Graphics }
+let genImageGradientRadial width height density inner outer =
+  let _ = genImageGradientRadialRaw width height density (Color.rgba inner) (Color.rgba outer)
+  Slots.readImage ()
+
+foreign "fai_rl_gen_image_gradient_square" genImageGradientSquareRaw : Int -> Int -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `GenImageGradientSquare`: Generate image: square gradient.
+internal genImageGradientSquare : Int -> Int -> Float -> Color.Color -> Color.Color -> Image.Image / { Raylib.Graphics }
+let genImageGradientSquare width height density inner outer =
+  let _ = genImageGradientSquareRaw width height density (Color.rgba inner) (Color.rgba outer)
+  Slots.readImage ()
+
+foreign "fai_rl_gen_image_checked" genImageCheckedRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `GenImageChecked`: Generate image: checked.
+internal genImageChecked : Int -> Int -> Int -> Int -> Color.Color -> Color.Color -> Image.Image / { Raylib.Graphics }
+let genImageChecked width height checksX checksY col1 col2 =
+  let _ = genImageCheckedRaw width height checksX checksY (Color.rgba col1) (Color.rgba col2)
+  Slots.readImage ()
+
+foreign "fai_rl_gen_image_white_noise" genImageWhiteNoiseRaw : Int -> Int -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GenImageWhiteNoise`: Generate image: white noise.
+internal genImageWhiteNoise : Int -> Int -> Float -> Image.Image / { Raylib.Graphics }
+let genImageWhiteNoise width height factor =
+  let _ = genImageWhiteNoiseRaw width height factor
+  Slots.readImage ()
+
+foreign "fai_rl_gen_image_perlin_noise" genImagePerlinNoiseRaw : Int -> Int -> Int -> Int -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GenImagePerlinNoise`: Generate image: perlin noise.
+internal genImagePerlinNoise : Int -> Int -> Int -> Int -> Float -> Image.Image / { Raylib.Graphics }
+let genImagePerlinNoise width height offsetX offsetY scale =
+  let _ = genImagePerlinNoiseRaw width height offsetX offsetY scale
+  Slots.readImage ()
+
+foreign "fai_rl_gen_image_cellular" genImageCellularRaw : Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `GenImageCellular`: Generate image: cellular algorithm, bigger tileSize means bigger cells.
+internal genImageCellular : Int -> Int -> Int -> Image.Image / { Raylib.Graphics }
+let genImageCellular width height tileSize =
+  let _ = genImageCellularRaw width height tileSize
+  Slots.readImage ()
+
+foreign "fai_rl_gen_image_text" genImageTextRaw : Int -> Int -> String -> Unit / { Raylib.Graphics }
+
+/// raylib's `GenImageText`: Generate image: grayscale image from text data.
+internal genImageText : Int -> Int -> String -> Image.Image / { Raylib.Graphics }
+let genImageText width height text =
+  let _ = genImageTextRaw width height text
+  Slots.readImage ()
+
+foreign "fai_rl_image_copy" imageCopyRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageCopy`: Create an image duplicate (useful for transformations).
+internal imageCopy : Image.Image -> Image.Image / { Raylib.Graphics }
+let imageCopy image =
+  let _ = imageCopyRaw image.data image.width image.height image.mipmaps image.format
+  Slots.readImage ()
+
+foreign "fai_rl_image_from_image" imageFromImageRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageFromImage`: Create an image from another image piece.
+internal imageFromImage : Image.Image -> Rectangle.Rectangle -> Image.Image / { Raylib.Graphics }
+let imageFromImage image rec =
+  let _ =
+    imageFromImageRaw image.data image.width image.height image.mipmaps image.format rec.x rec.y rec.width rec.height
+  Slots.readImage ()
+
+foreign "fai_rl_image_from_channel" imageFromChannelRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageFromChannel`: Create an image from a selected channel of another image (GRAYSCALE).
+internal imageFromChannel : Image.Image -> Int -> Image.Image / { Raylib.Graphics }
+let imageFromChannel image selectedChannel =
+  let _ =
+    imageFromChannelRaw image.data image.width image.height image.mipmaps image.format selectedChannel
+  Slots.readImage ()
+
+foreign "fai_rl_image_text_ex" imageTextExRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageTextEx`: Create an image from text (custom sprite font).
+internal imageTextEx : Font.Font -> String -> Float -> Float -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageTextEx font text fontSize spacing tint =
+  let _ =
+    imageTextExRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs text fontSize spacing (Color.rgba tint)
+  Slots.readImage ()
+
+foreign "fai_rl_get_image_alpha_border" getImageAlphaBorderRaw : Int -> Int -> Int -> Int -> Int -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetImageAlphaBorder`: Get image alpha border rectangle.
+internal getImageAlphaBorder : Image.Image -> Float -> Rectangle.Rectangle / { Raylib.Graphics }
+let getImageAlphaBorder image threshold =
+  let _ =
+    getImageAlphaBorderRaw image.data image.width image.height image.mipmaps image.format threshold
+  Slots.readRectangle ()
+
+foreign "fai_rl_image_clear_background" imageClearBackgroundRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageClearBackground`: Clear image background with provided color.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageClearBackground : Image.Image -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageClearBackground dst color =
+  let _ =
+    imageClearBackgroundRaw dst.data dst.width dst.height dst.mipmaps dst.format (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_pixel" imageDrawPixelRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawPixel`: Draw pixel within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawPixel : Image.Image -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawPixel dst posX posY color =
+  let _ =
+    imageDrawPixelRaw dst.data dst.width dst.height dst.mipmaps dst.format posX posY (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_pixel_v" imageDrawPixelVRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawPixelV`: Draw pixel within an image (Vector version).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawPixelV : Image.Image -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawPixelV dst position color =
+  let _ =
+    imageDrawPixelVRaw dst.data dst.width dst.height dst.mipmaps dst.format position.x position.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line" imageDrawLineRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLine`: Draw line within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLine : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLine dst startPosX startPosY endPosX endPosY color =
+  let _ =
+    imageDrawLineRaw dst.data dst.width dst.height dst.mipmaps dst.format startPosX startPosY endPosX endPosY (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line_v" imageDrawLineVRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineV`: Draw line within an image (Vector version).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineV : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineV dst start end color =
+  let _ =
+    imageDrawLineVRaw dst.data dst.width dst.height dst.mipmaps dst.format start.x start.y end.x end.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_line_ex" imageDrawLineExRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawLineEx`: Draw a line defining thickness within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawLineEx : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawLineEx dst start end thick color =
+  let _ =
+    imageDrawLineExRaw dst.data dst.width dst.height dst.mipmaps dst.format start.x start.y end.x end.y thick (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle" imageDrawTriangleRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangle`: Draw triangle within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangle : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangle dst v1 v2 v3 color =
+  let _ =
+    imageDrawTriangleRaw dst.data dst.width dst.height dst.mipmaps dst.format v1.x v1.y v2.x v2.y v3.x v3.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_gradient" imageDrawTriangleGradientRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleGradient`: Draw triangle with interpolated colors within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleGradient : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Color.Color -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleGradient dst v1 v2 v3 c1 c2 c3 =
+  let _ =
+    imageDrawTriangleGradientRaw dst.data dst.width dst.height dst.mipmaps dst.format v1.x v1.y v2.x v2.y v3.x v3.y (Color.rgba c1) (Color.rgba c2) (Color.rgba c3)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_triangle_lines" imageDrawTriangleLinesRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTriangleLines`: Draw triangle outline within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTriangleLines : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTriangleLines dst v1 v2 v3 color =
+  let _ =
+    imageDrawTriangleLinesRaw dst.data dst.width dst.height dst.mipmaps dst.format v1.x v1.y v2.x v2.y v3.x v3.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_rectangle" imageDrawRectangleRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawRectangle`: Draw rectangle within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawRectangle : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawRectangle dst posX posY width height color =
+  let _ =
+    imageDrawRectangleRaw dst.data dst.width dst.height dst.mipmaps dst.format posX posY width height (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_rectangle_v" imageDrawRectangleVRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawRectangleV`: Draw rectangle within an image (Vector version).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawRectangleV : Image.Image -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawRectangleV dst position size color =
+  let _ =
+    imageDrawRectangleVRaw dst.data dst.width dst.height dst.mipmaps dst.format position.x position.y size.x size.y (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_rectangle_rec" imageDrawRectangleRecRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawRectangleRec`: Draw rectangle within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawRectangleRec : Image.Image -> Rectangle.Rectangle -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawRectangleRec dst rec color =
+  let _ =
+    imageDrawRectangleRecRaw dst.data dst.width dst.height dst.mipmaps dst.format rec.x rec.y rec.width rec.height (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_rectangle_pro" imageDrawRectangleProRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawRectanglePro`: Draw a color-filled rectangle with pro parameters within and image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawRectanglePro : Image.Image -> Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawRectanglePro dst rec origin rotation color =
+  let _ =
+    imageDrawRectangleProRaw dst.data dst.width dst.height dst.mipmaps dst.format rec.x rec.y rec.width rec.height origin.x origin.y rotation (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_rectangle_lines" imageDrawRectangleLinesRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawRectangleLines`: Draw rectangle lines within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawRectangleLines : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawRectangleLines dst posX posY width height color =
+  let _ =
+    imageDrawRectangleLinesRaw dst.data dst.width dst.height dst.mipmaps dst.format posX posY width height (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_rectangle_lines_ex" imageDrawRectangleLinesExRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawRectangleLinesEx`: Draw rectangle lines within an image with line thickness.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawRectangleLinesEx : Image.Image -> Rectangle.Rectangle -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawRectangleLinesEx dst rec thick color =
+  let _ =
+    imageDrawRectangleLinesExRaw dst.data dst.width dst.height dst.mipmaps dst.format rec.x rec.y rec.width rec.height thick (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_rectangle_gradient_ex" imageDrawRectangleGradientExRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawRectangleGradientEx`: Draw rectangle with gradient colors within an image, counter-clockwise color order.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawRectangleGradientEx : Image.Image -> Rectangle.Rectangle -> Color.Color -> Color.Color -> Color.Color -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawRectangleGradientEx dst rec col1 col2 col3 col4 =
+  let _ =
+    imageDrawRectangleGradientExRaw dst.data dst.width dst.height dst.mipmaps dst.format rec.x rec.y rec.width rec.height (Color.rgba col1) (Color.rgba col2) (Color.rgba col3) (Color.rgba col4)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_circle" imageDrawCircleRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawCircle`: Draw a filled circle within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawCircle : Image.Image -> Int -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawCircle dst centerX centerY radius color =
+  let _ =
+    imageDrawCircleRaw dst.data dst.width dst.height dst.mipmaps dst.format centerX centerY radius (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_circle_v" imageDrawCircleVRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawCircleV`: Draw a filled circle within an image (Vector version).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawCircleV : Image.Image -> Vector2.Vector2 -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawCircleV dst center radius color =
+  let _ =
+    imageDrawCircleVRaw dst.data dst.width dst.height dst.mipmaps dst.format center.x center.y radius (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_circle_gradient" imageDrawCircleGradientRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawCircleGradient`: Draw a gradient-filled circle within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawCircleGradient : Image.Image -> Vector2.Vector2 -> Float -> Color.Color -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawCircleGradient dst center radius inner outer =
+  let _ =
+    imageDrawCircleGradientRaw dst.data dst.width dst.height dst.mipmaps dst.format center.x center.y radius (Color.rgba inner) (Color.rgba outer)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_circle_lines" imageDrawCircleLinesRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawCircleLines`: Draw circle outline within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawCircleLines : Image.Image -> Int -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawCircleLines dst centerX centerY radius color =
+  let _ =
+    imageDrawCircleLinesRaw dst.data dst.width dst.height dst.mipmaps dst.format centerX centerY radius (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_circle_lines_v" imageDrawCircleLinesVRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawCircleLinesV`: Draw circle outline within an image (Vector version).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawCircleLinesV : Image.Image -> Vector2.Vector2 -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawCircleLinesV dst center radius color =
+  let _ =
+    imageDrawCircleLinesVRaw dst.data dst.width dst.height dst.mipmaps dst.format center.x center.y radius (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_image" imageDrawImageRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawImage`: Draw an image within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawImage : Image.Image -> Image.Image -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawImage dst src posX posY tint =
+  let _ =
+    imageDrawImageRaw dst.data dst.width dst.height dst.mipmaps dst.format src.data src.width src.height src.mipmaps src.format posX posY (Color.rgba tint)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_image_rec" imageDrawImageRecRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawImageRec`: Draw a part of an image defined by a rectangle within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawImageRec : Image.Image -> Image.Image -> Rectangle.Rectangle -> Vector2.Vector2 -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawImageRec dst src srcRec position tint =
+  let _ =
+    imageDrawImageRecRaw dst.data dst.width dst.height dst.mipmaps dst.format src.data src.width src.height src.mipmaps src.format srcRec.x srcRec.y srcRec.width srcRec.height position.x position.y (Color.rgba tint)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_image_pro" imageDrawImageProRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawImagePro`: Draw a part of an image defined by a rectangle into destination rectangle, with scaling and rotation, within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawImagePro : Image.Image -> Image.Image -> Rectangle.Rectangle -> Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawImagePro dst src srcRec dstRec origin rotation tint =
+  let _ =
+    imageDrawImageProRaw dst.data dst.width dst.height dst.mipmaps dst.format src.data src.width src.height src.mipmaps src.format srcRec.x srcRec.y srcRec.width srcRec.height dstRec.x dstRec.y dstRec.width dstRec.height origin.x origin.y rotation (Color.rgba tint)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_image_ex" imageDrawImageExRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawImageEx`: Draw an image with scaling and rotation within an image.
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawImageEx : Image.Image -> Image.Image -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawImageEx dst src position rotation scale tint =
+  let _ =
+    imageDrawImageExRaw dst.data dst.width dst.height dst.mipmaps dst.format src.data src.width src.height src.mipmaps src.format position.x position.y rotation scale (Color.rgba tint)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_text" imageDrawTextRaw : Int -> Int -> Int -> Int -> Int -> String -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawText`: Draw text (using default font) within an image (destination).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawText : Image.Image -> String -> Int -> Int -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawText dst text posX posY fontSize color =
+  let _ =
+    imageDrawTextRaw dst.data dst.width dst.height dst.mipmaps dst.format text posX posY fontSize (Color.rgba color)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_text_ex" imageDrawTextExRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTextEx`: Draw text (custom sprite font) within an image (destination).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTextEx : Image.Image -> Font.Font -> String -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTextEx dst font text position fontSize spacing tint =
+  let _ =
+    imageDrawTextExRaw dst.data dst.width dst.height dst.mipmaps dst.format font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs text position.x position.y fontSize spacing (Color.rgba tint)
+  Slots.readImage ()
+
+foreign "fai_rl_image_draw_text_pro" imageDrawTextProRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageDrawTextPro`: Draw text using Font and pro parameters (rotation).
+/// It takes a copy of `dst`: the image given is left as it was.
+internal imageDrawTextPro : Image.Image -> Font.Font -> String -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Float -> Float -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageDrawTextPro dst font text position origin rotation fontSize spacing tint =
+  let _ =
+    imageDrawTextProRaw dst.data dst.width dst.height dst.mipmaps dst.format font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs text position.x position.y origin.x origin.y rotation fontSize spacing (Color.rgba tint)
+  Slots.readImage ()
+
+foreign "fai_rl_image_text" imageTextRaw : String -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageText`: Create an image from text (default font).
+internal imageText : String -> Int -> Color.Color -> Image.Image / { Raylib.Graphics }
+let imageText text fontSize color =
+  let _ = imageTextRaw text fontSize (Color.rgba color)
+  Slots.readImage ()
