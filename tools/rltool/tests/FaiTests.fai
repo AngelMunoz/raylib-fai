@@ -465,7 +465,33 @@ let checkShapes header = Expect.all [
     "/// raylib's `SetConfigFlags`: Set init configuration flags (view FLAGS).",
     "internal setConfigFlags : Config.Flags -> Unit / { Raylib.Graphics }",
     "let setConfigFlags flags = setConfigFlagsRaw (Config.toInt flags)"
-  ])) (oneWrapper header configSnippet (entryFor "window" "SetConfigFlags") [configParam])
+  ])) (oneWrapper header configSnippet (entryFor "window" "SetConfigFlags") [configParam]),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `GetImageColor`: Get image pixel color at (x, y) position.",
+    "internal getImageColor : Image.Image -> Int -> Int -> Color.Color / { Raylib.Graphics }",
+    "let getImageColor image x y =",
+    "  Color.getColor (getImageColorRaw image.data image.width image.height image.mipmaps image.format x y)"
+  ])) (oneWrapper header imageColorSnippet (entryFor "textures" "GetImageColor") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `GetGlyphInfo`: Get glyph font info data for a codepoint (unicode character), fallback to '?' if not found.",
+    "internal getGlyphInfo : Font.Font -> Int -> GlyphInfo.GlyphInfo / { Raylib.Graphics }",
+    "let getGlyphInfo font codepoint =",
+    "  let _ =",
+    "    getGlyphInfoRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs codepoint",
+    "  Slots.readGlyphInfo ()"
+  ])) (oneWrapper header glyphInfoSnippet (entryFor "text" "GetGlyphInfo") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `SetGesturesEnabled`: Enable a set of gestures using flags.",
+    "internal setGesturesEnabled : Gesture.Flags -> Unit / { Raylib.Graphics }",
+    "let setGesturesEnabled flags = setGesturesEnabledRaw (Gesture.toInt flags)"
+  ])) (oneWrapper header gesturesSnippet (entryFor "input" "SetGesturesEnabled") [gesturesParam]),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `GetGestureDetected`: Get latest detected gesture.",
+    "internal getGestureDetected : Unit -> Option Gesture.Flags / { Raylib.Graphics }",
+    "let getGestureDetected u =",
+    "  let raw = getGestureDetectedRaw u",
+    "  if raw = 0 then None else Some (Gesture.fromInt raw)"
+  ])) (oneWrapper header gestureSnippet (entryFor "input" "GetGestureDetected") [gestureResult])
 ]
 
 // A result as one text, for one-wrapper plans.
@@ -474,6 +500,47 @@ let shownText result =
   match result with
   | Ok text -> "ok " ++ text
   | Err problems -> "failed " ++ problems
+
+// The slot block of `GlyphInfo`, nine getters in leaf order and the reader
+// binding its nested image literal.
+glyphInfoSlotGolden : String
+let glyphInfoSlotGolden = golden [
+  "foreign \"fai_rl_last_glyph_info_value\" lastGlyphInfoValueRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_glyph_info_offsetX\" lastGlyphInfoOffsetxRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_glyph_info_offsetY\" lastGlyphInfoOffsetyRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_glyph_info_advanceX\" lastGlyphInfoAdvancexRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_glyph_info_image_data\" lastGlyphInfoImageDataRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_glyph_info_image_width\" lastGlyphInfoImageWidthRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_glyph_info_image_height\" lastGlyphInfoImageHeightRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_glyph_info_image_mipmaps\" lastGlyphInfoImageMipmapsRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_glyph_info_image_format\" lastGlyphInfoImageFormatRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "/// The `GlyphInfo` in its slot, every leaf read at once.",
+  "internal readGlyphInfo : Unit -> GlyphInfo.GlyphInfo / { Raylib.Graphics }",
+  "let readGlyphInfo u =",
+  "  let image = {",
+  "    data = lastGlyphInfoImageDataRaw u,",
+  "    format = lastGlyphInfoImageFormatRaw u,",
+  "    height = lastGlyphInfoImageHeightRaw u,",
+  "    mipmaps = lastGlyphInfoImageMipmapsRaw u,",
+  "    width = lastGlyphInfoImageWidthRaw u",
+  "  }",
+  "  {",
+  "    advanceX = lastGlyphInfoAdvancexRaw u,",
+  "    image = image,",
+  "    offsetX = lastGlyphInfoOffsetxRaw u,",
+  "    offsetY = lastGlyphInfoOffsetyRaw u,",
+  "    value = lastGlyphInfoValueRaw u",
+  "  }"
+]
 
 // The whole `Slots` module for two records: the comment block glued to the
 // first getter foreign, one blank line between the two record parts.
@@ -505,6 +572,8 @@ let checkSlots header = Expect.all [
     rendered) textureSlotGolden (Fai.slotBlock (recordNamed header "Texture")),
   Expect.equal (fun rendered ->
     rendered) renderTextureSlotGolden (Fai.slotBlock (recordNamed header "RenderTexture")),
+  Expect.equal (fun rendered ->
+    rendered) glyphInfoSlotGolden (Fai.slotBlock (recordNamed header "GlyphInfo")),
   Expect.equal (fun rendered ->
     rendered) joinedSlotsGolden (Fai.slotsModule "6.2" [
     recordNamed header "Vector2",
@@ -577,6 +646,19 @@ let fontExSnippet =
 configSnippet : String
 let configSnippet = "RLAPI void SetConfigFlags(unsigned int flags);"
 
+// One `RLAPI` declaration snippet per shape phase 10 adds.
+imageColorSnippet : String
+let imageColorSnippet = "RLAPI Color GetImageColor(Image image, int x, int y);"
+
+glyphInfoSnippet : String
+let glyphInfoSnippet = "RLAPI GlyphInfo GetGlyphInfo(Font font, int codepoint);"
+
+gesturesSnippet : String
+let gesturesSnippet = "RLAPI void SetGesturesEnabled(unsigned int flags);"
+
+gestureSnippet : String
+let gestureSnippet = "RLAPI int GetGestureDetected(void);"
+
 // The dropped codepoint list of `LoadFontEx`.
 loadFontDrop : Overrides.Directive
 let loadFontDrop = Overrides.Drop {
@@ -598,6 +680,23 @@ let configParam = Overrides.Param {
 // The key-queue result of `GetKeyPressed`.
 keyResult : Overrides.Directive
 let keyResult = Overrides.ResultEnum { enum = "KeyboardKey", function = "GetKeyPressed", line = 2 }
+
+// The gesture flag set of `SetGesturesEnabled`.
+gesturesParam : Overrides.Directive
+let gesturesParam = Overrides.Param {
+  enum = "Gesture",
+  function = "SetGesturesEnabled",
+  line = 1,
+  parameter = "flags"
+}
+
+// The optional gesture result of `GetGestureDetected`.
+gestureResult : Overrides.Directive
+let gestureResult = Overrides.ResultEnum {
+  enum = "Gesture",
+  function = "GetGestureDetected",
+  line = 1
+}
 
 // The codepoint result of `GetCharPressed`.
 charResultDirective : Overrides.Directive

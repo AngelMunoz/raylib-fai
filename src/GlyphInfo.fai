@@ -1,0 +1,28 @@
+module GlyphInfo
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `GlyphInfo`, one glyph of a font: the codepoint `value` it stands
+/// for, the `offsetX` and `offsetY` of its image when drawing, its `advanceX`,
+/// and the glyph `image`.
+public type GlyphInfo = {
+  advanceX : Int,
+  image : Image.Image,
+  offsetX : Int,
+  offsetY : Int,
+  value : Int
+}
+example: {
+  advanceX = 12,
+  image = { data = 1, format = 1, height = 13, mipmaps = 1, width = 11 },
+  offsetX = 1,
+  offsetY = 2,
+  value = 65
+}.image.width = 11
+example: {
+  advanceX = 12,
+  image = { data = 1, format = 1, height = 13, mipmaps = 1, width = 11 },
+  offsetX = 1,
+  offsetY = 2,
+  value = 65
+}.advanceX = 12

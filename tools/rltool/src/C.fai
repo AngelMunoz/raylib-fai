@@ -235,6 +235,7 @@ resultType : Plan.ResultPlan -> String
 let resultType plan =
   match plan with
   | Plan.BoolResult -> "int64_t"
+  | Plan.ColorResult -> "int64_t"
   | Plan.FloatResult -> "double"
   | Plan.IntResult -> "int64_t"
   | Plan.OptionCharResult -> "int64_t"
@@ -373,6 +374,7 @@ resultLines : Plan.ResultPlan -> Plan.Binding -> String -> List String
 let resultLines plan binding call =
   match plan with
   | Plan.BoolResult -> ["return " ++ call ++ " ? 1 : 0;"]
+  | Plan.ColorResult -> ["return fai_rl_packed(" ++ call ++ ");"]
   | Plan.FloatResult -> ["return (double)" ++ call ++ ";"]
   | Plan.IntResult -> ["return (int64_t)" ++ call ++ ";"]
   | Plan.OptionCharResult -> ["return (int64_t)" ++ call ++ ";"]

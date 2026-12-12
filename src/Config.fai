@@ -110,3 +110,8 @@ let toInt flags =
 example: toInt none = 0
 forall a b: toInt (combine a b) = Int.or (toInt a) (toInt b)
 forall f: contains (combine f f) f = true
+
+/// The set of flags of raylib's bit `mask`.
+internal fromInt : Int -> Flags
+let fromInt mask = Flags mask
+forall f: fromInt (toInt f) = f

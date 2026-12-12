@@ -597,6 +597,7 @@ rawResult : Plan.ResultPlan -> String
 let rawResult plan =
   match plan with
   | Plan.BoolResult -> "Bool"
+  | Plan.ColorResult -> "Int"
   | Plan.FloatResult -> "Float"
   | Plan.IntResult -> "Int"
   | Plan.OptionCharResult -> "Int"
@@ -613,14 +614,32 @@ wrapperResult : Plan.ResultPlan -> String
 let wrapperResult plan =
   match plan with
   | Plan.BoolResult -> "Bool"
+  | Plan.ColorResult -> "Color.Color"
   | Plan.FloatResult -> "Float"
   | Plan.IntResult -> "Int"
   | Plan.OptionCharResult -> "Option Char"
-  | Plan.OptionEnumResult table -> "Option " ++ enumType table
+  | Plan.OptionEnumResult table -> "Option " ++ optionType table
   | Plan.OutStructResult record -> recordType record
   | Plan.StructResult record -> recordType record
   | Plan.TextResult -> "String"
   | Plan.UnitResult -> "Unit"
+
+// The wrapper's type of an optional enumeration: the flag set's for a flags
+// table, the union's for a union.
+optionType : Tables.EnumTable -> String
+let optionType table =
+  match table.kind with
+  | Tables.Flags _ -> flagsType table
+  | Tables.Union -> enumType table
+
+// The tail of an optional enumeration over `raw`: a flag set's `fromInt` hands
+// back the set itself, so `Some` wraps it; a union's `fromInt` is an `Option`
+// already.
+optionTail : Tables.EnumTable -> String
+let optionTail table =
+  match table.kind with
+  | Tables.Flags _ -> "if raw = 0 then None else Some (" ++ table.faiModule ++ ".fromInt raw)"
+  | Tables.Union -> "if raw = 0 then None else " ++ table.faiModule ++ ".fromInt raw"
 
 // The types one parameter crosses the foreign as: `Int` for a color, an
 // enumeration or a flag set, one scalar per leaf for a struct, nothing dropped.
@@ -656,11 +675,11 @@ bodyLines : String -> Plan.Binding -> List String
 let bodyLines call binding =
   match binding.result with
   | Plan.BoolResult -> callAlone call binding
+  | Plan.ColorResult -> callAlone ("Color.getColor (" ++ call ++ ")") binding
   | Plan.FloatResult -> callAlone call binding
   | Plan.IntResult -> callAlone call binding
   | Plan.OptionCharResult -> rawThen "if raw = 0 then None else Char.fromCode raw" call binding
-  | Plan.OptionEnumResult table ->
-    rawThen ("if raw = 0 then None else " ++ table.faiModule ++ ".fromInt raw") call binding
+  | Plan.OptionEnumResult table -> rawThen (optionTail table) call binding
   | Plan.OutStructResult record -> slotted record call binding
   | Plan.StructResult record -> slotted record call binding
   | Plan.TextResult -> callAlone call binding

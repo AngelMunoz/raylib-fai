@@ -105,7 +105,8 @@ computes in `float`, so a channel can differ by one (SPEC.md, section 7.3).
 `tools/rltool` is the generator, written in Fai. It reads the vendored
 `third-party/raylib/raylib.h`, `tools/allowlist.txt` (the bound functions, by
 area) and `tools/overrides.txt`, and writes the enumeration modules
-(`src/Key.fai`, `src/LogType.fai`, …), `src/Config.fai`, the named colors of
+(`src/Key.fai`, `src/LogType.fai`, …), the flag sets `src/Config.fai` and
+`src/Gesture.fai`, the named colors of
 `src/Color.fai`, one module per area (`src/Window.fai`, `src/Shapes.fai`, …),
 `src/Raylib.fai` (the `Graphics` capability and its native instance) and the C
 shim `shim/raylib_fai_shim_gen.c`:
@@ -125,8 +126,8 @@ line, `ok` or `failed`.
 | `src/Raylib.fai` | generated: the `Graphics` capability interface and its native instance |
 | `src/<Area>.fai` | generated, one per area: the wrappers the instance calls |
 | `src/Color.fai` | the `Color` type, its generated named colors, and raylib's color functions written in Fai with their laws |
-| `src/<Enum>.fai` | generated enumeration unions (`Key`, `LogType`, …) and the `Config` flag set |
-| `src/<Type>.fai` | the record types: `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `Font` |
+| `src/<Enum>.fai` | generated enumeration unions (`Key`, `LogType`, …) and the `Config` and `Gesture` flag sets |
+| `src/<Type>.fai` | the record types: `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `GlyphInfo`, `Font` |
 | `shim/raylib_fai_shim.h` | the hand-written half of the C shim: the export macro and the string and color helpers |
 | `shim/raylib_fai_shim_gen.c` | the generated half: one export per bound function |
 | `tools/` | `allowlist.txt` and `overrides.txt` |

@@ -316,6 +316,22 @@ let vector2GettersGolden = golden [
   "FAI_RL_EXPORT double fai_rl_last_vector2_y(void) { return (double)fai_rl_last_Vector2.y; }"
 ]
 
+// The slot and getters of `GlyphInfo`, its nested image leaves flattened.
+glyphInfoGettersGolden : String
+let glyphInfoGettersGolden = golden [
+  "static GlyphInfo fai_rl_last_GlyphInfo;",
+  "",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_value(void) { return (int64_t)fai_rl_last_GlyphInfo.value; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_offsetX(void) { return (int64_t)fai_rl_last_GlyphInfo.offsetX; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_offsetY(void) { return (int64_t)fai_rl_last_GlyphInfo.offsetY; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_advanceX(void) { return (int64_t)fai_rl_last_GlyphInfo.advanceX; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_image_data(void) { return (int64_t)(uintptr_t)fai_rl_last_GlyphInfo.image.data; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_image_width(void) { return (int64_t)fai_rl_last_GlyphInfo.image.width; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_image_height(void) { return (int64_t)fai_rl_last_GlyphInfo.image.height; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_image_mipmaps(void) { return (int64_t)fai_rl_last_GlyphInfo.image.mipmaps; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_glyph_info_image_format(void) { return (int64_t)fai_rl_last_GlyphInfo.image.format; }"
+]
+
 // The hand-made binding of `CloseWindow`, for the section shapes.
 closeWindow : Plan.Binding
 let closeWindow = {
@@ -398,7 +414,8 @@ let checkBuilders header = Expect.all [
   Expect.equal asText renderTextureBuilderGolden (C.builder (recordNamed header "RenderTexture")),
   Expect.equal asText fontBuilderGolden (C.builder (recordNamed header "Font")),
   Expect.equal asText imageGettersGolden (C.getters (recordNamed header "Image")),
-  Expect.equal asText vector2GettersGolden (C.getters (recordNamed header "Vector2"))
+  Expect.equal asText vector2GettersGolden (C.getters (recordNamed header "Vector2")),
+  Expect.equal asText glyphInfoGettersGolden (C.getters (recordNamed header "GlyphInfo"))
 ]
 
 let case004 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkShapes
@@ -458,6 +475,22 @@ let checkShapes header = Expect.all [
     "}"
   ])) (oneExport header titlesSnippet (entryFor "textures" "SetTitles") []),
   Expect.equal shownOne (Ok "FAI_RL_EXPORT void fai_rl_set_flag(int64_t enabled) { SetFlag(enabled != 0); }") (oneExport header flagSnippet (entryFor "textures" "SetFlag") []),
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT int64_t fai_rl_get_image_color(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t x, int64_t y) {",
+    "  return fai_rl_packed(GetImageColor(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), (int)x, (int)y));",
+    "}"
+  ])) (oneExport header imageColorSnippet (entryFor "textures" "GetImageColor") []),
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT void fai_rl_get_glyph_info(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, int64_t codepoint) {",
+    "  fai_rl_last_GlyphInfo = GetGlyphInfo(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), (int)codepoint);",
+    "}"
+  ])) (oneExport header glyphInfoSnippet (entryFor "text" "GetGlyphInfo") []),
+  Expect.equal shownOne (Ok "FAI_RL_EXPORT void fai_rl_set_gestures_enabled(int64_t flags) { SetGesturesEnabled((Gesture)flags); }") (oneExport header gesturesSnippet (entryFor "input" "SetGesturesEnabled") [
+    gesturesParam
+  ]),
+  Expect.equal shownOne (Ok "FAI_RL_EXPORT int64_t fai_rl_get_gesture_detected(void) { return (int64_t)GetGestureDetected(); }") (oneExport header gestureSnippet (entryFor "input" "GetGestureDetected") [
+    gestureResult
+  ]),
   Expect.equal asText twoBindingsGolden (C.file "6.2" [closeWindow, windowShouldClose]),
   Expect.equal asText emptyGolden (C.file "6.2" [])
 ]
@@ -501,6 +534,36 @@ let titlesSnippet = "RLAPI void SetTitles(const char *title, const char *subTitl
 
 flagSnippet : String
 let flagSnippet = "RLAPI void SetFlag(bool enabled);"
+
+// One `RLAPI` declaration snippet per shape phase 10 adds.
+imageColorSnippet : String
+let imageColorSnippet = "RLAPI Color GetImageColor(Image image, int x, int y);"
+
+glyphInfoSnippet : String
+let glyphInfoSnippet = "RLAPI GlyphInfo GetGlyphInfo(Font font, int codepoint);"
+
+gesturesSnippet : String
+let gesturesSnippet = "RLAPI void SetGesturesEnabled(unsigned int flags);"
+
+gestureSnippet : String
+let gestureSnippet = "RLAPI int GetGestureDetected(void);"
+
+// The gesture flag set of `SetGesturesEnabled`.
+gesturesParam : Overrides.Directive
+let gesturesParam = Overrides.Param {
+  enum = "Gesture",
+  function = "SetGesturesEnabled",
+  line = 1,
+  parameter = "flags"
+}
+
+// The optional gesture result of `GetGestureDetected`.
+gestureResult : Overrides.Directive
+let gestureResult = Overrides.ResultEnum {
+  enum = "Gesture",
+  function = "GetGestureDetected",
+  line = 1
+}
 
 let case005 _ = Expect.all [
   Expect.isTrue "the builders ruler starts with its title" (Text.startsWith "// --- Struct builders " (C.ruler "Struct builders")),

@@ -41,6 +41,7 @@ example: showPlan (outputs fullHeader "" "") = Ok [
   "file src/TextureWrap.fai module TextureWrap",
   "file src/NPatchLayout.fai module NPatchLayout",
   "file src/Config.fai module Config",
+  "file src/Gesture.fai module Gesture",
   "region named colors src/Color.fai",
   "file src/Window.fai module Window",
   "file src/Drawing.fai module Drawing",
@@ -101,7 +102,7 @@ emitText : String -> Tables.EnumTable -> Model.Enum -> Result String String
 let emitText version table enum =
   match table.kind with
   | Tables.Union -> Emit.unionModule version table enum
-  | Tables.Flags -> Emit.flagsModule version table enum
+  | Tables.Flags _ -> Emit.flagsModule version table enum
 
 // A module text as the whole file at the row's path.
 wholeFile : Tables.EnumTable -> String -> Files.Output
@@ -221,9 +222,9 @@ let firstLine text =
 showPlan : Result (List Files.Output) (List String) -> Result (List String) (List String)
 let showPlan plan = Results.map (fun planned -> List.map showOutput planned) plan
 
-// A hand-made header with every bound enumeration, one member each, the eight
+// A hand-made header with every bound enumeration, one member each, the nine
 // mapped structs with mappable fields, and one color: the plan for it has all
-// twenty-three outputs.
+// twenty-four outputs.
 fullHeader : Model.Header
 let fullHeader = {
   aliases = [],
@@ -245,13 +246,14 @@ let fullHeader = {
     { members = [{ name = "TEXTURE_FILTER_POINT", value = 0 }], name = "TextureFilter" },
     { members = [{ name = "TEXTURE_WRAP_REPEAT", value = 0 }], name = "TextureWrap" },
     { members = [{ name = "NPATCH_NINE_PATCH", value = 0 }], name = "NPatchLayout" },
-    { members = [{ name = "FLAG_VSYNC_HINT", value = 64 }], name = "ConfigFlags" }
+    { members = [{ name = "FLAG_VSYNC_HINT", value = 64 }], name = "ConfigFlags" },
+    { members = [{ name = "GESTURE_TAP", value = 1 }], name = "Gesture" }
   ],
   structs = fullStructs,
   version = "6.2"
 }
 
-// The eight mapped structs of the table, each field of a shape the records can
+// The nine mapped structs of the table, each field of a shape the records can
 // flatten, in table order.
 fullStructs : List Model.Struct
 let fullStructs = [
@@ -303,6 +305,16 @@ let fullStructs = [
       fieldOf intType "layout"
     ],
     name = "NPatchInfo"
+  },
+  {
+    fields = [
+      fieldOf intType "value",
+      fieldOf intType "offsetX",
+      fieldOf intType "offsetY",
+      fieldOf intType "advanceX",
+      fieldOf (namedType "Image") "image"
+    ],
+    name = "GlyphInfo"
   },
   {
     fields = [

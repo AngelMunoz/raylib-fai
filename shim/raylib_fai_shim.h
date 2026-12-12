@@ -65,4 +65,9 @@ static Color fai_rl_color(int64_t rgba) {
   return c;
 }
 
+// Packs `color` back into the `int64_t` a Fai color is.
+static int64_t fai_rl_packed(Color color) {
+  return ((int64_t)color.r << 24) | ((int64_t)color.g << 16) | ((int64_t)color.b << 8) | (int64_t)color.a;
+}
+
 #endif

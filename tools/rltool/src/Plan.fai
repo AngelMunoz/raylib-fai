@@ -22,6 +22,7 @@ public type ParamPlan =
 /// How the raylib result crosses the shim.
 public type ResultPlan =
   | BoolResult
+  | ColorResult
   | FloatResult
   | IntResult
   | OptionCharResult
@@ -247,6 +248,7 @@ resultText : ResultPlan -> String
 let resultText plan =
   match plan with
   | BoolResult -> "Bool"
+  | ColorResult -> "Color"
   | FloatResult -> "Float"
   | IntResult -> "Int"
   | OptionCharResult -> "Option Char"
@@ -459,7 +461,7 @@ kinded : Model.Param -> Tables.EnumTable -> Result ParamPlan String
 let kinded param table =
   match table.kind with
   | Tables.Union -> Ok (EnumParam { cName = scalarName param, table = table })
-  | Tables.Flags -> Ok (FlagsParam { cName = scalarName param, table = table })
+  | Tables.Flags _ -> Ok (FlagsParam { cName = scalarName param, table = table })
 
 // A type that is no scalar, text or color: a record by value, a record behind
 // a pointer, or no record at all.
@@ -633,6 +635,8 @@ let shapedResult context plans resolved =
     Ok FloatResult
   else if Types.isPointerTo Model.Char resolved then
     Ok TextResult
+  else if Types.isNamed context.aliases "Color" resolved then
+    Ok ColorResult
   else
     structResult context resolved
 
@@ -680,7 +684,7 @@ let enumResultOf d =
   | Some table -> Ok (OptionEnumResult table)
   | None -> Ok IntResult
 
-// A mapped struct result, or the problem for anything else, `Color` included.
+// A mapped struct result, or the problem for anything else.
 structResult : Context -> Model.CType -> Result ResultPlan String
 let structResult context resolved =
   match shapeOf context resolved with

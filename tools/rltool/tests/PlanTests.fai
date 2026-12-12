@@ -2,7 +2,7 @@ module PlanTests
 
 import errorhandling.Results as Results
 
-// The records and the plan against the vendored header: the eight mapped
+// The records and the plan against the vendored header: the nine mapped
 // structs with their leaves, the 216 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, every problem the
 // plan reports, and the pointer rules that refuse what the FFI cannot carry.
@@ -49,7 +49,7 @@ shownRecords : Model.Header -> Result (List String) (List String)
 let shownRecords header =
   Results.map (fun records -> List.map showRecord records) (Records.records header)
 
-// The eight records of the vendored header, in table order.
+// The nine records of the vendored header, in table order.
 expectedRecords : List String
 let expectedRecords = [
   "Vector2 x:Float y:Float",
@@ -58,6 +58,7 @@ let expectedRecords = [
   "Texture id width height mipmaps format",
   "RenderTexture id texture_id texture_width texture_height texture_mipmaps texture_format depth_id depth_width depth_height depth_mipmaps depth_format",
   "NPatchInfo source_x:Float source_y:Float source_width:Float source_height:Float left top right bottom layout",
+  "GlyphInfo value offsetX offsetY advanceX image_data image_width image_height image_mipmaps image_format",
   "Font baseSize glyphCount glyphPadding texture_id texture_width texture_height texture_mipmaps texture_format recs glyphs",
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
@@ -414,6 +415,7 @@ showResultPlan : Plan.ResultPlan -> String
 let showResultPlan plan =
   match plan with
   | Plan.BoolResult -> "Bool"
+  | Plan.ColorResult -> "Color"
   | Plan.FloatResult -> "Float"
   | Plan.IntResult -> "Int"
   | Plan.OptionCharResult -> "Option Char"
@@ -540,27 +542,27 @@ let codepointsDirective = dropFor "LoadFontEx" "codepoints" "codepointCount" 2
 configDirective : Overrides.Directive
 let configDirective = paramFor "SetConfigFlags" "flags" "ConfigFlags" 2
 
-// The header with `Image` redefined over an unmappable field; `Image` is the
-// one mapped struct no other mapped struct nests.
-headerWithBrokenImage : Model.Header -> Model.Header
-let headerWithBrokenImage header = { header with
-  structs = brokenImage :: List.filter keepsImage header.structs
+// The header with `NPatchInfo` redefined over an unmappable field; nothing
+// nests `NPatchInfo`, so exactly one row reports the problem.
+headerWithBrokenNPatch : Model.Header -> Model.Header
+let headerWithBrokenNPatch header = { header with
+  structs = brokenNPatch :: List.filter keepsNPatch header.structs
 }
 
-// Whether a struct is not the `Image` being replaced.
-keepsImage : Model.Struct -> Bool
-let keepsImage struct = struct.name <> "Image"
+// Whether a struct is not the `NPatchInfo` being replaced.
+keepsNPatch : Model.Struct -> Bool
+let keepsNPatch struct = struct.name <> "NPatchInfo"
 
-// An `Image` whose one field is the unmapped `GlyphInfo`.
-brokenImage : Model.Struct
-let brokenImage = {
-  fields = [{ ctype = Model.Base (Model.Named "GlyphInfo"), name = "glyph" }],
-  name = "Image"
+// An `NPatchInfo` whose one field is the unmapped `Color`.
+brokenNPatch : Model.Struct
+let brokenNPatch = {
+  fields = [{ ctype = Model.Base (Model.Named "Color"), name = "tint" }],
+  name = "NPatchInfo"
 }
 
 let case001 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkRecords
 
-// The eight records of the vendored header, in table order.
+// The nine records of the vendored header, in table order.
 checkRecords : Model.Header -> Test.Check
 let checkRecords header = Expect.equal showShown (Ok expectedRecords) (shownRecords header)
 
@@ -570,12 +572,12 @@ let case002 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkRe
 checkRecordProblems : Model.Header -> Test.Check
 let checkRecordProblems header = Expect.all [
   Expect.equal showShown (Err [
-    "the field Image.glyph cannot be mapped: GlyphInfo"
-  ]) (shownRecords (headerWithBrokenImage header)),
+    "the field NPatchInfo.tint cannot be mapped: Color"
+  ]) (shownRecords (headerWithBrokenNPatch header)),
   Expect.equal showShown (Err [
-    "the field Image.glyph cannot be mapped: GlyphInfo",
+    "the field NPatchInfo.tint cannot be mapped: Color",
     "allowlist line 2: NoSuchFunction is not an RLAPI function in raylib.h"
-  ]) (plannedFromText (headerWithBrokenImage header) (listing "window" "NoSuchFunction") [])
+  ]) (plannedFromText (headerWithBrokenNPatch header) (listing "window" "NoSuchFunction") [])
 ]
 
 // The plan over the committed inputs, shown as one line per binding or every
@@ -678,7 +680,7 @@ let checkEntryProblems header = Expect.all [
   Expect.equal asText "failed [allowlist line 2: NoSuchFunction is not an RLAPI function in raylib.h]" (planText header (listing "window" "NoSuchFunction")),
   Expect.equal asText "failed [TraceLog is variadic and cannot be bound]" (planText header (listing "input" "TraceLog")),
   Expect.equal asText "failed [the parameter DrawLine3D.startPos cannot be mapped: Vector3; the parameter DrawLine3D.endPos cannot be mapped: Vector3]" (planText header (listing "shapes" "DrawLine3D")),
-  Expect.equal asText "failed [the result of GetColor cannot be mapped: Color]" (planText header (listing "drawing" "GetColor")),
+  Expect.equal asText "failed [the result of GetWindowHandle cannot be mapped: void *]" (planText header (listing "window" "GetWindowHandle")),
   Expect.equal asText "failed [allowlist line 2: NoSuchFunction is not an RLAPI function in raylib.h; TraceLog is variadic and cannot be bound]" (planText header "[window]\nNoSuchFunction\nTraceLog\n"),
   Expect.equal asText "failed [the parameter Snatch.A1 cannot keep its name in Fai]" (planText (extendedHeader header snatchSnippet) (listing "window" "Snatch"))
 ]
@@ -697,8 +699,8 @@ let checkParamResultMessages header = Expect.all [
   Expect.equal asText "failed [overrides line 1: the parameter color of ClearBackground is not an int]" (planTextWith header (listing "drawing" "ClearBackground") [
     paramFor "ClearBackground" "color" "KeyboardKey" 1
   ]),
-  Expect.equal asText "failed [overrides line 1: unknown enumeration Gesture]" (planTextWith header (listing "input" "IsKeyPressed") [
-    paramFor "IsKeyPressed" "key" "Gesture" 1
+  Expect.equal asText "failed [overrides line 1: unknown enumeration NoSuchEnum]" (planTextWith header (listing "input" "IsKeyPressed") [
+    paramFor "IsKeyPressed" "key" "NoSuchEnum" 1
   ]),
   Expect.equal asText "failed [overrides line 2: the parameter key of IsKeyPressed has two param directives]" (planTextWith header (listing "input" "IsKeyPressed") [
     paramFor "IsKeyPressed" "key" "KeyboardKey" 1,
@@ -828,9 +830,37 @@ checkTextIsNoOtherPointer : Model.Header -> Test.Check
 let checkTextIsNoOtherPointer header =
   Expect.equal shownOne (Ok "ImageDrawText[textures] &dst:Image text:String pos_x:Int pos_y:Int font_size:Int color:Color -> Image") (oneLine header imageDrawTextSnippet (entryFor "textures" "ImageDrawText") [])
 
+// One `RLAPI` declaration snippet per shape phase 10 adds.
+imageColorSnippet : String
+let imageColorSnippet = "RLAPI Color GetImageColor(Image image, int x, int y);"
+
+glyphInfoSnippet : String
+let glyphInfoSnippet = "RLAPI GlyphInfo GetGlyphInfo(Font font, int codepoint);"
+
+gesturesSnippet : String
+let gesturesSnippet = "RLAPI void SetGesturesEnabled(unsigned int flags);"
+
+gestureSnippet : String
+let gestureSnippet = "RLAPI int GetGestureDetected(void);"
+
+let case020 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkNewShapes
+
+// The three shapes phase 10 adds: a color result, a nested record result, a flag set.
+checkNewShapes : Model.Header -> Test.Check
+let checkNewShapes header = Expect.all [
+  Expect.equal shownOne (Ok "GetImageColor[textures] image:Image x:Int y:Int -> Color") (oneLine header imageColorSnippet (entryFor "textures" "GetImageColor") []),
+  Expect.equal shownOne (Ok "GetGlyphInfo[text] font:Font codepoint:Int -> GlyphInfo") (oneLine header glyphInfoSnippet (entryFor "text" "GetGlyphInfo") []),
+  Expect.equal shownOne (Ok "SetGesturesEnabled[input] flags:Gesture.Flags -> Unit") (oneLine header gesturesSnippet (entryFor "input" "SetGesturesEnabled") [
+    paramFor "SetGesturesEnabled" "flags" "Gesture" 1
+  ]),
+  Expect.equal shownOne (Ok "GetGestureDetected[input] -> Option Gesture") (oneLine header gestureSnippet (entryFor "input" "GetGestureDetected") [
+    resultEnumFor "GetGestureDetected" "Gesture" 1
+  ])
+]
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
-  Test.test "records gives the eight mapped structs with their leaves" case001,
+  Test.test "records gives the nine mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
   Test.test "the committed inputs plan the 216 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
@@ -848,5 +878,6 @@ let tests = Test.describe "plan" [
   Test.test "a struct pointer beside a result is refused" case016,
   Test.test "a const pointer to a leaf is an address" case017,
   Test.test "every problem of a declaration is reported at once" case018,
-  Test.test "a text parameter is no other pointer" case019
+  Test.test "a text parameter is no other pointer" case019,
+  Test.test "a Color result, a glyph record and a flag set plan their bindings" case020
 ]

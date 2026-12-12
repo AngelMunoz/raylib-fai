@@ -58,6 +58,17 @@ let case014 _ = Expect.all [
   Expect.isTrue "Color.lightgray = Color.make 200 200 200 255" (Color.lightgray = Color.make 200 200 200 255)
 ]
 
+let case015 _ = Expect.all [
+  Expect.isTrue "Gesture.toInt Gesture.none = 0" (Gesture.toInt Gesture.none = 0),
+  Expect.isTrue "Gesture.toInt Gesture.tap = 0x01" (Gesture.toInt Gesture.tap = 0x01),
+  Expect.isTrue "Gesture.toInt Gesture.doubleTap = 0x02" (Gesture.toInt Gesture.doubleTap = 0x02),
+  Expect.isTrue "Gesture.toInt Gesture.drag = 0x08" (Gesture.toInt Gesture.drag = 0x08),
+  Expect.isTrue "Gesture.toInt Gesture.swipeRight = 0x10" (Gesture.toInt Gesture.swipeRight = 0x10),
+  Expect.isTrue "Gesture.toInt Gesture.pinchOut = 0x200" (Gesture.toInt Gesture.pinchOut = 0x200),
+  Expect.isTrue "Gesture.contains (Gesture.combine Gesture.tap Gesture.hold) Gesture.hold = true" (Gesture.contains (Gesture.combine Gesture.tap Gesture.hold) Gesture.hold = true),
+  Expect.isTrue "Gesture.all [] = Gesture.none" (Gesture.all [] = Gesture.none)
+]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "GeneratedSpec" [
   Test.test "Key crosses Escape, Null and rejects -1" case001,
@@ -73,5 +84,6 @@ let tests = Test.describe "GeneratedSpec" [
   Test.test "NPatchLayout names NinePatch 0" case011,
   Test.test "Config combines, contains and folds its flags" case012,
   Test.test "the version region carries the header's version" case013,
-  Test.test "the named colors region carries raywhite, blank and lightgray" case014
+  Test.test "the named colors region carries raywhite, blank and lightgray" case014,
+  Test.test "Gesture combines and contains its flags" case015
 ]

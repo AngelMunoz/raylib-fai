@@ -34,8 +34,8 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `src/Window.fai`, `Drawing`, `Timing`, `Input`, `Shapes`, `Textures`, `Text`, `Slots` | generated: the private `foreign`s and `internal` wrappers per area, and the slot readers (`Slots` reads `Vector2`, `Rectangle`, `Font`, `Image`, `Texture` and `RenderTexture`) |
 | `src/Color.fai` | opaque `Color`, `make`, `rgba`, the 26 named colors of the header in the generated `named colors` region, and below it the hand-written color functions (7.3), each with its `example`s and its `forall`s |
 | `src/Key.fai` and ten siblings | generated from the header: the enumeration unions `Key`, `MouseButton`, `GamepadButton`, `GamepadAxis`, `LogType`, `BlendMode`, `MouseCursor`, `PixelFormat`, `TextureFilter`, `TextureWrap` and `NPatchLayout`, each with `toInt` and `fromInt` |
-| `src/Config.fai` | generated: the `ConfigFlags` set as opaque `Flags` with `none`, one value per flag, `combine`, `all`, `contains` and `toInt` |
-| `src/Vector2.fai`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `Font` | hand-written records with the header's fields (7.3); `isValid` states raylib's check and `invalid` is the zeroed record on `Texture`, `Image`, `RenderTexture` and `Font` |
+| `src/Config.fai`, `src/Gesture.fai` | generated: the `ConfigFlags` and `Gesture` sets as opaque `Flags` with `none`, one value per flag, `combine`, `all`, `contains`, `toInt` and the internal `fromInt` (9.3) |
+| `src/Vector2.fai`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `GlyphInfo`, `Font` | hand-written records with the header's fields (7.3); `isValid` states raylib's check and `invalid` is the zeroed record on `Texture`, `Image`, `RenderTexture` and `Font` |
 | `tools/rltool` | the generator and the native steps, in Fai: `Cli`, `Host`, `Commands` and `FakeHost` around the pure core (`Header` over `Model`, `Text` and `Naming`; `Tables`, `Emit`, `Files`, `Gen`; `Allowlist`, `Overrides`, `Types`, `Records` and `Plan` for the functions, `C` for the shim and `Fai` for the modules), and `Native`, `Target`, `Build` and `Fetch` for the native commands. Commands: `help`, `version`, `header`, `gen`, `gen --check`, `build`, `exe`, `fetch` |
 | `tools/allowlist.txt`, `tools/overrides.txt` | the 216 bound functions by area, and thirty-two directives: twenty-eight `param`, three `result`, one `drop` (9.1) |
 | `third-party/raylib/raylib.h` | the vendored 6.2 header the generator reads, with its zlib license |
@@ -44,15 +44,15 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `examples/Gallery.fai` | calls every bound function that an unattended run can and checks what is deterministic in each result (section 10); 60 frames; ends with `gallery: 89 passed, 0 failed`: the 79 checks of the six batches of P8 and 10 on the color functions of P9. It writes `gallery-*` files into the root and removes them; they are ignored by git |
 | `examples/resources/` | the example font, `anonymous_pro_bold.ttf` (Anonymous Pro Bold), with its license in `anonymous_pro_bold-OFL.txt`: the SIL Open Font License 1.1. The gallery loads it |
 | `tests/ColorSpec.fai` | fifteen named cases: packing, and each color function with a value raylib returns, seen through `rgba` |
-| `tests/GeneratedSpec.fai` | fourteen named cases, one per generated module and region |
-| `tests/RecordSpec.fai` | nine named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (7), `gen` (11), `allowlist` (5), `plan` (19), `c` (7), `fai` (7), `native` (18), `build` (16) and `fetch` (17) |
+| `tests/GeneratedSpec.fai` | fifteen named cases, one per generated module and region |
+| `tests/RecordSpec.fai` | ten named cases: construction, nesting, and each validity condition |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (20), `c` (7), `fai` (7), `native` (18), `build` (16) and `fetch` (17) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 14 named suites and 612 contracts, 769 tests, pass (2026-12-12;
+  for the tool: 14 named suites and 631 contracts, 792 tests, pass (2026-12-12;
   the 33 `forall`s of `src/Color.fai` also pass on ten runs at the default
   seed, on seven other seeds at 5,000 trials each, and at 20,000 trials).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
@@ -337,7 +337,12 @@ reaches a program. `GetCharPressed` likewise returns `Option Char`.
 **Decision: a flag mask is an opaque set, not a bare `Int`.** `ConfigFlags` is
 `Config.Flags`, opaque over the mask: `Config.windowResizable` is one flag,
 `Config.combine` unions two, `Config.all` unions a list, `Config.contains`
-tests membership and `Config.toInt` is the mask. `Gesture` follows in P2.
+tests membership and `Config.toInt` is the mask. `Gesture` is the same kind of
+set since P10: `Gesture.tap`, `Gesture.doubleTap`, `Gesture.swipeRight`,
+`Gesture.pinchOut`. The one raylib member whose value is `0` is the module's
+`none` (`GESTURE_NONE`). Both sets have an internal `fromInt : Int -> Flags`,
+so a function that reports flags (`GetGestureDetected`) can return
+`Option Gesture.Flags`.
 
 ### 6.6 Not mapped
 
@@ -501,9 +506,9 @@ The hand-written modules are the type modules. Everything else is generated
 
 | Module | Holds |
 |---|---|
-| `Color`, `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `Font`, `RenderTexture`, `NPatchInfo` | hand-written: the record types and the resource records, with their helper functions and contracts (`Color` also holds a generated region) |
+| `Color`, `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `Font`, `RenderTexture`, `NPatchInfo`, `GlyphInfo` | hand-written: the record types and the resource records, with their helper functions and contracts (`Color` also holds a generated region) |
 | `Key`, `MouseButton`, `GamepadButton`, `GamepadAxis`, `LogType`, `BlendMode`, `MouseCursor`, `PixelFormat`, `TextureFilter`, `TextureWrap`, `NPatchLayout` | generated enumeration unions with `toInt` and `fromInt` |
-| `Config` | the generated `ConfigFlags` set |
+| `Config`, `Gesture` | the generated flag sets |
 | `Window`, `Drawing`, `Timing`, `Input`, `Shapes`, `Textures`, `Text` | generated, one per area and always present: the private `foreign` declarations and the `internal` wrappers over Fai types |
 | `Slots` | generated: per struct that a bound function returns or writes, the getter `foreign`s and one `internal` reader of every leaf |
 | `Raylib` | generated whole: `version`, the public `Graphics` interface and the public instance `native` |
@@ -899,7 +904,7 @@ record.
 | File | Content |
 |---|---|
 | `src/<Enum>.fai` | one module per bound enumeration (9.3): the union, `toInt`, `fromInt`, an `example` per member and a `forall` round trip |
-| `src/Config.fai` | the `ConfigFlags` set: opaque `Flags`, one value per flag, `none`, `combine`, `all`, `contains`, `toInt` |
+| `src/Config.fai`, `src/Gesture.fai` | the flag sets (9.3): opaque `Flags`, one value per flag, `none`, `combine`, `all`, `contains`, `toInt` and the internal `fromInt` |
 | `src/<Area>.fai` | one per area, always present: the private `foreign` declarations and the `internal` wrappers |
 | `src/Slots.fai` | always present: per struct that some function returns or rewrites, the private `foreign` getters and one `internal` reader of every field at once |
 | `shim/raylib_fai_shim_gen.c` | result slots and getters, struct builders, one export per function |
@@ -971,6 +976,12 @@ member keeps its full name instead: `LOG_NONE` → `LogType.LogNone`.
 
 A flag value is the member name without the prefix, in lower camel case:
 `FLAG_WINDOW_RESIZABLE` → `windowResizable`, `FLAG_MSAA_4X_HINT` → `msaa4xHint`.
+The underscore rule cannot split a member whose raylib name glues two words, so
+the table spells those: `GESTURE_DOUBLETAP` is `doubleTap`. A member whose value
+is `0` is the module's `none` (`GESTURE_NONE`): it gets no value and no example
+of its own, and `none`'s doc comment names it. The row's `Flags` kind carries the
+phrase of the module's doc comment: raylib's `Gesture`: touch and mouse
+gestures, combined as a set.
 
 **Generated modules.** A generated file starts with its `module` line, a blank
 line, and two comment lines glued to the first doc comment below them:
@@ -1005,7 +1016,10 @@ let contains flags flag = Int.and (toInt flags) (toInt flag) = toInt flag
 ```
 
 and under `toInt` the laws `forall a b: toInt (combine a b) = Int.or (toInt a) (toInt b)`
-and `forall f: contains (combine f f) f = true`.
+and `forall f: contains (combine f f) f = true`. Last comes the internal
+`fromInt : Int -> Flags`, `let fromInt mask = Flags mask`, with
+`forall f: fromInt (toInt f) = f`: it is not public, so a program builds a set
+from raylib's flags only.
 
 **Mapped structs.** The tool carries this table; a signature naming any other
 struct is an error.
@@ -1019,6 +1033,7 @@ struct is an error.
 | `Texture` (`Texture2D`) | `Texture.Texture` | id, width, height, mipmaps, format |
 | `RenderTexture` (`RenderTexture2D`) | `RenderTexture.RenderTexture` | id, texture, depth |
 | `NPatchInfo` | `NPatchInfo.NPatchInfo` | source, left, top, right, bottom, layout |
+| `GlyphInfo` | `GlyphInfo.GlyphInfo` | value, offsetX, offsetY, advanceX, image (nested) |
 | `Font` | `Font.Font` | baseSize, glyphCount, glyphPadding, texture, recs, glyphs |
 | `Camera2D` | `Camera2d.Camera2d` | offset, target, rotation, zoom |
 
@@ -1033,7 +1048,7 @@ other type is an error.
 | C parameter | Fai method | Raw foreign, and C |
 |---|---|---|
 | `int`, `unsigned int` | `Int` | `Int`, `int64_t` |
-| `int` with a `param` directive | the union, or `Config.Flags` | `Int`; C casts to the raylib enumeration type |
+| `int` with a `param` directive | the union, or a flag set (`Config.Flags`, `Gesture.Flags`) | `Int`; C casts to the raylib enumeration type |
 | `bool` | `Bool` | `Bool`, `int64_t` |
 | `float`, `double` | `Float` | `Float`, `double`, cast to `float` at the call |
 | `const char *` | `String` | `String`; a `fai_rl_text` copy, as today |
@@ -1070,11 +1085,13 @@ all nineteen now.
 | `void`, with a record written through its pointer parameter | that record | the slot of that struct |
 | `int`, `unsigned int` | `Int` | `int64_t` |
 | `int` with a `result` directive | `Option Key.Key`, `Option Char` | `int64_t`; the wrapper turns `0` into `None` |
+| `int` with a `result` directive for a flag set | `Option Gesture.Flags` | as above; the wrapper wraps the set in `Some` |
 | `bool` | `Bool` | `int64_t`, `0` or `1` |
 | `float`, `double` | `Float` | `double` |
 | `const char *` | `String` | `const char *` and a trailing `int64_t *out_len`, the only parameter when the function has none (`fai_rl_get_clipboard_text(int64_t *out_len)`); `("", 0)` for `NULL`. Fai copies at once, so nothing is freed |
 | a mapped struct | its record | `void`; the struct goes to its slot and field getters return it |
-| `Color`, or anything else | error: color functions are written in Fai (7.3) | |
+| `Color` | `Color.Color` | `int64_t`: `return fai_rl_packed(<call>)`, the `int64_t` of `0xRRGGBBAA`; the wrapper is `Color.getColor (<call>)`. Raylib's own color functions are not bound: they are written in Fai (7.3). This shape is for the ones that read a color back (`GetImageColor`) |
+| anything else | error: `the result of <Function> cannot be mapped: <type>` (`GetWindowHandle`: `void *`) | |
 
 **Struct results.** One slot per mapped struct, `static Vector2
 fai_rl_last_Vector2`, and one getter per leaf field, also through nested
@@ -1118,11 +1135,13 @@ let readVector2 u = { x = lastVector2XRaw u, y = lastVector2YRaw u }
 over Fai types with the effect `{ Raylib.Graphics }`, and the body. Every
 parameter crosses through its wrapper unchanged except a color
 (`Color.rgba`), an enumeration or flag set (`toInt`) and a struct, which opens
-into its leaves (`camera.offset.x`). A scalar or `Unit` result is the raw call.
+into its leaves (`camera.offset.x`). A scalar or `Unit` result is the raw call;
+a color result is `Color.getColor (<call>)`.
 A struct result is two statements, the raw call and `Slots.read<Struct> ()`.
 An enumeration with `0` for none is `let raw = <call>` and
 `if raw = 0 then None else <Module>.fromInt raw`; a codepoint uses
-`Char.fromCode`.
+`Char.fromCode`; a flag set is `Some (<Module>.fromInt raw)`, since its
+`fromInt` returns the set and not an option.
 
 `Slots` holds one `foreign` per leaf and one reader per struct. A reader
 builds the record from flat literals only: each nested record is bound by a
@@ -1155,7 +1174,8 @@ initialized before the call, freed after it in reverse order. A struct written
 through a pointer is rebuilt into a local named after the parameter, passed as
 `&local`, and stored into its slot after the call. A string result is four
 statements: keep raylib's pointer, turn `NULL` into `""`, write `*out_len`
-with `strlen`, and return it.
+with `strlen`, and return it. A color result is one statement,
+`return fai_rl_packed(<call>);`, on the same line rule as a `bool` result's.
 
 **Errors.** One run reports every problem it can find: a name missing from the
 header, an unknown area, a stale override, a signature that cannot be mapped,
@@ -1319,7 +1339,7 @@ which phases took each task.
 | P7 | **Native tooling**, done on Windows in two steps. `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` (P7a); `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1` (P7b). | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
 | P8 | **P1 scope.** A first step fixed what a dry run of all 216 functions found in the generator and the build command: a crashed compiler reported as a successful build, a text result on a function without parameters, several `Color` parameters with one name, and a raw foreign taking a wrapper's name. Then six batches that each end with a commit: window and timing; textures; drawing (which needs the render textures); input; shapes; text. The gallery example grows with each. All six batches are done: 216 functions, `gallery: 79 passed, 0 failed`. What 8.3 blocks stays unbound and is listed in `README.md`; monitor information, the glyph records and the fixed-size variants belong to P2. | Every P1 function is bound, or listed in `README.md` as blocked or left to the owner; the gallery example calls each one that an unattended run can; section 10 passes for each batch. | T3 |
 | P9 | **Color math** in Fai, done: thirteen functions in `src/Color.fai` (7.3) with 38 `example`s that hold raylib's values and 32 `forall`s, fifteen named cases in `tests/ColorSpec.fai`, and ten checks and two swatches in the gallery. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law: `gallery: 89 passed, 0 failed` on both run paths, and the port compared with raylib's own functions on 55,018 calls. | T4 |
-| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in six steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`). (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions. (5) The image functions, checked pixel by pixel through `getImageColor`. (6) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
+| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in six steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`). (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions. (5) The image functions, checked pixel by pixel through `getImageColor`. (6) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. | Written and reviewed. Each is verified by the owner on that system, because none can run here. | T6, T7 |
 | P12 | **Release hygiene.** License, `changelog.md`, CI for steps 1 to 4 of section 10, `README.md`. | CI is green on a fresh checkout. The tag `v0.1.0` is left to the owner. | T10 |
 | P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each. | T8, T9 |

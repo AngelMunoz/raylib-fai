@@ -2,9 +2,10 @@ module Tables
 
 // The table of bound enumerations (SPEC 9.3), hand-maintained and read by the
 // generator. What the header cannot express is decided here, not by the parser.
-/// How an enumeration is generated.
+/// How an enumeration is generated: a union with one constructor per member, or
+/// an opaque flag set whose doc comment describes its flags with the phrase.
 public type EnumKind =
-  | Flags
+  | Flags String
   | Union
 
 /// One bound enumeration: the raylib type, the Fai module generated from it, and
@@ -25,14 +26,30 @@ let enums = [
   { faiModule = "TextureFilter", kind = Union, raylib = "TextureFilter" },
   { faiModule = "TextureWrap", kind = Union, raylib = "TextureWrap" },
   { faiModule = "NPatchLayout", kind = Union, raylib = "NPatchLayout" },
-  { faiModule = "Config", kind = Flags, raylib = "ConfigFlags" }
+  { faiModule = "Config", kind = Flags "window and device flags", raylib = "ConfigFlags" },
+  { faiModule = "Gesture", kind = Flags "touch and mouse gestures", raylib = "Gesture" }
 ]
 
 /// The enumeration bound for the raylib type named `raylib`, `None` when it is unbound.
 public findEnum : String -> Option EnumTable
 let findEnum raylib = List.find (fun table -> table.raylib = raylib) enums
 example: findEnum "KeyboardKey" = Some { faiModule = "Key", kind = Union, raylib = "KeyboardKey" }
-example: findEnum "Gesture" = None
+example: findEnum "Gesture" = Some {
+  faiModule = "Gesture",
+  kind = Flags "touch and mouse gestures",
+  raylib = "Gesture"
+}
+
+/// The Fai name of the flag member whose raylib name glues two words that the
+/// underscore rule cannot split: raylib spells it `GESTURE_DOUBLETAP`, it reads
+/// `doubleTap`.
+public spelled : String -> Option String
+let spelled member =
+  match member with
+  | "GESTURE_DOUBLETAP" -> Some "doubleTap"
+  | _ -> None
+example: spelled "GESTURE_DOUBLETAP" = Some "doubleTap"
+example: spelled "GESTURE_TAP" = None
 
 /// One area of the allowlist: the name of its `[section]` and the module its
 /// functions go to. The section field is spelled `allowlist` because it is the
@@ -72,6 +89,7 @@ let structs = [
   { faiModule = "Texture", raylib = "Texture" },
   { faiModule = "RenderTexture", raylib = "RenderTexture" },
   { faiModule = "NPatchInfo", raylib = "NPatchInfo" },
+  { faiModule = "GlyphInfo", raylib = "GlyphInfo" },
   { faiModule = "Font", raylib = "Font" },
   { faiModule = "Camera2d", raylib = "Camera2D" }
 ]

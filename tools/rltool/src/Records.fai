@@ -185,6 +185,7 @@ example: records emptyHeader = Err [
   "the header has no struct Texture",
   "the header has no struct RenderTexture",
   "the header has no struct NPatchInfo",
+  "the header has no struct GlyphInfo",
   "the header has no struct Font",
   "the header has no struct Camera2D"
 ]

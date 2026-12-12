@@ -54,7 +54,7 @@ let unionModule version table enum =
 
 /// The whole flags module for the enumeration `table` names, generated from
 /// `enum`: the opaque `Flags` set, one value per flag, `none`, `combine`, `all`,
-/// `contains` and `toInt` with their laws. An enumeration without members is an error.
+/// `contains`, `toInt` and `fromInt` with their laws. An enumeration without members is an error.
 public flagsModule : String -> Tables.EnumTable -> Model.Enum -> Result String String
 let flagsModule version table enum =
   nonEmpty table.faiModule enum.members |> Results.map (fun members ->
@@ -165,24 +165,27 @@ let inInts value values =
   | [] -> false
   | other :: rest -> other = value || inInts value rest
 
-// The full text of a flags module; the member list is not empty already.
+// The full text of a flags module; the member list is not empty already. A
+// member whose value is 0 is the module's `none`: it takes no flag block and no
+// example of its own, the tail's `example: toInt none = 0` is its example.
 renderFlags : String -> Tables.EnumTable -> List Model.Member -> String
 let renderFlags version table members =
   let moduleName = table.faiModule
   let prefix = Naming.commonPrefix (List.map (fun member -> member.name) members)
-  let flagBlocks = List.map (fun member -> "" :: flagBlock prefix member) members
+  let flagged = List.filter nonzero members
+  let flagBlocks = List.map (fun member -> "" :: flagBlock prefix member) flagged
   let flagExamples =
     List.map (fun member ->
-      "example: toInt " ++ flagName prefix member ++ " = " ++ Text.toHex 8 member.value) members
+      "example: toInt " ++ flagName prefix member ++ " = " ++ Text.toHex 8 member.value) flagged
   let lines = List.concat [
     ["module " ++ moduleName, ""],
     String.split "\n" (notice version table.raylib),
     [
-      "/// raylib's `" ++ table.raylib ++ "`: window and device flags, combined as a set.",
+      "/// raylib's `" ++ table.raylib ++ "`: " ++ kindPhrase table ++ ", combined as a set.",
       "public opaque type Flags =",
       "  | Flags Int",
       "",
-      "/// No flag.",
+      noneDoc members,
       "public none : Flags",
       "let none = Flags 0"
     ],
@@ -192,7 +195,31 @@ let renderFlags version table members =
   ]
   String.join "\n" lines ++ "\n"
 
-// The tail of every flags module: `combine`, `all`, `contains`, `toInt` and the laws.
+// The phrase of a flags row: the description its kind carries.
+kindPhrase : Tables.EnumTable -> String
+let kindPhrase table =
+  match table.kind with
+  | Tables.Flags phrase -> phrase
+  | Tables.Union -> ""
+
+// The doc line of `none`: the zero member's raylib name when the enumeration
+// has one, the bare line otherwise.
+noneDoc : List Model.Member -> String
+let noneDoc members =
+  match zeroMember members with
+  | Some member -> "/// No flag: raylib's `" ++ member.name ++ "`."
+  | None -> "/// No flag."
+
+// The first member whose value is 0, `None` when every value is positive.
+zeroMember : List Model.Member -> Option Model.Member
+let zeroMember members = List.find (fun member -> member.value = 0) members
+
+// Whether a member's value is not 0.
+nonzero : Model.Member -> Bool
+let nonzero member = member.value <> 0
+
+// The tail of every flags module: `combine`, `all`, `contains`, `toInt`,
+// `fromInt` and the laws.
 flagsTail : List String
 let flagsTail = [
   "",
@@ -215,7 +242,12 @@ let flagsTail = [
   "  | Flags mask -> mask",
   "example: toInt none = 0",
   "forall a b: toInt (combine a b) = Int.or (toInt a) (toInt b)",
-  "forall f: contains (combine f f) f = true"
+  "forall f: contains (combine f f) f = true",
+  "",
+  "/// The set of flags of raylib's bit `mask`.",
+  "internal fromInt : Int -> Flags",
+  "let fromInt mask = Flags mask",
+  "forall f: fromInt (toInt f) = f"
 ]
 
 // The lines of one flag: the doc comment naming the raylib member, the signature
@@ -229,9 +261,13 @@ let flagBlock prefix member =
     "let " ++ name ++ " = Flags " ++ Text.toHex 8 member.value
   ]
 
-// The Fai name of one flag: its member name without the prefix, in lower camel case.
+// The Fai name of one flag: its member name without the prefix, in lower camel
+// case, unless its raylib name glues words the rule cannot split.
 flagName : String -> Model.Member -> String
-let flagName prefix member = Naming.lowerCamelSnake (String.drop (String.length prefix) member.name)
+let flagName prefix member =
+  match Tables.spelled member.name with
+  | Some name -> name
+  | None -> Naming.lowerCamelSnake (String.drop (String.length prefix) member.name)
 
 // The lines of one named color: the doc comment naming the raylib color, the
 // signature, the binding, and its example.

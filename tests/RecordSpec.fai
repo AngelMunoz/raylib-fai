@@ -196,6 +196,23 @@ let case009 _ =
     Expect.isTrue "Image.isValid { data = 1, height = -1, ... } = false" (Image.isValid badImage = false)
   ]
 
+let case010 _ =
+  let glyph = {
+    advanceX = 12,
+    image = { data = 1, format = 1, height = 13, mipmaps = 1, width = 11 },
+    offsetX = 1,
+    offsetY = 2,
+    value = 65
+  }
+  Expect.all [
+    Expect.isTrue "GlyphInfo { value = 65, ... }.value = 65" (glyph.value = 65),
+    Expect.isTrue "GlyphInfo { advanceX = 12, ... }.advanceX = 12" (glyph.advanceX = 12),
+    Expect.isTrue "GlyphInfo { offsetX = 1, ... }.offsetX = 1" (glyph.offsetX = 1),
+    Expect.isTrue "GlyphInfo { offsetY = 2, ... }.offsetY = 2" (glyph.offsetY = 2),
+    Expect.isTrue "GlyphInfo { image = { width = 11, ... }, ... }.image.width = 11" (glyph.image.width = 11),
+    Expect.isTrue "GlyphInfo { image = { height = 13, ... }, ... }.image.height = 13" (glyph.image.height = 13)
+  ]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "RecordSpec" [
   Test.test "Vector2 and Rectangle literals build and their fields read back" case001,
@@ -206,5 +223,6 @@ let tests = Test.describe "RecordSpec" [
   Test.test "a valid record of each resource type is valid" case006,
   Test.test "each validity check fails on each of its fields" case007,
   Test.test "invalid is the zeroed record of each type" case008,
-  Test.test "a negative field fails too" case009
+  Test.test "a negative field fails too" case009,
+  Test.test "GlyphInfo nests its image and reads its fields" case010
 ]
