@@ -23,6 +23,23 @@ let endsWith suffix text =
 example: endsWith ".h" "raylib.h" = true
 example: endsWith "h" "raylib.g" = false
 
+/// `text` before and after the first `separator`: `None` when there is none.
+public splitOnce : String -> String -> Option (String * String)
+let splitOnce separator text = atSeparator 0 separator text
+example: splitOnce "\":" "{\"target\":\"x\"}" = Some ("{\"target", "\"x\"}")
+example: splitOnce "\":" "no separator" = None
+
+// The split at the first `separator` at or after `i`.
+atSeparator : Int -> String -> String -> Option (String * String)
+let atSeparator i separator text =
+  if i + String.length separator > String.length text then
+    None
+  else if startsWith separator (String.drop i text) then
+    Some ((String.take i text), String.drop (i + String.length separator) text)
+  else
+    atSeparator (i + 1) separator text
+example: splitOnce "b" "abc" = Some ("a", "c")
+
 /// The non-empty parts between runs of spaces.
 public wordsOf : String -> List String
 let wordsOf text = List.filter (fun word -> word <> "") (String.split " " text)

@@ -1,0 +1,287 @@
+module Native
+
+import errorhandling.Results as Results
+
+// Pure helpers for the native build steps: where a target's files live, the
+// command lines and batch text that build them, and the messages the `build`
+// and `exe` commands report. Nothing here touches the world.
+/// How a target's shim is built: the system it names. `Msvc` carries the vcvars
+/// batch of Visual Studio that matches the target.
+public type System =
+  | Apple
+  | Linux
+  | Msvc String
+
+/// Where a target's native files live, as native paths under the repository
+/// root: `batch` the batch file `build` and `exe` write into the root for a
+/// moment, `importLibrary` the `.lib` beside the DLL (MSVC only, `""`
+/// otherwise), `library` the shim library, `native` the target's directory
+/// under `native`, `object` the compiled unit (MSVC only, `""` otherwise),
+/// `raylib` the fetched raylib package, `root` the repository root, `source`
+/// the generated C shim, `system` how the shim is built.
+public type Place = {
+  batch : String,
+  importLibrary : String,
+  library : String,
+  native : String,
+  object : String,
+  raylib : String,
+  root : String,
+  source : String,
+  system : System
+}
+
+/// The native path separator.
+public separator : String
+let separator = if Path.nativeEncoding = "windows" then "\\" else "/"
+example: separator = "\\" || separator = "/"
+
+/// The parts as one native path.
+public join : List String -> String
+let join parts = String.join separator parts
+example: join ["a", "b"] = "a" ++ separator ++ "b"
+
+// The text after an opening quote, up to the closing one.
+quotedText : String -> Result String String
+let quotedText text =
+  if Text.startsWith "\"" text then
+    Ok (String.take (closingQuote 0 (String.drop 1 text)) (String.drop 1 text))
+  else
+    Err "fai build-info has no target"
+
+// The index of the first `"` at or after `i`, or the length when there is none.
+closingQuote : Int -> String -> Int
+let closingQuote i text =
+  if i >= String.length text then
+    String.length text
+  else if String.substring i 1 text = "\"" then i else closingQuote (i + 1) text
+
+/// The `target` field of `fai build-info`'s JSON line; `Err` when it is missing
+/// or not a quoted string.
+public targetOf : String -> Result String String
+let targetOf text =
+  match Text.splitOnce "\"target\":" text with
+  | Some (_, rest) -> quotedText (String.trim rest)
+  | None -> Err "fai build-info has no target"
+example: targetOf "{\"target\":\"aarch64-pc-windows-msvc\"}" = Ok "aarch64-pc-windows-msvc"
+example: targetOf "{\"version\":\"0.1.0\"}" = Err "fai build-info has no target"
+
+/// How a target's shim is built: MSVC with its vcvars batch for the two
+/// supported Windows targets, `Apple` for the darwin targets, `Linux` for the
+/// linux targets, `Err` for anything else.
+public systemOf : String -> Result System String
+let systemOf target =
+  if target = "aarch64-pc-windows-msvc" then
+    Ok (Msvc "vcvarsamd64_arm64.bat")
+  else if target = "x86_64-pc-windows-msvc" then
+    Ok (Msvc "vcvars64.bat")
+  else if String.contains target "-apple-darwin" then
+    Ok Apple
+  else if String.contains target "-linux" then
+    Ok Linux
+  else
+    Err ("target '" ++ target ++ "' needs a compiler environment this project does not set up yet (see SPEC.md)")
+
+/// The batch file `build` and `exe` write into the root and run for a moment.
+public batchName : String
+let batchName = "rltool-vsenv.cmd"
+
+/// The fetch script's path, for the messages of the steps it precedes.
+public fetchScript : String
+let fetchScript = join ["tools", "fetch-raylib.ps1"]
+
+/// Where the `target`'s native files live under `root` (native text).
+public place : String -> String -> Result Place String
+let place root target = Results.map (placeOf root target) (systemOf target)
+
+// The place of `target` under `root` for its `system`.
+placeOf : String -> String -> System -> Place
+let placeOf root target system =
+  let native = join [root, "native", target]
+  {
+    batch = join [root, batchName],
+    importLibrary = importLibraryOf system native,
+    library = libraryOf system native,
+    native = native,
+    object = objectOf system native,
+    raylib = join [native, "raylib"],
+    root = root,
+    source = join [root, "shim", "raylib_fai_shim_gen.c"],
+    system = system
+  }
+
+// The shim library of `system` under `native`.
+libraryOf : System -> String -> String
+let libraryOf system native =
+  match system with
+  | Apple -> join [native, "libraylib_fai_shim.dylib"]
+  | Linux -> join [native, "libraylib_fai_shim.so"]
+  | Msvc _ -> join [native, "raylib_fai_shim.dll"]
+
+// The MSVC import library under `native`, `""` for the other systems.
+importLibraryOf : System -> String -> String
+let importLibraryOf system native =
+  match system with
+  | Msvc _ -> join [native, "raylib_fai_shim.lib"]
+  | _ -> ""
+
+// The MSVC compiled unit under `native`, `""` for the other systems.
+objectOf : System -> String -> String
+let objectOf system native =
+  match system with
+  | Msvc _ -> join [native, "raylib_fai_shim.obj"]
+  | _ -> ""
+
+/// The executable `name` beside the shim: with `.exe` under MSVC.
+public exePath : Place -> String -> String
+let exePath place name =
+  match place.system with
+  | Msvc _ -> join [place.native, name ++ ".exe"]
+  | _ -> join [place.native, name]
+
+/// The command lines that build the shim for `place` inside its MSVC batch.
+public shimLines : Place -> List String
+let shimLines place =
+  match place.system with
+  | Msvc _ -> shimLinesOf place (join [place.raylib, "include"]) (raylibLibrary place)
+  | _ -> []
+
+// The four lines for the MSVC `place`, with raylib's include directory and
+// import library as native paths.
+shimLinesOf : Place -> String -> String -> List String
+let shimLinesOf place includes raylibLib = [
+  "cl /nologo /MD /W3 /O2 /I \"" ++ includes ++ "\" /c \"" ++ place.source ++ "\" /Fo\"" ++ place.object ++ "\"",
+  "if errorlevel 1 exit /b 92",
+  "link /NOLOGO /DLL /OUT:\"" ++ place.library ++ "\" /IMPLIB:\"" ++ place.importLibrary ++ "\" \"" ++ place.object ++ "\" \"" ++ raylibLib ++ "\" user32.lib gdi32.lib winmm.lib shell32.lib ucrt.lib vcruntime.lib msvcrt.lib",
+  "if errorlevel 1 exit /b 93"
+]
+
+/// The command line that builds executable `name` inside `place`'s MSVC batch.
+public exeLine : Place -> String -> String
+let exeLine place name =
+  "fai build -C \"" ++ place.root ++ "\" --no-daemon --bin " ++ name ++ " --out \"" ++ exePath place name ++ "\""
+
+/// The text of the batch file for `place`: `studio` Visual Studio's
+/// installation path, `vcvars` the vcvars batch, `lines` the command lines.
+public batch : Place -> String -> String -> List String -> String
+let batch place studio vcvars lines =
+  joinedLines (List.append (headerLines place studio vcvars) lines)
+
+// The lines joined with CRLF and one CRLF at the end.
+joinedLines : List String -> String
+let joinedLines all = String.join "\r\n" (List.append all [""])
+
+// The four lines every MSVC batch starts with.
+headerLines : Place -> String -> String -> List String
+let headerLines place studio vcvars = [
+  "@echo off",
+  "cd /d \"" ++ place.native ++ "\"",
+  "call \"" ++ join [studio, "VC", "Auxiliary", "Build", vcvars] ++ "\" >nul",
+  "if errorlevel 1 exit /b 91"
+]
+
+/// The arguments that build the shim with `cc` outside Windows. The Apple and
+/// Linux lists are written but not verified on those systems yet.
+public shimArguments : Place -> List String
+let shimArguments place =
+  match place.system with
+  | Apple -> List.append (commonArguments place) appleFrameworks
+  | Linux -> List.append (commonArguments place) linuxLibraries
+  | Msvc _ -> []
+
+// The arguments every `cc` build of the shim shares.
+commonArguments : Place -> List String
+let commonArguments place = [
+  "-O2",
+  "-fPIC",
+  "-shared",
+  "-I" ++ join [place.raylib, "include"],
+  "-o",
+  place.library,
+  place.source,
+  join [place.raylib, "lib", "libraylib.a"]
+]
+
+// The frameworks of an Apple build of the shim.
+appleFrameworks : List String
+let appleFrameworks = [
+  "-framework",
+  "OpenGL",
+  "-framework",
+  "Cocoa",
+  "-framework",
+  "IOKit",
+  "-framework",
+  "CoreVideo",
+  "-framework",
+  "CoreAudio"
+]
+
+// The libraries of a Linux build of the shim.
+linuxLibraries : List String
+let linuxLibraries = ["-lGL", "-lm", "-lpthread", "-ldl", "-lrt", "-lX11"]
+
+/// The file whose presence means raylib is installed for `place`.
+public raylibLibrary : Place -> String
+let raylibLibrary place =
+  match place.system with
+  | Msvc _ -> join [place.raylib, "lib", "raylib.lib"]
+  | _ -> join [place.raylib, "lib", "libraylib.a"]
+
+/// An executable name for `exe`: non-empty, and every character a letter, a
+/// digit, `-` or `_`.
+public plainName : String -> Result String String
+let plainName name =
+  if name = "" then
+    Err "exe needs an executable name"
+  else if List.all plainChar (Text.chars name) then
+    Ok name
+  else
+    Err ("'" ++ name ++ "' is not an executable name")
+example: plainName "hello-world" = Ok "hello-world"
+example: plainName "" = Err "exe needs an executable name"
+example: plainName "my exe" = Err "'my exe' is not an executable name"
+
+// Whether `text` is one letter, digit, `-` or `_`.
+plainChar : String -> Bool
+let plainChar text =
+  Text.isUpper text || Text.isLower text || Text.isDigit text || text = "-" || text = "_"
+
+/// What `build` reports for `place` on success.
+public builtShim : Place -> String
+let builtShim place =
+  match place.system with
+  | Msvc _ -> "built " ++ join [place.native, "raylib_fai_shim.{dll,lib}"]
+  | _ -> "built " ++ place.library
+
+/// What `exe` reports for executable `name` at `place` on success.
+public builtExe : Place -> String -> String
+let builtExe place name =
+  "built " ++ exePath place name ++ " (it needs " ++ libraryNameOf place ++ " beside it at run time)"
+
+// The shim library's file name for `place`, for the run-time hint.
+libraryNameOf : Place -> String
+let libraryNameOf place =
+  match place.system with
+  | Apple -> "libraylib_fai_shim.dylib"
+  | Linux -> "libraylib_fai_shim.so"
+  | Msvc _ -> "raylib_fai_shim.dll"
+
+/// A command's failure: its exit `code`, the `directory` it ran in, its `output`.
+public failed : Int -> String -> String -> String
+let failed code directory output =
+  let head =
+    "command failed with exit code " ++ Int.toString code ++ " (run in " ++ directory ++ "):"
+  if output = "" then head else head ++ "\n" ++ output
+
+/// Why `build` stops when raylib is not installed for `place`.
+public missingRaylib : Place -> String
+let missingRaylib place =
+  "raylib is not installed under " ++ place.raylib ++ "; run " ++ fetchScript ++ " first"
+
+/// Why `exe` stops when the shim is not built for `place`.
+public missingShim : Place -> String
+let missingShim place =
+  match place.system with
+  | Msvc _ -> "the shim DLL is missing; run " ++ fetchScript ++ " and rltool build first"
+  | _ -> "the shim library is missing; run " ++ fetchScript ++ " and rltool build first"

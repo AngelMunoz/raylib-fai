@@ -6,6 +6,8 @@ import errorhandling.Results as Results
 // in and one `Command` or one usage error comes out.
 /// A command the tool runs.
 public type Command =
+  | Build
+  | Exe String
   | Gen GenOptions
   | Header String
   | Help
@@ -18,6 +20,10 @@ public type GenOptions = { check : Bool, header : String }
 public defaultHeader : String
 let defaultHeader = "third-party/raylib/raylib.h"
 
+/// The executable `exe` builds when no name is given.
+public defaultBin : String
+let defaultBin = "hello-world"
+
 /// The usage text printed for `help`.
 public usage : String
 let usage = String.join "\n" [
@@ -26,10 +32,12 @@ let usage = String.join "\n" [
   "usage: rltool <command> [options]",
   "",
   "commands:",
-  "  gen       regenerate the binding and the C shim from the vendored header",
-  "  header    summarize what the parser finds in raylib.h",
-  "  help      show this usage",
-  "  version   show the tool's version",
+  "  gen          regenerate the binding and the C shim from the vendored header",
+  "  header       summarize what the parser finds in raylib.h",
+  "  build        compile the C shim into native/<target>/",
+  "  exe [name]   build a package executable beside the shim (default: hello-world)",
+  "  help         show this usage",
+  "  version      show the tool's version",
   "",
   "options:",
   "  --check           gen writes nothing and fails when a generated file differs",
@@ -41,14 +49,43 @@ public parse : List String -> Result Command String
 let parse words =
   match words with
   | [] -> Ok Help
-  | "help" :: [] -> Ok Help
-  | "help" :: _ -> Err "help takes no arguments"
-  | "version" :: [] -> Ok Version
-  | "version" :: _ -> Err "version takes no arguments"
-  | "header" :: rest ->
+  | command :: rest -> namedCommand command rest
+
+// The command for the leading word `command` and the words after it.
+namedCommand : String -> List String -> Result Command String
+let namedCommand command rest =
+  if command = "help" then
+    noArguments rest Help "help"
+  else if command = "version" then
+    noArguments rest Version "version"
+  else if command = "build" then
+    noArguments rest Build "build"
+  else if command = "exe" then
+    exeName rest
+  else if command = "header" then
     parseOptions false false None rest |> Results.map (fun options -> Header options.header)
-  | "gen" :: rest -> parseOptions true false None rest |> Results.map Gen
-  | command :: _ -> Err ("unknown command '" ++ command ++ "'")
+  else if command = "gen" then
+    parseOptions true false None rest |> Results.map Gen
+  else
+    Err ("unknown command '" ++ command ++ "'")
+
+// The command `named`, which takes no arguments: `Ok` when the words after it
+// are empty, the usage error otherwise.
+noArguments : List String -> Command -> String -> Result Command String
+let noArguments rest command name =
+  if List.isEmpty rest then Ok command else Err (name ++ " takes no arguments")
+
+// The words after `exe`: no name means the default, one word is the name, more
+// is a usage error.
+exeName : List String -> Result Command String
+let exeName rest =
+  match List.head rest with
+  | None -> Ok (Exe defaultBin)
+  | Some name ->
+    if List.isEmpty (List.drop 1 rest) then
+      Ok (Exe name)
+    else
+      Err "exe takes one executable name at most"
 
 // A path may be any non-empty string.
 nonEmptyPath : String -> Option String

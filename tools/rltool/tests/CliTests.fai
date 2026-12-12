@@ -10,6 +10,8 @@ let showOptions options =
 showCommand : Cli.Command -> String
 let showCommand command =
   match command with
+  | Cli.Build -> "build"
+  | Cli.Exe name -> "exe " ++ name
   | Cli.Gen options -> "gen " ++ showOptions options
   | Cli.Header path -> "header " ++ path
   | Cli.Help -> "help"
@@ -81,6 +83,22 @@ let case006 _ = Expect.all [
   Expect.equal showResult (Err "unknown option '--check'") (Cli.parse ["header", "--check"])
 ]
 
+let case007 _ = Expect.all [
+  Expect.equal showResult (Ok Cli.Build) (Cli.parse ["build"]),
+  Expect.equal showResult (Ok (Cli.Exe Cli.defaultBin)) (Cli.parse ["exe"]),
+  Expect.equal showResult (Ok (Cli.Exe "proofs")) (Cli.parse ["exe", "proofs"])
+]
+
+let case008 _ = Expect.all [
+  Expect.equal showResult (Err "build takes no arguments") (Cli.parse ["build", "extra"]),
+  Expect.equal showResult (Err "exe takes one executable name at most") (Cli.parse [
+    "exe",
+    "a",
+    "b"
+  ]),
+  Expect.equal showResult (Ok (Cli.Exe "bad name")) (Cli.parse ["exe", "bad name"])
+]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "cli" [
   Test.test "an empty argument list is help; help and version take no arguments" case001,
@@ -88,5 +106,7 @@ let tests = Test.describe "cli" [
   Test.test "gen without options means no check and the default header" case003,
   Test.test "gen accepts --check, once or repeated" case004,
   Test.test "gen takes a --header path, alone or with --check" case005,
-  Test.test "usage errors name the offending word exactly" case006
+  Test.test "usage errors name the offending word exactly" case006,
+  Test.test "build takes no arguments and exe takes a name or the default" case007,
+  Test.test "exe takes one name at most, and a bad name parses (the command checks it)" case008
 ]

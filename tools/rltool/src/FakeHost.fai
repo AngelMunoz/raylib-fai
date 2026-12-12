@@ -16,33 +16,50 @@ example: lookup [("a", "one"), ("b", "two")] "b" = Ok (Some "two")
 example: lookup [("a", "one")] "c" = Ok None
 
 /// A host over `files`. A read of a missing file is the error `no file <path>`;
-/// a write succeeds and is forgotten.
+/// a write and a removal succeed and are forgotten; no directory, environment
+/// or process is set up until a combinator below supplies one.
 public fake : Files -> Host.Host { }
 let fake files = {
+  currentDirectory = fun _ -> Err "no directory",
   fileExists = existsIn files,
+  getEnv = fun _ -> None,
+  makeDirectories = fun _ -> Ok (),
   print = fun _ -> (),
   printError = fun _ -> (),
   readFile = readIn files,
   removeFile = fun _ -> Ok (),
+  run = fun _ -> Err "no process scripted",
   writeFile = fun _ _ -> Ok ()
 }
 
-/// A host over `files` whose `writeFile` reports `wrote <path>` instead of writing, so a test sees every file a command writes.
+/// A host over `files` whose `writeFile` fails with `wrote <path>` instead of
+/// writing, so a test sees every file a command writes.
 public reportingWrites : Files -> Host.Host { }
-let reportingWrites files = {
-  fileExists = existsIn files,
-  print = fun _ -> (),
-  printError = fun _ -> (),
-  readFile = readIn files,
-  removeFile = fun _ -> Ok (),
-  writeFile = fun path _ -> Err ("wrote " ++ path)
-}
+let reportingWrites files = { (fake files) with writeFile = fun path _ -> Err ("wrote " ++ path) }
 
-// Whether `pair` is the entry for `path`.
+/// A host whose `currentDirectory` answers `root`.
+public withDirectory : String -> Host.Host 'e -> Host.Host 'e
+let withDirectory root host = { host with currentDirectory = fun _ -> Ok root }
+
+/// A host whose `getEnv` looks the name up in the list.
+public withEnv : List (String * String) -> Host.Host 'e -> Host.Host 'e
+let withEnv variables host = { host with getEnv = lookupIn variables }
+
+/// A host whose `run` answers the run scripted for exactly that request, and
+/// fails with `no process scripted for <executable>` for any other.
+public withRuns : List (Host.Request * Host.Run) -> Host.Host 'e -> Host.Host 'e
+let withRuns runs host = { host with run = runOfScript runs }
+
+/// A host whose `removeFile` fails with `removed <path>`, so a test sees what a
+/// command removes.
+public reportingRemoves : Host.Host 'e -> Host.Host 'e
+let reportingRemoves host = { host with removeFile = fun path -> Err ("removed " ++ path) }
+
+// Whether `pair` is the entry whose first part is `key`.
 holdsPath : String -> String * String -> Bool
-let holdsPath path pair =
+let holdsPath key pair =
   match pair with
-  | (name, _) -> name = path
+  | (name, _) -> name = key
 
 // The content of one entry.
 contentOf : String * String -> String
@@ -50,11 +67,17 @@ let contentOf pair =
   match pair with
   | (_, content) -> content
 
-// The `fileExists` of both fake hosts: whether the fake holds the file.
+// Whether `entry` is the run scripted for `request`.
+holdsRequest : Host.Request -> Host.Request * Host.Run -> Bool
+let holdsRequest request entry =
+  match entry with
+  | (scripted, _) -> scripted = request
+
+// The `fileExists` of the fake hosts: whether the fake holds the file.
 existsIn : Files -> String -> Result Bool String
 let existsIn files path = Results.map Option.isSome (lookup files path)
 
-// The `readFile` of both fake hosts: the content, or `no file <path>`.
+// The `readFile` of the fake hosts: the content, or `no file <path>`.
 readIn : Files -> String -> Result String String
 let readIn files path = Results.bind (fileAt path) (lookup files path)
 
@@ -64,3 +87,14 @@ let fileAt path maybe =
   match maybe with
   | Some text -> Ok text
   | None -> Err ("no file " ++ path)
+
+// The `getEnv` of a scripted environment: the variable's value, `None` when unset.
+lookupIn : List (String * String) -> String -> Option String
+let lookupIn variables name = Option.map contentOf (List.find (holdsPath name) variables)
+
+// The `run` of a script: the run of the entry whose request is this one.
+runOfScript : List (Host.Request * Host.Run) -> Host.Request -> Result Host.Run String / 'e
+let runOfScript runs request =
+  match List.find (holdsRequest request) runs with
+  | Some (_, scripted) -> Ok scripted
+  | None -> Err ("no process scripted for " ++ request.executable)

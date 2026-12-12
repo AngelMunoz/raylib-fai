@@ -34,7 +34,7 @@ let report console result =
     let _ = List.foldl (fun _ problem -> console.writeError ("error: " ++ problem)) () problems
     console.writeLine "failed"
 
-public main : AppRuntime -> Unit / { Console, Env, FileSystem }
+public main : AppRuntime -> Unit / { Console, Env, FileSystem, ProcessHost.Process }
 let main host =
   let result =
     Cli.parse (host.env.args ()) |> Results.mapError (fun problem -> [

@@ -4,5 +4,9 @@ fai.local.toml
 fai.local.lock
 
 # Native artifacts: the prebuilt raylib package and the built shim.
-# Fetch and build them with tools/fetch-raylib.ps1 and tools/build-shim.ps1.
+# Fetch with tools/fetch-raylib.ps1; build with rltool
+# (`fai run -C . -p rltool --no-daemon -- build`).
 native/
+
+# The batch file rltool's build and exe write into the root for a moment.
+/rltool-vsenv.cmd

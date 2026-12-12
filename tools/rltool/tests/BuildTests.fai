@@ -1,0 +1,328 @@
+module BuildTests
+
+import errorhandling.Results as Results
+
+// The two build commands over the fake host. Every case builds its own host
+// and uses it once (a `Host` value from a test module used twice crashes the
+// compiler, SPEC.md 7.6); every path is built with `Native.join`, so the suite
+// holds on any platform.
+// The `fai build-info` line of the Windows target.
+infoLine : String
+let infoLine =
+  "{\"schemaVersion\":1,\"version\":\"0.1.0\",\"target\":\"aarch64-pc-windows-msvc\",\"profile\":\"release\"}"
+
+// The `fai build-info` line of an Apple target.
+appleInfoLine : String
+let appleInfoLine =
+  "{\"schemaVersion\":1,\"version\":\"0.1.0\",\"target\":\"aarch64-apple-darwin\",\"profile\":\"release\"}"
+
+// The `fai build-info` line of a Linux target.
+linuxInfoLine : String
+let linuxInfoLine =
+  "{\"schemaVersion\":1,\"version\":\"0.1.0\",\"target\":\"x86_64-unknown-linux-gnu\",\"profile\":\"release\"}"
+
+// A finished run: `out` its stdout text, `code` its exit.
+ran : String -> Int -> Host.Run
+let ran out code = Host.exited out "" code
+
+// A command outcome as one line.
+showOutcome : Result String (List String) -> String
+let showOutcome outcome =
+  match outcome with
+  | Ok text -> "ok " ++ text
+  | Err problems -> "failed [" ++ String.join "; " problems ++ "]"
+
+// The fake-disk entry for `path`, present but empty.
+entry : String -> String * String
+let entry path = (path, "")
+
+// The directory of the Windows target under the root `root`.
+nativeDir : String
+let nativeDir = Native.join ["root", "native", "aarch64-pc-windows-msvc"]
+
+// The raylib import library of the Windows target.
+raylibEntry : String
+let raylibEntry = Native.join [nativeDir, "raylib", "lib", "raylib.lib"]
+
+// The shim DLL of the Windows target.
+shimDll : String
+let shimDll = Native.join [nativeDir, "raylib_fai_shim.dll"]
+
+// The static raylib library of the Apple target.
+appleRaylib : String
+let appleRaylib = Native.join [
+  "root",
+  "native",
+  "aarch64-apple-darwin",
+  "raylib",
+  "lib",
+  "libraylib.a"
+]
+
+// The shim library of the Linux target.
+linuxShim : String
+let linuxShim = Native.join ["root", "native", "x86_64-unknown-linux-gnu", "libraylib_fai_shim.so"]
+
+// The environment variable vswhere is found under, and a value for it.
+programFiles : String * String
+let programFiles = ("ProgramFiles(x86)", "pf86")
+
+// The vswhere tool for that value.
+vswhereTool : String
+let vswhereTool = Native.join ["pf86", "Microsoft Visual Studio", "Installer", "vswhere.exe"]
+
+// The installation path vswhere answers, with its line end.
+studioAnswer : String
+let studioAnswer = "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\n"
+
+// The scripted run that answers the Windows target.
+info : Host.Request * Host.Run
+let info = (Host.request "fai" ["build-info"], ran infoLine 0)
+
+// The arguments of the vswhere query.
+vswhereArguments : List String
+let vswhereArguments = [
+  "-latest",
+  "-products",
+  "*",
+  "-requires",
+  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+  "-property",
+  "installationPath"
+]
+
+// The scripted run of the vswhere query.
+vswhere : Host.Request * Host.Run
+let vswhere = (Host.request vswhereTool vswhereArguments, ran studioAnswer 0)
+
+// The scripted run of the batch, silent and successful.
+batchOk : Host.Request * Host.Run
+let batchOk = (Host.request "cmd.exe" ["/d", "/c", Native.batchName], ran "" 0)
+
+// The script of a Windows build that succeeds.
+windowsRuns : List (Host.Request * Host.Run)
+let windowsRuns = [info, vswhere, batchOk]
+
+// The build of the Windows target, the batch exiting with `code` after `out`.
+windowsBuild : List (Host.Request * Host.Run) -> Result String (List String)
+let windowsBuild runs =
+  Build.build (FakeHost.fake [
+    entry raylibEntry,
+    entry vswhereTool
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withEnv [programFiles] |> FakeHost.withRuns runs)
+
+// `build` compiles the shim in a Visual Studio batch and reports it.
+let case001 _ =
+  Expect.equal showOutcome (Ok ("built " ++ Native.join [
+    nativeDir,
+    "raylib_fai_shim.{dll,lib}"
+  ])) (windowsBuild windowsRuns)
+
+// `build` whose batch cannot be removed names the batch.
+let case002 _ =
+  Expect.equal showOutcome (Err [
+    "could not remove " ++ Native.join [
+      "root",
+      Native.batchName
+    ] ++ ": removed " ++ Native.join ["root", Native.batchName]
+  ]) (Build.build (FakeHost.fake [
+    entry raylibEntry,
+    entry vswhereTool
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withEnv [
+    programFiles
+  ] |> FakeHost.withRuns windowsRuns |> FakeHost.reportingRemoves))
+
+// `build` whose batch cannot be written stops there, before anything runs.
+let case003 _ =
+  Expect.equal showOutcome (Err [
+    "wrote " ++ Native.join ["root", Native.batchName]
+  ]) (Build.build (FakeHost.reportingWrites [
+    entry raylibEntry,
+    entry vswhereTool
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withEnv [
+    programFiles
+  ] |> FakeHost.withRuns [info, vswhere]))
+
+// `build` without raylib's library: the exact error, before anything else runs.
+let case004 _ =
+  Expect.equal showOutcome (Err [
+    "raylib is not installed under " ++ Native.join [
+      nativeDir,
+      "raylib"
+    ] ++ "; run " ++ Native.fetchScript ++ " first"
+  ]) (Build.build (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [info]))
+
+// `build` whose batch exits 92 reports the code, the directory and the output.
+let case005 _ =
+  Expect.equal showOutcome (Err [
+    "command failed with exit code 92 (run in " ++ nativeDir ++ "):\nshim.c(1): fatal error C1083\n"
+  ]) (windowsBuild [
+    info,
+    vswhere,
+    (Host.request "cmd.exe" ["/d", "/c", Native.batchName], ran "shim.c(1): fatal error C1083\n" 92)
+  ])
+
+// `build` when `fai` cannot run reports the run failure.
+let case006 _ =
+  Expect.equal showOutcome (Err [
+    "fai build-info: no process scripted"
+  ]) (Build.build (FakeHost.fake [] |> FakeHost.withDirectory "root"))
+
+// `build` for an unsupported target reports the target error.
+let case007 _ =
+  Expect.equal showOutcome (Err [
+    "target 'wasm32-unknown-unknown' needs a compiler environment this project does not set up yet (see SPEC.md)"
+  ]) (Build.build (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    (Host.request "fai" ["build-info"], ran "{\"target\":\"wasm32-unknown-unknown\"}" 0)
+  ]))
+
+// `build` on an Apple target runs `cc` and reports the dylib.
+let case008 _ =
+  Expect.equal showOutcome (Ok ("built " ++ Native.join [
+    "root",
+    "native",
+    "aarch64-apple-darwin",
+    "libraylib_fai_shim.dylib"
+  ])) (Build.build (FakeHost.fake [
+    entry appleRaylib
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    (Host.request "fai" ["build-info"], ran appleInfoLine 0),
+    (Host.request "cc" (Native.shimArguments (placeOf "aarch64-apple-darwin")), ran "" 0)
+  ]))
+
+// `build` outside Windows whose compiler exits 1 reports the code and the output.
+let case009 _ =
+  Expect.equal showOutcome (Err [
+    "command failed with exit code 1 (run in root):\ncc: no such file\n"
+  ]) (Build.build (FakeHost.fake [
+    entry appleRaylib
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    (Host.request "fai" ["build-info"], ran appleInfoLine 0),
+    (Host.request "cc" (Native.shimArguments (placeOf "aarch64-apple-darwin")), ran "cc: no such file\n" 1)
+  ]))
+
+// The place of `target` under the root `root`, forced: the suite only names
+// targets `Native.systemOf` accepts.
+placeOf : String -> Native.Place
+let placeOf target = Results.either identity (fun _ -> emptyPlace) (Native.place "root" target)
+
+// The place the forcing falls back to; never used in this suite.
+emptyPlace : Native.Place
+let emptyPlace = {
+  batch = "",
+  importLibrary = "",
+  library = "",
+  native = "",
+  object = "",
+  raylib = "",
+  root = "",
+  source = "",
+  system = Native.Linux
+}
+
+// `exe` without the shim library: the exact error.
+let case010 _ =
+  Expect.equal showOutcome (Err [
+    "the shim DLL is missing; run " ++ Native.fetchScript ++ " and rltool build first"
+  ]) (Build.exe (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    info
+  ]) "hello-world")
+
+// `exe` with the shim library present builds through the batch and reports the
+// executable with its run-time hint.
+let case011 _ =
+  Expect.equal showOutcome (Ok ("built " ++ Native.join [
+    nativeDir,
+    "hello-world.exe"
+  ] ++ " (it needs raylib_fai_shim.dll beside it at run time)")) (Build.exe (FakeHost.fake [
+    entry shimDll,
+    entry vswhereTool
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withEnv [
+    programFiles
+  ] |> FakeHost.withRuns windowsRuns) "hello-world")
+
+// `exe` whose batch exits 1 reports the code, the native directory and the output.
+let case012 _ =
+  Expect.equal showOutcome (Err [
+    "command failed with exit code 1 (run in " ++ nativeDir ++ "):\nFAI0003: program not found\n"
+  ]) (Build.exe (FakeHost.fake [
+    entry shimDll,
+    entry vswhereTool
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withEnv [
+    programFiles
+  ] |> FakeHost.withRuns [
+    info,
+    vswhere,
+    (Host.request "cmd.exe" ["/d", "/c", Native.batchName], ran "FAI0003: program not found\n" 1)
+  ]) "hello-world")
+
+// `exe` refuses an empty name and a name with other characters; the host is
+// never touched.
+let case013 _ = Expect.all [
+  Expect.equal showOutcome (Err ["exe needs an executable name"]) (Build.exe (FakeHost.fake []) ""),
+  Expect.equal showOutcome (Err [
+    "'my exe' is not an executable name"
+  ]) (Build.exe (FakeHost.fake []) "my exe")
+]
+
+// `exe` on a Linux target runs `fai build` with the exact arguments and reports
+// the executable without `.exe`.
+let case014 _ =
+  let exe = Native.join ["root", "native", "x86_64-unknown-linux-gnu", "proofs"]
+  Expect.equal showOutcome (Ok ("built " ++ exe ++ " (it needs libraylib_fai_shim.so beside it at run time)")) (Build.exe (FakeHost.fake [
+    entry linuxShim
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    (Host.request "fai" ["build-info"], ran linuxInfoLine 0),
+    (Host.request "fai" [
+      "build",
+      "-C",
+      "root",
+      "--no-daemon",
+      "--bin",
+      "proofs",
+      "--out",
+      exe
+    ], ran ("built " ++ exe ++ "\n") 0)
+  ]) "proofs")
+
+// `exe` without `ProgramFiles(x86)`: the vswhere message.
+let case015 _ =
+  Expect.equal showOutcome (Err [
+    "vswhere.exe not found: Visual Studio or its Build Tools are required"
+  ]) (Build.exe (FakeHost.fake [
+    entry shimDll
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [info]) "hello-world")
+
+// `exe` when vswhere answers nothing: the no-studio message.
+let case016 _ =
+  Expect.equal showOutcome (Err [
+    "no Visual Studio installation with the C++ toolchain was found"
+  ]) (Build.exe (FakeHost.fake [
+    entry shimDll,
+    entry vswhereTool
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withEnv [
+    programFiles
+  ] |> FakeHost.withRuns [
+    info,
+    (Host.request vswhereTool vswhereArguments, ran "" 0)
+  ]) "hello-world")
+
+tests : Test.Suite Test.Context { }
+let tests = Test.describe "build" [
+  Test.test "build compiles the shim in a Visual Studio batch and reports it" case001,
+  Test.test "build whose batch cannot be removed names the batch path" case002,
+  Test.test "build whose batch cannot be written stops before anything runs" case003,
+  Test.test "build without raylib's library stops with the exact error" case004,
+  Test.test "build whose batch exits 92 reports the code, directory and output" case005,
+  Test.test "build when fai cannot run reports the run failure" case006,
+  Test.test "build for an unsupported target reports the target error" case007,
+  Test.test "build on an Apple target runs cc and reports the dylib" case008,
+  Test.test "build outside Windows whose compiler fails reports the code and output" case009,
+  Test.test "exe without the shim library stops with the exact error" case010,
+  Test.test "exe builds through the batch and reports the executable" case011,
+  Test.test "exe whose batch exits 1 reports the code, directory and output" case012,
+  Test.test "exe refuses an empty name and a name with other characters" case013,
+  Test.test "exe on a Linux target runs fai build with the exact arguments" case014,
+  Test.test "exe without ProgramFiles(x86) reports the vswhere message" case015,
+  Test.test "exe when vswhere answers nothing reports the no-studio message" case016
+]

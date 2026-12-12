@@ -3,22 +3,24 @@ module Commands
 import errorhandling.Results as Results
 import errorhandling.Traverse as Traverse
 
-// Run one command against the host. This phase implements `help`, `version`,
-// `header` and `gen`.
+// Run one command against the host: `help`, `version`, `header`, `gen`,
+// `build` and `exe`.
 /// Run one command. `Ok` carries the text to print, `Err` every problem found.
 public run : Host.Host 'e -> Cli.Command -> Result String (List String) / 'e
 let run host command =
   match command with
-  | Cli.Help -> Ok Cli.usage
-  | Cli.Version -> Ok "rltool 0.1.0"
-  | Cli.Header path ->
-    host.readFile path |> Results.mapError (fun message -> [
-      message
-    ]) |> Results.bind (fun text -> summarize path (Header.parse text))
+  | Cli.Build -> Build.build host
+  | Cli.Exe name -> Build.exe host name
   | Cli.Gen options ->
     host.readFile options.header |> Results.mapError (fun message -> [
       message
     ]) |> Results.bind (fun text -> generate host options (Header.parse text))
+  | Cli.Header path ->
+    host.readFile path |> Results.mapError (fun message -> [
+      message
+    ]) |> Results.bind (fun text -> summarize path (Header.parse text))
+  | Cli.Help -> Ok Cli.usage
+  | Cli.Version -> Ok "rltool 0.1.0"
 
 // Run `gen`: plan against the parsed header and the two committed inputs, then
 // write what differs or only check it.

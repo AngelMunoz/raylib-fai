@@ -4,28 +4,145 @@ import errorhandling.Results as Results
 
 /// What a command may do to the outside world, as a record of functions over an
 /// effect row, so tests can supply fakes. Paths are `/`-separated and relative
-/// to the working directory, which is the repository root.
+/// to the working directory, which is the repository root, or native text such
+/// as `currentDirectory` answers; every path goes through `withNativePath`.
 public type Host 'e = {
+  currentDirectory : Unit -> Result String String / 'e,
   fileExists : String -> Result Bool String / 'e,
+  getEnv : String -> Option String / 'e,
+  makeDirectories : String -> Result Unit String / 'e,
   print : String -> Unit / 'e,
   printError : String -> Unit / 'e,
   readFile : String -> Result String String / 'e,
   removeFile : String -> Result Unit String / 'e,
+  run : Request -> Result Run String / 'e,
   writeFile : String -> String -> Result Unit String / 'e
 }
 
+/// One process to run, in the working directory and the environment of rltool.
+public type Request = { arguments : List String, executable : String }
+
+/// What a finished process left: its output in the order it arrived, and how
+/// each stage ended.
+public type Run = { chunks : List ProcessHost.Chunk, exits : List (Option ProcessHost.Exit) }
+
 /// The real host over the standard capabilities.
-public over : { console : Console, fs : FileSystem | _ } -> Host { Console, FileSystem }
-let over env = {
-  fileExists = fun p -> withNativePath p (fun path -> FileSystem.exists env.fs path),
-  print = fun s -> env.console.writeLine s,
-  printError = fun s -> env.console.writeError s,
-  readFile = fun p -> withNativePath p env.fs.readFile,
-  removeFile = fun p -> withNativePath p env.fs.removeFile,
-  writeFile = fun p text -> withNativePath p (fun path -> env.fs.writeFile path text)
+public over : { console : Console, env : Env, fs : FileSystem, process : ProcessHost.Process | _ } -> Host { Console, Env, FileSystem, ProcessHost.Process }
+let over runtime = {
+  currentDirectory = fun _ -> directory runtime,
+  fileExists = fun p -> withNativePath p (fun path -> FileSystem.exists runtime.fs path),
+  getEnv = fun name -> runtime.env.get name,
+  makeDirectories = fun p -> withNativePath p runtime.fs.createDirectories,
+  print = fun s -> runtime.console.writeLine s,
+  printError = fun s -> runtime.console.writeError s,
+  readFile = fun p -> withNativePath p runtime.fs.readFile,
+  removeFile = fun p -> withNativePath p runtime.fs.removeFile,
+  run = fun request -> runProcess runtime.process request,
+  writeFile = fun p text -> withNativePath p (fun path -> runtime.fs.writeFile path text)
 }
 
-// Run a FileSystem operation over a `/`-separated path, reporting a `Path.Error`
+/// A request for the executable `name` with the arguments.
+public request : String -> List String -> Request
+let request executable arguments = { arguments = arguments, executable = executable }
+
+/// A finished process: `out` on stdout, then `err` on stderr, ended with `code`.
+public exited : String -> String -> Int -> Run
+let exited out err code =
+  let output = { bytes = Bytes.fromString out, stage = 0, stderr = false }
+  let error = { bytes = Bytes.fromString err, stage = 0, stderr = true }
+  { chunks = [output, error], exits = [Some (ProcessHost.Exited code)] }
+
+/// The exit code of a finished process, or why there is none.
+public codeOf : Run -> Result Int String
+let codeOf run =
+  match List.head run.exits with
+  | Some (Some (ProcessHost.Exited code)) -> Ok code
+  | Some (Some (ProcessHost.Signaled signal _)) ->
+    Err ("the command ended with signal " ++ Int.toString signal)
+  | _ -> Err "the command reported no exit code"
+
+/// Every chunk's text in order; a chunk that is not UTF-8 keeps one character
+/// per byte, so nothing is lost.
+public output : Run -> String
+let output run = String.join "" (List.map chunkText run.chunks)
+
+/// A host operation's problem as the one-element list the commands report.
+public attempt : (() -> Result 'a String / 'e) -> Result 'a (List String) / 'e
+let attempt operation = Results.mapError (fun problem -> [problem]) (operation ())
+
+// The text of one chunk: its bytes as UTF-8, or one character per byte.
+chunkText : ProcessHost.Chunk -> String
+let chunkText chunk =
+  match Bytes.toString chunk.bytes with
+  | Some text -> text
+  | None -> String.join "" (List.map byteChar (Bytes.toList chunk.bytes))
+
+// The one-character string of a byte.
+byteChar : Int -> String
+let byteChar byte = Option.withDefault "" (Option.map Char.toString (Char.fromCode byte))
+
+// The working directory as native text.
+directory : { fs : FileSystem | _ } -> Result String String / { FileSystem }
+let directory runtime =
+  runtime.fs.currentDirectory () |> Results.mapError FileSystem.errorToString |> Results.bind nativeText
+
+// A path as text, its problem as text.
+nativeText : Path -> Result String String
+let nativeText path = Results.mapError Path.errorToString (Path.toString path)
+
+// The launch description of a request: the working directory and the
+// environment of rltool, no input, both outputs piped.
+command : Request -> ProcessHost.Command
+let command request = {
+  arguments = request.arguments,
+  directory = "",
+  edits = [],
+  executable = request.executable,
+  inherit = true,
+  stderrMode = 0,
+  stdinMode = 2,
+  stdoutMode = 0
+}
+
+// The launch limits of every process: a 1 MiB output buffer read in 64 KiB
+// chunks, no deadline, and a 5 s grace before a stopped process is killed.
+options : ProcessHost.Options
+let options = {
+  bufferBytes = 1048576,
+  chunkBytes = 65536,
+  drainTimeoutMs = None,
+  graceMs = 5000,
+  pollMs = 10,
+  timeoutMs = None
+}
+
+// Runs one process to its end. `Err` is the runtime's message.
+runProcess : ProcessHost.Process -> Request -> Result Run String / { ProcessHost.Process }
+let runProcess process request =
+  process.start [
+    command request
+  ] options |> Results.mapError (fun error -> error.message) |> Results.bind (finished process)
+
+// Drains a session, closes it in every case, and returns what it left.
+finished : ProcessHost.Process -> ProcessHost.Session -> Result Run String / { ProcessHost.Process }
+let finished process session =
+  let collected = collect process session []
+  let report = process.close session
+  Results.mapError (fun error -> error.message) (Results.map (runOf report) collected)
+
+// A report's exits with the chunks that were read.
+runOf : ProcessHost.Report -> List ProcessHost.Chunk -> Run
+let runOf report chunks = { chunks = chunks, exits = report.exits }
+
+// Reads a session to its end.
+collect : ProcessHost.Process -> ProcessHost.Session -> List ProcessHost.Chunk -> Result (List ProcessHost.Chunk) ProcessHost.Error / { ProcessHost.Process }
+let collect process session seen =
+  process.next session |> Results.bind (fun chunk ->
+    match chunk with
+    | None -> Ok (List.reverse seen)
+    | Some c -> collect process session (c :: seen))
+
+// Run a FileSystem operation over a path given as text, reporting a `Path.Error`
 // or a `FileSystem.Error` as text.
 withNativePath : String -> (Path.Path -> Result 'a FileSystem.Error / 'e) -> Result 'a String / 'e
 let withNativePath text operation =

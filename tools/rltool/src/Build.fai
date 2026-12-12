@@ -1,0 +1,295 @@
+module Build
+
+import errorhandling.Results as Results
+
+// The native build commands over the host. `build` compiles the C shim for the
+// host target and `exe` builds a package executable beside it. On Windows both
+// run their command lines inside a Visual Studio batch file that they write
+// into the repository root and remove afterwards; elsewhere the commands run
+// directly, on systems where no one has run them yet.
+/// Compile the C shim for the host target into native/<target>/.
+public build : Host.Host 'e -> Result String (List String) / 'e
+let build host = target host |> Results.bind (builtFor host)
+
+/// Build package executable `name` beside the shim.
+public exe : Host.Host 'e -> String -> Result String (List String) / 'e
+let exe host name = Host.attempt (fun _ -> Native.plainName name) |> Results.bind (namedExe host)
+
+// The build once the host target is known.
+builtFor : Host.Host 'e -> String -> Result String (List String) / 'e
+let builtFor host target = placeOf host target |> Results.bind (placedBuild host)
+
+// The exe build once `name` is accepted.
+namedExe : Host.Host 'e -> String -> Result String (List String) / 'e
+let namedExe host name = target host |> Results.bind (targetExe host name)
+
+// The exe build once the target is known.
+targetExe : Host.Host 'e -> String -> String -> Result String (List String) / 'e
+let targetExe host name target = placeOf host target |> Results.bind (placedExe host name)
+
+// The target from `fai build-info`, a failure of the run as
+// `fai build-info: <message>`.
+target : Host.Host 'e -> Result String (List String) / 'e
+let target host =
+  host.run (Host.request "fai" [
+    "build-info"
+  ]) |> Results.mapError buildInfoProblem |> Results.bind infoTarget
+
+// The run failure of `fai build-info` as the one-element list.
+buildInfoProblem : String -> List String
+let buildInfoProblem message = ["fai build-info: " ++ message]
+
+// The target of a finished `fai build-info`.
+infoTarget : Host.Run -> Result String (List String)
+let infoTarget run = Host.attempt (fun _ -> Native.targetOf (Host.output run))
+
+// A run's exit code, its problem as the one-element list the commands report.
+runCode : Host.Run -> Result Int (List String)
+let runCode run = Results.mapError (fun message -> [message]) (Host.codeOf run)
+
+// The place of a target under the working directory.
+placeOf : Host.Host 'e -> String -> Result Native.Place (List String) / 'e
+let placeOf host target =
+  Host.attempt (fun _ ->
+    host.currentDirectory ()) |> Results.bind (fun root ->
+    Host.attempt (fun _ -> Native.place root target))
+
+// The build for `place`.
+placedBuild : Host.Host 'e -> Native.Place -> Result String (List String) / 'e
+let placedBuild host place =
+  match place.system with
+  | Native.Msvc vcvars -> msvcBuild host place vcvars
+  | Native.Apple -> ccBuild host place
+  | Native.Linux -> ccBuild host place
+
+// The raylib check of `place`: `Ok ()` when its library is present.
+checkedRaylib : Host.Host 'e -> Native.Place -> Result Unit String / 'e
+let checkedRaylib host place =
+  host.fileExists (Native.raylibLibrary place) |> Results.bind (raylibPresent place)
+
+// The check result once the library's presence is known.
+raylibPresent : Native.Place -> Bool -> Result Unit String
+let raylibPresent place exists = if exists then Ok () else Err (Native.missingRaylib place)
+
+// The native directory of `place`, created when missing.
+directoryOf : Host.Host 'e -> Native.Place -> Result Unit (List String) / 'e
+let directoryOf host place = Host.attempt (fun _ -> host.makeDirectories place.native)
+
+// The MSVC build for `place`: raylib's check, the directory, the studio, the batch.
+msvcBuild : Host.Host 'e -> Native.Place -> String -> Result String (List String) / 'e
+let msvcBuild host place vcvars =
+  Host.attempt (fun _ ->
+    checkedRaylib host place) |> Results.bind (fun _ ->
+    directoryOf host place) |> Results.bind (fun _ ->
+    visualStudio host |> Results.bind (msvcBatch host place vcvars))
+
+// The shim's command lines in the batch, once the studio is known.
+msvcBatch : Host.Host 'e -> Native.Place -> String -> String -> Result String (List String) / 'e
+let msvcBatch host place vcvars studio =
+  inMsvc host place studio vcvars (Native.shimLines place) |> Results.map (fun _ ->
+    Native.builtShim place)
+
+// The `cc` build for `place`: raylib's check, the directory, the compiler.
+ccBuild : Host.Host 'e -> Native.Place -> Result String (List String) / 'e
+let ccBuild host place =
+  Host.attempt (fun _ ->
+    checkedRaylib host place) |> Results.bind (fun _ ->
+    directoryOf host place) |> Results.bind (fun _ -> ccRun host place)
+
+// The `cc` run of the shim's arguments.
+ccRun : Host.Host 'e -> Native.Place -> Result String (List String) / 'e
+let ccRun host place =
+  Host.attempt (fun _ ->
+    host.run (Host.request "cc" (Native.shimArguments place))) |> Results.bind (shimCode place)
+
+// The shim outcome of a finished run.
+shimCode : Native.Place -> Host.Run -> Result String (List String)
+let shimCode place run = runCode run |> Results.bind (codeShim place run)
+
+// The shim outcome for an exit `code`.
+codeShim : Native.Place -> Host.Run -> Int -> Result String (List String)
+let codeShim place run code =
+  if code = 0 then
+    Ok (Native.builtShim place)
+  else
+    Err [Native.failed code place.root (Host.output run)]
+
+// Visual Studio's installation path, found through vswhere beside the installer.
+visualStudio : Host.Host 'e -> Result String (List String) / 'e
+let visualStudio host =
+  Host.attempt (fun _ ->
+    Results.ofOption vswhereMissing (host.getEnv "ProgramFiles(x86)")) |> Results.bind (asked host)
+
+// The message when vswhere or the variable behind it is missing.
+vswhereMissing : String
+let vswhereMissing = "vswhere.exe not found: Visual Studio or its Build Tools are required"
+
+// The studio asked of vswhere at `programFiles`, when the tool is there.
+asked : Host.Host 'e -> String -> Result String (List String) / 'e
+let asked host programFiles =
+  let tool = vswhereAt programFiles
+  Host.attempt (fun _ -> host.fileExists tool) |> Results.bind (queried host tool)
+
+// The vswhere tool beside the installer under `programFiles`.
+vswhereAt : String -> String
+let vswhereAt programFiles = Native.join [
+  programFiles,
+  "Microsoft Visual Studio",
+  "Installer",
+  "vswhere.exe"
+]
+
+// The studio queried from the tool, when it exists.
+queried : Host.Host 'e -> String -> Bool -> Result String (List String) / 'e
+let queried host tool exists =
+  if exists then
+    Host.attempt (fun _ -> host.run (Host.request tool vswhereArguments)) |> Results.bind answered
+  else
+    Err [vswhereMissing]
+
+// The arguments of the vswhere query.
+vswhereArguments : List String
+let vswhereArguments = [
+  "-latest",
+  "-products",
+  "*",
+  "-requires",
+  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+  "-property",
+  "installationPath"
+]
+
+// Visual Studio's path from a finished vswhere run, when it answers one.
+answered : Host.Run -> Result String (List String)
+let answered run =
+  let installation = String.trim (Host.output run)
+  if installation = "" then Err [noStudioMessage] else Ok installation
+
+// The message when no installation has the C++ toolchain.
+noStudioMessage : String
+let noStudioMessage = "no Visual Studio installation with the C++ toolchain was found"
+
+// Writes `place`'s batch for `studio` and `vcvars` with `lines`, then runs it
+// and removes it; a failed write, run or removal is a problem.
+inMsvc : Host.Host 'e -> Native.Place -> String -> String -> List String -> Result Unit (List String) / 'e
+let inMsvc host place studio vcvars lines =
+  Host.attempt (fun _ ->
+    host.writeFile place.batch (Native.batch place studio vcvars lines)) |> Results.bind (fun _ ->
+    runBatch host place)
+
+// Runs the batch of `place` and removes it in every case.
+runBatch : Host.Host 'e -> Native.Place -> Result Unit (List String) / 'e
+let runBatch host place =
+  let outcome = batchRun host place
+  let removed = host.removeFile place.batch
+  joined place outcome removed
+
+// The batch outcome of the cmd.exe run, before the removal.
+batchRun : Host.Host 'e -> Native.Place -> Result Unit (List String) / 'e
+let batchRun host place =
+  host.run (Host.request "cmd.exe" [
+    "/d",
+    "/c",
+    Native.batchName
+  ]) |> Results.mapError startProblem |> Results.bind (ended place)
+
+// A run that could not start.
+startProblem : String -> List String
+let startProblem message = ["command could not start: " ++ message]
+
+// The batch outcome for a finished run: `Ok ()` on exit code 0, otherwise the
+// failure, which carries the batch's output.
+ended : Native.Place -> Host.Run -> Result Unit (List String)
+let ended place run = runCode run |> Results.bind (codeEnded place run)
+
+// The batch outcome for an exit `code`.
+codeEnded : Native.Place -> Host.Run -> Int -> Result Unit (List String)
+let codeEnded place run code =
+  if code = 0 then Ok () else Err [Native.failed code place.native (Host.output run)]
+
+// The outcome with the batch removal's problem accounted for when there is one.
+joined : Native.Place -> Result Unit (List String) -> Result Unit String -> Result Unit (List String)
+let joined place outcome removed =
+  match removed with
+  | Ok () -> outcome
+  | Err problem -> withRemoval place outcome problem
+
+// The outcome once the batch could not be removed: its problems with the
+// removal's message appended, or that message alone when the batch succeeded.
+withRemoval : Native.Place -> Result Unit (List String) -> String -> Result Unit (List String)
+let withRemoval place outcome problem =
+  Results.either (fun _ -> Err [removalProblem place problem]) (appendProblem place problem) outcome
+
+// The problems with the removal's message appended.
+appendProblem : Native.Place -> String -> List String -> Result Unit (List String)
+let appendProblem place problem problems = Err (List.append problems [removalProblem place problem])
+
+// The removal problem of `place` as one message.
+removalProblem : Native.Place -> String -> String
+let removalProblem place problem = "could not remove " ++ place.batch ++ ": " ++ problem
+
+// The exe build for `place`: the shim check, then the rest.
+placedExe : Host.Host 'e -> String -> Native.Place -> Result String (List String) / 'e
+let placedExe host name place =
+  Host.attempt (fun _ -> checkedShim host place) |> Results.bind (fun _ -> cleared host name place)
+
+// The exe build once the shim is present and the old executable removed.
+cleared : Host.Host 'e -> String -> Native.Place -> Result String (List String) / 'e
+let cleared host name place =
+  let _ = host.removeFile (Native.exePath place name)
+  systemExe host name place
+
+// The shim check of `place`: `Ok ()` when its library is present.
+checkedShim : Host.Host 'e -> Native.Place -> Result Unit String / 'e
+let checkedShim host place = host.fileExists place.library |> Results.bind (shimPresent place)
+
+// The check result once the library's presence is known.
+shimPresent : Native.Place -> Bool -> Result Unit String
+let shimPresent place exists = if exists then Ok () else Err (Native.missingShim place)
+
+// The exe build for `place`'s system.
+systemExe : Host.Host 'e -> String -> Native.Place -> Result String (List String) / 'e
+let systemExe host name place =
+  match place.system with
+  | Native.Msvc vcvars -> msvcExe host name place vcvars
+  | Native.Apple -> plainExe host name place
+  | Native.Linux -> plainExe host name place
+
+// The MSVC exe build: the studio, then `fai build` in the batch.
+msvcExe : Host.Host 'e -> String -> Native.Place -> String -> Result String (List String) / 'e
+let msvcExe host name place vcvars =
+  visualStudio host |> Results.bind (studioExe host name place vcvars)
+
+// The batch run of `fai build` once the studio is known.
+studioExe : Host.Host 'e -> String -> Native.Place -> String -> String -> Result String (List String) / 'e
+let studioExe host name place vcvars studio =
+  inMsvc host place studio vcvars [
+    Native.exeLine place name
+  ] |> Results.map (fun _ -> Native.builtExe place name)
+
+// The exe build outside Windows: `fai build` directly.
+plainExe : Host.Host 'e -> String -> Native.Place -> Result String (List String) / 'e
+let plainExe host name place =
+  Host.attempt (fun _ ->
+    host.run (Host.request "fai" [
+      "build",
+      "-C",
+      place.root,
+      "--no-daemon",
+      "--bin",
+      name,
+      "--out",
+      Native.exePath place name
+    ])) |> Results.bind (exeCode name place)
+
+// The exe outcome of a finished run.
+exeCode : String -> Native.Place -> Host.Run -> Result String (List String)
+let exeCode name place run = runCode run |> Results.bind (codeExe name place run)
+
+// The exe outcome for an exit `code`.
+codeExe : String -> Native.Place -> Host.Run -> Int -> Result String (List String)
+let codeExe name place run code =
+  if code = 0 then
+    Ok (Native.builtExe place name)
+  else
+    Err [Native.failed code place.root (Host.output run)]

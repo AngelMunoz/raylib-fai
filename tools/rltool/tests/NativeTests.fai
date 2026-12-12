@@ -1,0 +1,368 @@
+module NativeTests
+
+import errorhandling.Results as Results
+
+// The pure native helpers: the target in `fai build-info`'s line, the systems,
+// the places and their paths, the batch and its lines, the names and messages,
+// and the `Host` helpers over finished runs. Every expected path is built with
+// `Native.join`, so the suite holds on any platform.
+// A Result of text as one line.
+showText : Result String String -> String
+let showText result =
+  match result with
+  | Ok text -> "ok " ++ text
+  | Err message -> "error: " ++ message
+
+// A System as one line.
+showSystem : Native.System -> String
+let showSystem system =
+  match system with
+  | Native.Apple -> "apple"
+  | Native.Linux -> "linux"
+  | Native.Msvc batch -> "msvc " ++ batch
+
+// A Place as its fields.
+showPlace : Native.Place -> String
+let showPlace place = String.join "; " [
+  "batch " ++ place.batch,
+  "importLibrary " ++ place.importLibrary,
+  "library " ++ place.library,
+  "native " ++ place.native,
+  "object " ++ place.object,
+  "raylib " ++ place.raylib,
+  "root " ++ place.root,
+  "source " ++ place.source,
+  "system " ++ showSystem place.system
+]
+
+// A Result of an exit code as text.
+showCode : Result Int String -> String
+let showCode code =
+  match code with
+  | Ok value -> "ok " ++ Int.toString value
+  | Err message -> "error: " ++ message
+
+// A list of lines as one text.
+showLines : List String -> String
+let showLines lines = String.join "\n" lines
+
+// The one-character string of a code.
+charOf : Int -> String
+let charOf code = Option.withDefault "" (Option.map Char.toString (Char.fromCode code))
+
+// The place of `target` under `root`, forced. The suite only asks for targets
+// `Native.systemOf` accepts, so the fallback never fires.
+placeAt : String -> String -> Native.Place
+let placeAt root target = Results.either identity (fun _ -> emptyPlace) (Native.place root target)
+
+// The place the forcing falls back to; never used in this suite.
+emptyPlace : Native.Place
+let emptyPlace = {
+  batch = "",
+  importLibrary = "",
+  library = "",
+  native = "",
+  object = "",
+  raylib = "",
+  root = "",
+  source = "",
+  system = Native.Linux
+}
+
+// The lines of a place's fields, to compare with `showPlace`.
+placeLines : List String -> String
+let placeLines lines = String.join "; " lines
+
+// A run that ended in a signal.
+signaledRun : Host.Run
+let signaledRun = { chunks = [], exits = [Some (ProcessHost.Signaled 5 false)] }
+
+// A run with no exit at all.
+emptyRun : Host.Run
+let emptyRun = { chunks = [], exits = [] }
+
+// The run holding one chunk whose bytes are not UTF-8.
+nonUtf8Run : Host.Run
+let nonUtf8Run =
+  let chunk = { bytes = Bytes.fromList [99, 108, 32, 255], stage = 0, stderr = false }
+  { chunks = [chunk], exits = [Some (ProcessHost.Exited 0)] }
+
+// The `fai build-info` line of the Windows target.
+infoText : String
+let infoText =
+  "{\"schemaVersion\":1,\"version\":\"0.1.0\",\"target\":\"aarch64-pc-windows-msvc\",\"profile\":\"release\"}"
+
+let case001 _ = Expect.all [
+  Expect.equal showText (Ok "aarch64-pc-windows-msvc") (Native.targetOf infoText),
+  Expect.equal showText (Ok "x") (Native.targetOf "{\"target\": \"x\"}"),
+  Expect.equal showText (Err "fai build-info has no target") (Native.targetOf "{\"version\":\"0.1.0\"}"),
+  Expect.equal showText (Err "fai build-info has no target") (Native.targetOf "{\"target\":1}")
+]
+
+let case002 _ = Expect.all [
+  Expect.equal showText (Ok "msvc vcvarsamd64_arm64.bat") (Results.map showSystem (Native.systemOf "aarch64-pc-windows-msvc")),
+  Expect.equal showText (Ok "msvc vcvars64.bat") (Results.map showSystem (Native.systemOf "x86_64-pc-windows-msvc")),
+  Expect.equal showText (Ok "apple") (Results.map showSystem (Native.systemOf "aarch64-apple-darwin")),
+  Expect.equal showText (Ok "linux") (Results.map showSystem (Native.systemOf "x86_64-unknown-linux-gnu")),
+  Expect.equal showText (Err "target 'wasm32-unknown-unknown' needs a compiler environment this project does not set up yet (see SPEC.md)") (Results.map showSystem (Native.systemOf "wasm32-unknown-unknown"))
+]
+
+let case003 _ = Expect.all [
+  Expect.equal showText (Ok (placeLines [
+    "batch " ++ Native.join ["root", Native.batchName],
+    "importLibrary " ++ Native.join [
+      "root",
+      "native",
+      "aarch64-pc-windows-msvc",
+      "raylib_fai_shim.lib"
+    ],
+    "library " ++ Native.join ["root", "native", "aarch64-pc-windows-msvc", "raylib_fai_shim.dll"],
+    "native " ++ Native.join ["root", "native", "aarch64-pc-windows-msvc"],
+    "object " ++ Native.join ["root", "native", "aarch64-pc-windows-msvc", "raylib_fai_shim.obj"],
+    "raylib " ++ Native.join ["root", "native", "aarch64-pc-windows-msvc", "raylib"],
+    "root root",
+    "source " ++ Native.join ["root", "shim", "raylib_fai_shim_gen.c"],
+    "system msvc vcvarsamd64_arm64.bat"
+  ])) (Results.map showPlace (Native.place "root" "aarch64-pc-windows-msvc")),
+  Expect.equal showText (Ok (placeLines [
+    "batch " ++ Native.join ["root", Native.batchName],
+    "importLibrary ",
+    "library " ++ Native.join [
+      "root",
+      "native",
+      "aarch64-apple-darwin",
+      "libraylib_fai_shim.dylib"
+    ],
+    "native " ++ Native.join ["root", "native", "aarch64-apple-darwin"],
+    "object ",
+    "raylib " ++ Native.join ["root", "native", "aarch64-apple-darwin", "raylib"],
+    "root root",
+    "source " ++ Native.join ["root", "shim", "raylib_fai_shim_gen.c"],
+    "system apple"
+  ])) (Results.map showPlace (Native.place "root" "aarch64-apple-darwin")),
+  Expect.equal showText (Ok (placeLines [
+    "batch " ++ Native.join ["root", Native.batchName],
+    "importLibrary ",
+    "library " ++ Native.join [
+      "root",
+      "native",
+      "x86_64-unknown-linux-gnu",
+      "libraylib_fai_shim.so"
+    ],
+    "native " ++ Native.join ["root", "native", "x86_64-unknown-linux-gnu"],
+    "object ",
+    "raylib " ++ Native.join ["root", "native", "x86_64-unknown-linux-gnu", "raylib"],
+    "root root",
+    "source " ++ Native.join ["root", "shim", "raylib_fai_shim_gen.c"],
+    "system linux"
+  ])) (Results.map showPlace (Native.place "root" "x86_64-unknown-linux-gnu")),
+  Expect.equal showText (Err "target 'wasm32-unknown-unknown' needs a compiler environment this project does not set up yet (see SPEC.md)") (Results.map (fun _ ->
+    "") (Native.place "root" "wasm32-unknown-unknown"))
+]
+
+let case004 _ =
+  let place = placeAt "root" "aarch64-pc-windows-msvc"
+  Expect.equal showLines [
+    "cl /nologo /MD /W3 /O2 /I \"" ++ Native.join [
+      place.raylib,
+      "include"
+    ] ++ "\" /c \"" ++ place.source ++ "\" /Fo\"" ++ place.object ++ "\"",
+    "if errorlevel 1 exit /b 92",
+    "link /NOLOGO /DLL /OUT:\"" ++ place.library ++ "\" /IMPLIB:\"" ++ place.importLibrary ++ "\" \"" ++ place.object ++ "\" \"" ++ Native.join [
+      place.raylib,
+      "lib",
+      "raylib.lib"
+    ] ++ "\" user32.lib gdi32.lib winmm.lib shell32.lib ucrt.lib vcruntime.lib msvcrt.lib",
+    "if errorlevel 1 exit /b 93"
+  ] (Native.shimLines place)
+
+let case005 _ =
+  let place = placeAt "root" "aarch64-pc-windows-msvc"
+  let linux = placeAt "root" "x86_64-unknown-linux-gnu"
+  Expect.all [
+    Expect.equal showText (Ok ("fai build -C \"root\" --no-daemon --bin hello-world --out \"" ++ Native.join [
+      "root",
+      "native",
+      "aarch64-pc-windows-msvc",
+      "hello-world.exe"
+    ] ++ "\"")) (Ok (Native.exeLine place "hello-world")),
+    Expect.equal showText (Ok (Native.join [
+      "native",
+      "native",
+      "aarch64-pc-windows-msvc",
+      "hello-world.exe"
+    ])) (Ok (Native.exePath (placeAt "native" "aarch64-pc-windows-msvc") "hello-world")),
+    Expect.equal showText (Ok (Native.join [
+      "root",
+      "native",
+      "x86_64-unknown-linux-gnu",
+      "proofs"
+    ])) (Ok (Native.exePath linux "proofs")),
+    Expect.equal showLines [] (Native.shimLines linux)
+  ]
+
+let case006 _ =
+  let place = placeAt "root" "aarch64-pc-windows-msvc"
+  Expect.equal showText (Ok (String.join "\r\n" [
+    "@echo off",
+    "cd /d \"" ++ place.native ++ "\"",
+    "call \"" ++ Native.join [
+      "studio",
+      "VC",
+      "Auxiliary",
+      "Build",
+      "vcvarsamd64_arm64.bat"
+    ] ++ "\" >nul",
+    "if errorlevel 1 exit /b 91",
+    "one line",
+    "two lines"
+  ] ++ "\r\n")) (Ok (Native.batch place "studio" "vcvarsamd64_arm64.bat" ["one line", "two lines"]))
+
+let case007 _ =
+  let apple = placeAt "root" "aarch64-apple-darwin"
+  let linux = placeAt "root" "x86_64-unknown-linux-gnu"
+  Expect.all [
+    Expect.equal showLines [] (Native.shimArguments (placeAt "root" "aarch64-pc-windows-msvc")),
+    Expect.equal showLines [
+      "-O2",
+      "-fPIC",
+      "-shared",
+      "-I" ++ Native.join [apple.raylib, "include"],
+      "-o",
+      apple.library,
+      apple.source,
+      Native.join [apple.raylib, "lib", "libraylib.a"],
+      "-framework",
+      "OpenGL",
+      "-framework",
+      "Cocoa",
+      "-framework",
+      "IOKit",
+      "-framework",
+      "CoreVideo",
+      "-framework",
+      "CoreAudio"
+    ] (Native.shimArguments apple),
+    Expect.equal showLines [
+      "-O2",
+      "-fPIC",
+      "-shared",
+      "-I" ++ Native.join [linux.raylib, "include"],
+      "-o",
+      linux.library,
+      linux.source,
+      Native.join [linux.raylib, "lib", "libraylib.a"],
+      "-lGL",
+      "-lm",
+      "-lpthread",
+      "-ldl",
+      "-lrt",
+      "-lX11"
+    ] (Native.shimArguments linux)
+  ]
+
+let case008 _ = Expect.all [
+  Expect.equal showText (Ok (Native.join [
+    "root",
+    "native",
+    "aarch64-pc-windows-msvc",
+    "raylib",
+    "lib",
+    "raylib.lib"
+  ])) (Ok (Native.raylibLibrary (placeAt "root" "aarch64-pc-windows-msvc"))),
+  Expect.equal showText (Ok (Native.join [
+    "root",
+    "native",
+    "aarch64-apple-darwin",
+    "raylib",
+    "lib",
+    "libraylib.a"
+  ])) (Ok (Native.raylibLibrary (placeAt "root" "aarch64-apple-darwin")))
+]
+
+let case009 _ = Expect.all [
+  Expect.equal showText (Ok "hello-world") (Native.plainName "hello-world"),
+  Expect.equal showText (Ok "proofs_2-x") (Native.plainName "proofs_2-x"),
+  Expect.equal showText (Err "exe needs an executable name") (Native.plainName ""),
+  Expect.equal showText (Err "'my exe' is not an executable name") (Native.plainName "my exe"),
+  Expect.equal showText (Err "'..\\x' is not an executable name") (Native.plainName "..\\x")
+]
+
+let case010 _ =
+  let windows = placeAt "root" "aarch64-pc-windows-msvc"
+  let apple = placeAt "root" "aarch64-apple-darwin"
+  let linux = placeAt "root" "x86_64-unknown-linux-gnu"
+  Expect.all [
+    Expect.equal showText (Ok ("built " ++ Native.join [
+      "root",
+      "native",
+      "aarch64-pc-windows-msvc",
+      "raylib_fai_shim.{dll,lib}"
+    ])) (Ok (Native.builtShim windows)),
+    Expect.equal showText (Ok ("built " ++ Native.join [
+      "root",
+      "native",
+      "aarch64-apple-darwin",
+      "libraylib_fai_shim.dylib"
+    ])) (Ok (Native.builtShim apple)),
+    Expect.equal showText (Ok ("built " ++ Native.join [
+      "root",
+      "native",
+      "aarch64-pc-windows-msvc",
+      "proofs.exe"
+    ] ++ " (it needs raylib_fai_shim.dll beside it at run time)")) (Ok (Native.builtExe windows "proofs")),
+    Expect.equal showText (Ok ("built " ++ Native.join [
+      "root",
+      "native",
+      "x86_64-unknown-linux-gnu",
+      "proofs"
+    ] ++ " (it needs libraylib_fai_shim.so beside it at run time)")) (Ok (Native.builtExe linux "proofs"))
+  ]
+
+// The place of the Windows target under `root`.
+windowsPlace : Native.Place
+let windowsPlace = placeAt "root" "aarch64-pc-windows-msvc"
+
+let case011 _ = Expect.all [
+  Expect.equal showText (Ok "command failed with exit code 92 (run in native dir):\ncl : fatal error C1083") (Ok (Native.failed 92 "native dir" "cl : fatal error C1083")),
+  Expect.equal showText (Ok "command failed with exit code 3 (run in native dir):") (Ok (Native.failed 3 "native dir" "")),
+  Expect.equal showText (Ok ("raylib is not installed under " ++ windowsPlace.raylib ++ "; run " ++ Native.fetchScript ++ " first")) (Ok (Native.missingRaylib windowsPlace)),
+  Expect.equal showText (Ok ("the shim DLL is missing; run " ++ Native.fetchScript ++ " and rltool build first")) (Ok (Native.missingShim windowsPlace)),
+  Expect.equal showText (Ok ("the shim library is missing; run " ++ Native.fetchScript ++ " and rltool build first")) (Ok (Native.missingShim (placeAt "root" "aarch64-apple-darwin")))
+]
+
+let case012 _ = Expect.all [
+  Expect.equal showCode (Ok 7) (Host.codeOf (Host.exited "out" "err" 7)),
+  Expect.equal showCode (Err "the command ended with signal 5") (Host.codeOf signaledRun),
+  Expect.equal showCode (Err "the command reported no exit code") (Host.codeOf emptyRun),
+  Expect.equal showText (Ok "outerr") (Ok (Host.output (Host.exited "out" "err" 0))),
+  Expect.equal showText (Ok ("cl " ++ charOf 255)) (Ok (Host.output nonUtf8Run)),
+  Expect.equal showListed (Ok "built") (Host.attempt (fun _ -> Ok "built")),
+  Expect.equal showListed (Err [
+    "fai build-info has no target"
+  ]) (Host.attempt (fun _ -> Native.targetOf "no target"))
+]
+
+// A command outcome as one line.
+showListed : Result String (List String) -> String
+let showListed outcome =
+  match outcome with
+  | Ok text -> "ok " ++ text
+  | Err problems -> "error: " ++ String.join "; " problems
+example: showListed (Err ["a", "b"]) = "error: a; b"
+
+tests : Test.Suite Test.Context { }
+let tests = Test.describe "native" [
+  Test.test "targetOf reads the quoted target of fai build-info's line" case001,
+  Test.test "systemOf names the systems of the five targets and refuses the rest" case002,
+  Test.test "place lays out every path of a place per system" case003,
+  Test.test "shimLines are the four exact lines of the MSVC batch" case004,
+  Test.test "exeLine and exePath name the executable per system" case005,
+  Test.test "batch joins the header and the command lines with CRLF" case006,
+  Test.test "shimArguments name the cc arguments per system" case007,
+  Test.test "raylibLibrary is the file that means raylib is installed" case008,
+  Test.test "plainName takes letters, digits, - and _" case009,
+  Test.test "builtShim and builtExe name what was built and its run-time hint" case010,
+  Test.test "failed, missingRaylib and missingShim state the problem exactly" case011,
+  Test.test "the Host helpers read the code and output of a run" case012
+]
