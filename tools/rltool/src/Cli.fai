@@ -7,7 +7,7 @@ import errorhandling.Results as Results
 /// A command the tool runs.
 public type Command =
   | Gen GenOptions
-  | Header
+  | Header String
   | Help
   | Version
 
@@ -45,7 +45,8 @@ let parse words =
   | "help" :: _ -> Err "help takes no arguments"
   | "version" :: [] -> Ok Version
   | "version" :: _ -> Err "version takes no arguments"
-  | "header" :: rest -> parseOptions false false None rest |> Results.map (fun _ -> Header)
+  | "header" :: rest ->
+    parseOptions false false None rest |> Results.map (fun options -> Header options.header)
   | "gen" :: rest -> parseOptions true false None rest |> Results.map Gen
   | command :: _ -> Err ("unknown command '" ++ command ++ "'")
 

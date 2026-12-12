@@ -11,7 +11,7 @@ showCommand : Cli.Command -> String
 let showCommand command =
   match command with
   | Cli.Gen options -> "gen " ++ showOptions options
-  | Cli.Header -> "header"
+  | Cli.Header path -> "header " ++ path
   | Cli.Help -> "help"
   | Cli.Version -> "version"
 
@@ -28,8 +28,12 @@ let case001 _ = Expect.all [
 ]
 
 let case002 _ = Expect.all [
-  Expect.equal showResult (Ok Cli.Header) (Cli.parse ["header"]),
-  Expect.equal showResult (Ok Cli.Header) (Cli.parse ["header", "--header", "x/raylib.h"])
+  Expect.equal showResult (Ok (Cli.Header Cli.defaultHeader)) (Cli.parse ["header"]),
+  Expect.equal showResult (Ok (Cli.Header "x/raylib.h")) (Cli.parse [
+    "header",
+    "--header",
+    "x/raylib.h"
+  ])
 ]
 
 let case003 _ =

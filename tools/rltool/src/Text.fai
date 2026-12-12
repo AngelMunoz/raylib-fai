@@ -1,0 +1,119 @@
+module Text
+
+// Pure helpers on `String` for the header parser and the name rules. In every
+// signature the subject is the last argument.
+/// The one-character strings of `text`.
+public chars : String -> List String
+let chars text = String.split "" text
+example: chars "ab" = ["a", "b"]
+example: chars "" = []
+
+/// Whether `text` starts with `prefix`; an empty prefix matches.
+public startsWith : String -> String -> Bool
+let startsWith prefix text = String.take (String.length prefix) text = prefix
+example: startsWith "ab" "abc" = true
+example: startsWith "abc" "ab" = false
+example: startsWith "" "x" = true
+
+/// Whether `text` ends with `suffix`.
+public endsWith : String -> String -> Bool
+let endsWith suffix text =
+  let start = String.length text - String.length suffix
+  if start < 0 then false else String.drop start text = suffix
+example: endsWith ".h" "raylib.h" = true
+example: endsWith "h" "raylib.g" = false
+
+/// The non-empty parts between runs of spaces.
+public wordsOf : String -> List String
+let wordsOf text = List.filter (fun word -> word <> "") (String.split " " text)
+example: wordsOf "  a  b c " = ["a", "b", "c"]
+example: wordsOf "" = []
+
+/// `text` up to the first `//`, then trimmed. A line without `//` is only trimmed.
+public stripComment : String -> String
+let stripComment text = String.trim (String.take (commentAt 0 text) text)
+
+// The index of the first `//` at or after `i`, or the length when there is none.
+commentAt : Int -> String -> Int
+let commentAt i text =
+  if i + 2 > String.length text then
+    String.length text
+  else if String.substring i 2 text = "//" then i else commentAt (i + 1) text
+example: commentAt 0 "int x; // c" = 7
+example: commentAt 0 "no comment" = 10
+example: stripComment "int x; // comment" = "int x;"
+example: stripComment "  int y; " = "int y;"
+
+/// Whether `text` is a one-character upper-case letter.
+public isUpper : String -> Bool
+let isUpper text = text = String.toUpper text && text <> String.toLower text
+example: isUpper "A" = true
+example: isUpper "a" = false
+
+/// Whether `text` is a one-character lower-case letter.
+public isLower : String -> Bool
+let isLower text = text = String.toLower text && text <> String.toUpper text
+example: isLower "a" = true
+example: isLower "A" = false
+
+/// Whether `text` is a one-character decimal digit.
+public isDigit : String -> Bool
+let isDigit text = String.length text = 1 && String.contains "0123456789" text
+example: isDigit "7" = true
+example: isDigit "a" = false
+
+/// `0x` and `value` in upper-case hexadecimal, left-padded with zeros to at
+/// least `width` digits. `value` is non-negative.
+public toHex : Int -> Int -> String
+let toHex width value = "0x" ++ String.padStart width "0" (hexDigitsOf value)
+
+// The upper-case hexadecimal digits of a non-negative `value`.
+hexDigitsOf : Int -> String
+let hexDigitsOf value =
+  if value < 16 then
+    hexDigit value
+  else
+    hexDigitsOf (Int.shiftRightLogical value 4) ++ hexDigit (Int.and value 15)
+
+// The digit of a value in `0..15`.
+hexDigit : Int -> String
+let hexDigit value = String.substring (Int.and value 15) 1 "0123456789ABCDEF"
+example: toHex 8 64 = "0x00000040"
+example: toHex 2 255 = "0xFF"
+example: toHex 1 26 = "0x1A"
+example: toHex 4 65536 = "0x10000"
+
+/// A hexadecimal literal with or without a `0x` or `0X` prefix, in either case;
+/// `None` for anything else, including a negative number, a lone `0x`, and an
+/// empty string.
+public fromHex : String -> Option Int
+let fromHex text =
+  let unprefixed =
+    if startsWith "0x" text then
+      String.drop 2 text
+    else if startsWith "0X" text then String.drop 2 text else text
+  if unprefixed = "" then None else hexValueOf unprefixed
+
+// The value of the hexadecimal digits of `text`, `None` for an unreadable digit.
+hexValueOf : String -> Option Int
+let hexValueOf text =
+  List.foldl (fun acc c ->
+    Option.andThen (fun value ->
+      Option.map (fun digit -> value * 16 + digit) (hexIndexOf 0 c)) acc) (Some 0) (chars text)
+
+// The value of a one-character hexadecimal digit, `None` for anything else.
+hexIndexOf : Int -> String -> Option Int
+let hexIndexOf i c =
+  if i >= String.length "0123456789abcdef" then
+    None
+  else if String.substring i 1 "0123456789abcdef" = String.toLower c then
+    Some i
+  else
+    hexIndexOf (i + 1) c
+example: fromHex "0x00000040" = Some 64
+example: fromHex "1A" = Some 26
+example: fromHex "0XfF" = Some 255
+example: fromHex "0x" = None
+example: fromHex "-1" = None
+example: fromHex "" = None
+forall n: fromHex (toHex 8 (Int.shiftRightLogical n 32)) = Some (Int.shiftRightLogical n 32)

@@ -1,0 +1,226 @@
+module HeaderTests
+
+import errorhandling.Results as Results
+
+// The parser against the vendored header: one test reads
+// `third-party/raylib/raylib.h` through the test runtime's file system, parses
+// it and asserts on rendered declarations, structs, enums, aliases and colors,
+// so a failure prints what was found. Two further tests pin the line numbers of
+// the two error shapes on small snippets.
+/// The base type as text.
+showBase : Model.Base -> String
+let showBase base =
+  match base with
+  | Model.Bool -> "Bool"
+  | Model.Char -> "Char"
+  | Model.Double -> "Double"
+  | Model.Float -> "Float"
+  | Model.Int -> "Int"
+  | Model.Named name -> "Named \"" ++ name ++ "\""
+  | Model.UChar -> "UChar"
+  | Model.UInt -> "UInt"
+  | Model.Void -> "Void"
+
+/// The C type as text; a `Named` pointer target is parenthesized.
+showCType : Model.CType -> String
+let showCType ctype =
+  match ctype with
+  | Model.Base base -> showBase base
+  | Model.Pointer pointer ->
+    "Pointer " ++ showInner pointer.inner ++ (if pointer.readOnly then ", read-only" else "")
+
+showInner : Model.CType -> String
+let showInner inner =
+  match inner with
+  | Model.Base (Model.Named name) -> "(Named \"" ++ name ++ "\")"
+  | other -> showCType other
+
+/// One parameter as `name : type`.
+showParam : Model.Param -> String
+let showParam param = param.name ++ " : " ++ showCType param.ctype
+
+/// One declaration as `name (params) [...] -> result`.
+showDecl : Model.Decl -> String
+let showDecl decl =
+  decl.name ++ " (" ++ String.join ", " (List.map showParam decl.params) ++ ")" ++ (if decl.variadic then
+    " ..."
+  else
+    "") ++ " -> " ++ showCType decl.result
+
+/// One struct as `name { field : type, ... }`.
+showStruct : Model.Struct -> String
+let showStruct struct =
+  struct.name ++ " { " ++ String.join ", " (List.map (fun field ->
+    field.name ++ " : " ++ showCType field.ctype) struct.fields) ++ " }"
+
+/// One member as `NAME = value`.
+showMember : Model.Member -> String
+let showMember member = member.name ++ " = " ++ Int.toString member.value
+
+/// One enum as `name { NAME = value, ... }`.
+showEnum : Model.Enum -> String
+let showEnum item =
+  item.name ++ " { " ++ String.join ", " (List.map showMember item.members) ++ " }"
+
+/// One alias as `name = target`.
+showAlias : Model.Alias -> String
+let showAlias alias = alias.name ++ " = " ++ alias.target
+
+/// One color as `NAME = r, g, b, a`.
+showColor : Model.Color -> String
+let showColor color =
+  color.name ++ " = " ++ Int.toString color.value.r ++ ", " ++ Int.toString color.value.g ++ ", " ++ Int.toString color.value.b ++ ", " ++ Int.toString color.value.a
+
+/// The first item named `name`, found through `nameOf`.
+findNamed : String -> List 'a -> ('a -> String) -> Option 'a
+let findNamed name items nameOf =
+  match items with
+  | [] -> None
+  | item :: rest -> if nameOf item = name then Some item else findNamed name rest nameOf
+
+findDecl : String -> List Model.Decl -> Option Model.Decl
+let findDecl name decls = findNamed name decls (fun decl -> decl.name)
+
+findStruct : String -> List Model.Struct -> Option Model.Struct
+let findStruct name structs = findNamed name structs (fun struct -> struct.name)
+
+findEnum : String -> List Model.Enum -> Option Model.Enum
+let findEnum name enums = findNamed name enums (fun item -> item.name)
+
+findAlias : String -> List Model.Alias -> Option Model.Alias
+let findAlias name aliases = findNamed name aliases (fun alias -> alias.name)
+
+findColor : String -> List Model.Color -> Option Model.Color
+let findColor name colors = findNamed name colors (fun color -> color.name)
+
+// One member of one named enum.
+enumMember : String -> String -> List Model.Enum -> Option Model.Member
+let enumMember enum name enums =
+  findEnum enum enums |> Option.andThen (fun item ->
+    findNamed name item.members (fun member -> member.name))
+
+// How many members one named enum has.
+enumMemberCount : String -> List Model.Enum -> Option Int
+let enumMemberCount name enums =
+  Option.map (fun item -> List.length item.members) (findEnum name enums)
+
+/// An `Option` as `found <rendered>` or `missing <label>`.
+showFound : String -> ('a -> String) -> Option 'a -> String
+let showFound label show found =
+  match found with
+  | Some value -> "found " ++ show value
+  | None -> "missing " ++ label
+
+/// A parse outcome as text, so a failure prints what was found.
+showParse : Result Model.Header (List Model.ParseError) -> String
+let showParse parsed =
+  match parsed with
+  | Ok header -> "parsed " ++ header.version
+  | Err errors -> "errors " ++ String.join "; " (List.map showError errors)
+
+// One parse error as `line <n>: <message>`.
+showError : Model.ParseError -> String
+let showError problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message
+
+// Every parse error of one parse, as text.
+showErrors : List Model.ParseError -> String
+let showErrors errors = String.join "; " (List.map showError errors)
+
+// The vendored header's text, read relative to the repository root.
+readHeader : Test.Context -> Result String String / { FileSystem }
+let readHeader ctx =
+  Path.fromString "third-party/raylib/raylib.h" |> Results.mapError Path.errorToString |> Results.bind (fun path ->
+    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile path))
+
+// One declaration rendered as `found ...` when it is present.
+declCheck : Model.Header -> String -> String -> Test.Check
+let declCheck header name expected =
+  Expect.equal (fun rendered ->
+    rendered) expected (showFound name showDecl (findDecl name header.decls))
+
+// One struct rendered as `found ...` when it is present.
+structCheck : Model.Header -> String -> String -> Test.Check
+let structCheck header name expected =
+  Expect.equal (fun rendered ->
+    rendered) expected (showFound name showStruct (findStruct name header.structs))
+
+// One alias rendered as `found ...` when it is present.
+aliasCheck : Model.Header -> String -> String -> Test.Check
+let aliasCheck header name expected =
+  Expect.equal (fun rendered ->
+    rendered) expected (showFound name showAlias (findAlias name header.aliases))
+
+// One color rendered as `found ...` when it is present.
+colorCheck : Model.Header -> String -> String -> Test.Check
+let colorCheck header name expected =
+  Expect.equal (fun rendered ->
+    rendered) expected (showFound name showColor (findColor name header.colors))
+
+// One enum's member count, rendered as `found ...` when it is present.
+enumCountCheck : Model.Header -> String -> Int -> Test.Check
+let enumCountCheck header name expected =
+  Expect.equal (fun rendered ->
+    rendered) ("found " ++ Int.toString expected) (showFound (name ++ " member count") Int.toString (enumMemberCount name header.enums))
+
+// One enum member rendered as `found ...` when it is present.
+memberCheck : Model.Header -> String -> String -> String -> Test.Check
+let memberCheck header enum name expected =
+  Expect.equal (fun rendered ->
+    rendered) expected (showFound (enum ++ "." ++ name) showMember (enumMember enum name header.enums))
+
+let case001 ctx =
+  readHeader ctx |> Expect.ok (fun message ->
+    message) (fun text ->
+    Header.parse text |> Expect.ok showErrors (fun header -> Expect.all [
+      Expect.equal (fun version -> version) "6.2" header.version,
+      Expect.equal Int.toString 619 (List.length header.decls),
+      Expect.equal Int.toString 35 (List.length header.structs),
+      Expect.equal Int.toString 21 (List.length header.enums),
+      Expect.equal Int.toString 6 (List.length header.callbacks),
+      Expect.equal Int.toString 26 (List.length header.colors),
+      declCheck header "InitWindow" "found InitWindow (width : Int, height : Int, title : Pointer Char, read-only) -> Void",
+      declCheck header "CloseWindow" "found CloseWindow () -> Void",
+      declCheck header "GetClipboardText" "found GetClipboardText () -> Pointer Char, read-only",
+      declCheck header "GetMonitorPosition" "found GetMonitorPosition (monitor : Int) -> Named \"Vector2\"",
+      declCheck header "IsWindowState" "found IsWindowState (flag : UInt) -> Bool",
+      declCheck header "TraceLog" "found TraceLog (logLevel : Int, text : Pointer Char, read-only) ... -> Void",
+      declCheck header "GenTextureMipmaps" "found GenTextureMipmaps (texture : Pointer (Named \"Texture2D\")) -> Void",
+      declCheck header "LoadFontEx" "found LoadFontEx (fileName : Pointer Char, read-only, fontSize : Int, codepoints : Pointer Int, read-only, codepointCount : Int) -> Named \"Font\"",
+      structCheck header "Texture" "found Texture { id : UInt, width : Int, height : Int, mipmaps : Int, format : Int }",
+      structCheck header "Font" "found Font { baseSize : Int, glyphCount : Int, glyphPadding : Int, texture : Named \"Texture2D\", recs : Pointer (Named \"Rectangle\"), glyphs : Pointer (Named \"GlyphInfo\") }",
+      structCheck header "Matrix" "found Matrix { m0 : Float, m4 : Float, m8 : Float, m12 : Float, m1 : Float, m5 : Float, m9 : Float, m13 : Float, m2 : Float, m6 : Float, m10 : Float, m14 : Float, m3 : Float, m7 : Float, m11 : Float, m15 : Float }",
+      structCheck header "Image" "found Image { data : Pointer Void, width : Int, height : Int, mipmaps : Int, format : Int }",
+      structCheck header "Camera2D" "found Camera2D { offset : Named \"Vector2\", target : Named \"Vector2\", rotation : Float, zoom : Float }",
+      structCheck header "NPatchInfo" "found NPatchInfo { source : Named \"Rectangle\", left : Int, top : Int, right : Int, bottom : Int, layout : Int }",
+      structCheck header "RenderTexture" "found RenderTexture { id : UInt, texture : Named \"Texture\", depth : Named \"Texture\" }",
+      enumCountCheck header "BlendMode" 8,
+      memberCheck header "BlendMode" "BLEND_CUSTOM_SEPARATE" "found BLEND_CUSTOM_SEPARATE = 7",
+      enumCountCheck header "ConfigFlags" 16,
+      memberCheck header "ConfigFlags" "FLAG_VSYNC_HINT" "found FLAG_VSYNC_HINT = 64",
+      memberCheck header "ConfigFlags" "FLAG_INTERLACED_HINT" "found FLAG_INTERLACED_HINT = 65536",
+      enumCountCheck header "KeyboardKey" 110,
+      memberCheck header "KeyboardKey" "KEY_NULL" "found KEY_NULL = 0",
+      memberCheck header "KeyboardKey" "KEY_ESCAPE" "found KEY_ESCAPE = 256",
+      memberCheck header "TraceLogLevel" "LOG_NONE" "found LOG_NONE = 7",
+      aliasCheck header "Texture2D" "found Texture2D = Texture",
+      aliasCheck header "Camera" "found Camera = Camera3D",
+      colorCheck header "RAYWHITE" "found RAYWHITE = 245, 245, 245, 255",
+      colorCheck header "BLANK" "found BLANK = 0, 0, 0, 0"
+    ]))
+
+let case002 _ =
+  let broken = String.join "\n" ["typedef struct Bad {", "  float ;", "} Bad;"]
+  Expect.equal (fun rendered ->
+    rendered) "errors line 2: a field needs a type and a name: 'float'" (showParse (Header.parse broken))
+
+let case003 _ =
+  let broken = String.join "\n" ["typedef enum {", "  ONE = 1"]
+  Expect.equal (fun rendered ->
+    rendered) "errors line 1: a body that opens here never closes" (showParse (Header.parse broken))
+
+tests : Test.Suite Test.Context { FileSystem }
+let tests = Test.describe "header" [
+  Test.test "the vendored raylib.h parses with the expected surface" case001,
+  Test.test "an unparsable field line reports its line number" case002,
+  Test.test "an unclosed enum body reports the line that opened it" case003
+]

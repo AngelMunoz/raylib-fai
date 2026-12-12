@@ -1,0 +1,770 @@
+module Header
+
+import errorhandling.Results as Results
+import errorhandling.Traverse as Traverse
+
+// The parser for `raylib.h`. `parse` turns the header text into a `Model.Header`
+// and reports every problem together, each with the 1-based line it was seen on;
+// `typeOf` reads the words of one C type.
+/// The body being read, with the 1-based line that opened it.
+type Body =
+  | EnumBody { line : Int, members : List Model.Member, next : Int }
+  | NoBody
+  | StructBody { fields : List Model.Field, line : Int }
+
+/// What has been collected so far; every list is kept in reverse.
+type Acc = {
+  aliases : List Model.Alias,
+  body : Body,
+  callbacks : List Model.Callback,
+  colors : List Model.Color,
+  decls : List Model.Decl,
+  enums : List Model.Enum,
+  errors : List Model.ParseError,
+  structs : List Model.Struct,
+  version : String
+}
+
+/// Parse the text of a header. All problems come back together, each with the
+/// 1-based number of its line; nothing is reported when everything parses.
+public parse : String -> Result Model.Header (List Model.ParseError)
+let parse text = finish (walk (numberedFrom 1 (String.split "\n" text) []) initial)
+
+// The accumulator every parse starts from.
+initial : Acc
+let initial = {
+  aliases = [],
+  body = NoBody,
+  callbacks = [],
+  colors = [],
+  decls = [],
+  enums = [],
+  errors = [],
+  structs = [],
+  version = ""
+}
+
+// The lines with their 1-based numbers, in order.
+numberedFrom : Int -> List String -> List (Int * String) -> List (Int * String)
+let numberedFrom n lines acc =
+  match lines with
+  | [] -> List.reverse acc
+  | line :: rest -> numberedFrom (n + 1) rest ((n, line) :: acc)
+
+// Walk every numbered line through one parse step.
+walk : List (Int * String) -> Acc -> Acc
+let walk lines acc =
+  match lines with
+  | [] -> acc
+  | numbered :: rest ->
+    let (n, line) = numbered
+    walk rest (step n (Text.stripComment (withoutCr line)) acc)
+
+// `line` without a trailing carriage return.
+withoutCr : String -> String
+let withoutCr line =
+  if Text.endsWith "\r" line then String.take (String.length line - 1) line else line
+
+// One line, inside or outside a body.
+step : Int -> String -> Acc -> Acc
+let step n line acc =
+  match acc.body with
+  | EnumBody _ -> enumLine n line acc
+  | NoBody -> topLevel n line acc
+  | StructBody _ -> structLine n line acc
+
+// One line inside an enum body: blank, the closing `} Name;`, or a member.
+enumLine : Int -> String -> Acc -> Acc
+let enumLine n line acc =
+  if line = "" then
+    acc
+  else if Text.startsWith "}" line then
+    { acc with
+      body = NoBody,
+      enums = { members = List.reverse (membersOf acc.body), name = closingName line } :: acc.enums
+    }
+  else
+    onMember n (memberFrom n line (nextOf acc.body)) acc
+
+// One line inside a struct body: blank, the closing `} Name;`, or a field list.
+structLine : Int -> String -> Acc -> Acc
+let structLine n line acc =
+  if line = "" then
+    acc
+  else if Text.startsWith "}" line then
+    { acc with
+      body = NoBody,
+      structs = { fields = fieldsOf acc.body, name = closingName line } :: acc.structs
+    }
+  else
+    onFields n (fieldsFrom line) acc
+
+// Record a parsed member, or its error.
+onMember : Int -> Result Model.Member Model.ParseError -> Acc -> Acc
+let onMember n member acc =
+  match member with
+  | Ok value -> { acc with body = afterMember value acc.body }
+  | Err problem -> { acc with errors = withLine n problem acc.errors }
+
+// Record parsed fields, or their error.
+onFields : Int -> Result (List Model.Field) String -> Acc -> Acc
+let onFields n fields acc =
+  match fields with
+  | Ok parsed -> { acc with body = afterFields parsed acc.body }
+  | Err message -> { acc with errors = { line = n, message = message } :: acc.errors }
+
+// `errors` with `problem` re-lined at `n`.
+withLine : Int -> Model.ParseError -> List Model.ParseError -> List Model.ParseError
+let withLine n problem errors = { line = n, message = problem.message } :: errors
+
+// The body with one more member, whose value sets the next implicit one.
+afterMember : Model.Member -> Body -> Body
+let afterMember member body =
+  match body with
+  | EnumBody b -> EnumBody { line = b.line, members = member :: b.members, next = member.value + 1 }
+  | other -> other
+
+// The body with one more line of fields, kept in header order.
+afterFields : List Model.Field -> Body -> Body
+let afterFields fields body =
+  match body with
+  | StructBody b -> StructBody { fields = List.append b.fields fields, line = b.line }
+  | other -> other
+
+// One line outside any body.
+topLevel : Int -> String -> Acc -> Acc
+let topLevel n line acc =
+  if Text.startsWith "#" line then
+    hashLine line acc
+  else if line = "typedef enum {" then
+    { acc with body = EnumBody { line = n, members = [], next = 0 } }
+  else if Text.startsWith "typedef struct" line && Text.endsWith "{" line then
+    { acc with body = StructBody { fields = [], line = n } }
+  else if Text.startsWith "typedef" line then
+    typedefLine line acc
+  else if Text.startsWith "RLAPI " line then onDecl n (String.drop 6 line) acc else acc
+
+// A `#` line: the version define, a color define, or anything else, skipped.
+hashLine : String -> Acc -> Acc
+let hashLine line acc =
+  if secondWordOf line = Some "RAYLIB_VERSION" then withVersion line acc else withColor line acc
+
+// `acc` with the version from the quoted text of the define, when it reads.
+withVersion : String -> Acc -> Acc
+let withVersion line acc =
+  match quotedOf line with
+  | Some version -> { acc with version = version }
+  | None -> acc
+
+// `acc` with the color from the define, when it reads; anything else is skipped.
+withColor : String -> Acc -> Acc
+let withColor line acc =
+  match colorOf line with
+  | Some color -> { acc with colors = color :: acc.colors }
+  | None -> acc
+
+// A typedef line: a callback when it carries `(*`, an alias when it is exactly
+// `typedef <Type> <Alias>;`, anything else skipped.
+typedefLine : String -> Acc -> Acc
+let typedefLine line acc =
+  if String.contains line "(*" then withCallback line acc else withAlias line acc
+
+// `acc` with the callback from the typedef, when it reads.
+withCallback : String -> Acc -> Acc
+let withCallback line acc =
+  match callbackOf line with
+  | Some callback -> { acc with callbacks = callback :: acc.callbacks }
+  | None -> acc
+
+// `acc` with the alias from the typedef, when it reads.
+withAlias : String -> Acc -> Acc
+let withAlias line acc =
+  match aliasOf line with
+  | Some alias -> { acc with aliases = alias :: acc.aliases }
+  | None -> acc
+
+// Record a declaration, or its error.
+onDecl : Int -> String -> Acc -> Acc
+let onDecl n text acc =
+  match parseDecl n text with
+  | Ok decl -> { acc with decls = decl :: acc.decls }
+  | Err problem -> { acc with errors = problem :: acc.errors }
+
+// The end of the walk: an open body is an error on its opening line, and an
+// error-free header is `Ok`.
+finish : Acc -> Result Model.Header (List Model.ParseError)
+let finish acc =
+  let errors =
+    match unclosedOf acc.body with
+    | Some n ->
+      List.reverse ({ line = n, message = "a body that opens here never closes" } :: acc.errors)
+    | None -> List.reverse acc.errors
+  if List.isEmpty errors then
+    Ok {
+      aliases = List.reverse acc.aliases,
+      callbacks = List.reverse acc.callbacks,
+      colors = List.reverse acc.colors,
+      decls = List.reverse acc.decls,
+      enums = List.reverse acc.enums,
+      structs = List.reverse acc.structs,
+      version = acc.version
+    }
+  else
+    Err errors
+
+// The line a still-open body was opened on.
+unclosedOf : Body -> Option Int
+let unclosedOf body =
+  match body with
+  | EnumBody b -> Some b.line
+  | NoBody -> None
+  | StructBody b -> Some b.line
+
+// The fields of an open struct body.
+fieldsOf : Body -> List Model.Field
+let fieldsOf body =
+  match body with
+  | StructBody b -> b.fields
+  | _ -> []
+
+// The members of an open enum body.
+membersOf : Body -> List Model.Member
+let membersOf body =
+  match body with
+  | EnumBody b -> b.members
+  | _ -> []
+
+// The next implicit value of an open enum body.
+nextOf : Body -> Int
+let nextOf body =
+  match body with
+  | EnumBody b -> b.next
+  | _ -> 0
+
+// The name on a closing `} Name;` line.
+closingName : String -> String
+let closingName line = String.trim (dropSuffix ";" (String.trim (String.drop 1 line)))
+
+// `text` without a trailing `suffix`, when it has one.
+dropSuffix : String -> String -> String
+let dropSuffix suffix text =
+  if Text.endsWith suffix text then
+    String.take (String.length text - String.length suffix) text
+  else
+    text
+
+// The second word of a line, when it has one.
+secondWordOf : String -> Option String
+let secondWordOf line =
+  match Text.wordsOf line with
+  | _ :: second :: _ -> Some second
+  | _ -> None
+
+// The first piece of a pair.
+firstOf : 'a * 'b -> 'a
+let firstOf pair =
+  match pair with
+  | (first, _) -> first
+
+// The second piece of a pair.
+secondOf : 'a * 'b -> 'b
+let secondOf pair =
+  match pair with
+  | (_, second) -> second
+
+// The index of the first `sep` in `text` at or after `i`, or -1 when there is
+// none.
+indexOfFrom : Int -> String -> String -> Int
+let indexOfFrom i sep text =
+  if i + String.length sep > String.length text then
+    -1
+  else if String.substring i (String.length sep) text = sep then i else indexOfFrom (i + 1) sep text
+
+// `text` split on its first `sep`, or `None` when there is none.
+splitAt : String -> String -> Option (String * String)
+let splitAt sep text =
+  let i = indexOfFrom 0 sep text
+  if i < 0 then None else Some (String.take i text, String.drop (i + String.length sep) text)
+
+// The text between the first pair of quotes of `line`, when there is one.
+quotedOf : String -> Option String
+let quotedOf line = afterQuote line |> Option.andThen beforeQuote
+
+afterQuote : String -> Option String
+let afterQuote text = Option.map secondOf (splitAt "\"" text)
+
+beforeQuote : String -> Option String
+let beforeQuote text = Option.map firstOf (splitAt "\"" text)
+
+// The color of a `#define NAME CLITERAL(Color){ r, g, b, a }` line.
+colorOf : String -> Option Model.Color
+let colorOf line =
+  let name = secondWordOf line
+  let comps = Option.andThen rgbaOf (insideBraces line)
+  Option.andThen (fun components ->
+    Option.map (fun cname -> { name = cname, value = components }) name) comps
+
+// The text between the first braces of `text`, when there is one.
+insideBraces : String -> Option String
+let insideBraces text = afterBrace text |> Option.andThen beforeBrace
+
+afterBrace : String -> Option String
+let afterBrace text = Option.map secondOf (splitAt "{" text)
+
+beforeBrace : String -> Option String
+let beforeBrace text = Option.map firstOf (splitAt "}" text)
+
+// The four comma-separated integers of a color body.
+rgbaOf : String -> Option Model.Rgba
+let rgbaOf inside =
+  Traverse.traverseOptionM Int.fromString (List.map String.trim (String.split "," inside)) |> Option.andThen fourOf
+
+// The Rgba of exactly four integers.
+fourOf : List Int -> Option Model.Rgba
+let fourOf values =
+  match values with
+  | r :: g :: b :: a :: [] -> Some { a = a, b = b, g = g, r = r }
+  | _ -> None
+
+// The callback name of a `typedef <type> (*<Name>)(...)` line.
+callbackOf : String -> Option Model.Callback
+let callbackOf line =
+  let name = Option.map String.trim (afterCallback line |> Option.andThen beforeCallbackParen)
+  if name = Some "" then None else Option.map (fun n -> { name = n }) name
+
+afterCallback : String -> Option String
+let afterCallback line = Option.map secondOf (splitAt "(*" line)
+
+beforeCallbackParen : String -> Option String
+let beforeCallbackParen text = Option.map firstOf (splitAt ")" text)
+
+// The alias of a `typedef <Type> <Alias>;` line, exactly three star-free words.
+aliasOf : String -> Option Model.Alias
+let aliasOf line =
+  let words = Text.wordsOf (dropSuffix ";" (String.trim line))
+  if List.length words = 3 && not (hasStar words) then
+    match words with
+    | _ :: target :: name :: [] -> Some { name = name, target = target }
+    | _ -> None
+  else
+    None
+
+// Whether any word of the list carries a `*`.
+hasStar : List String -> Bool
+let hasStar words = not (List.isEmpty (List.filter (fun word -> String.contains word "*") words))
+
+// One `RLAPI` declaration line, without its `RLAPI ` prefix.
+parseDecl : Int -> String -> Result Model.Decl Model.ParseError
+let parseDecl n text =
+  Results.mapError (fun message -> { line = n, message = message }) (declOf (String.trim text))
+
+// `<result type> <name>(<parameters>);`
+declOf : String -> Result Model.Decl String
+let declOf text =
+  match splitAt "(" text with
+  | Some pair -> declTail (firstOf pair) (secondOf pair)
+  | None -> Err ("a declaration needs '(': '" ++ text ++ "'")
+
+// The parameter list between `(` and `)`, and the `;` that must follow.
+declTail : String -> String -> Result Model.Decl String
+let declTail before after =
+  match splitAt ")" after with
+  | Some pair ->
+    let tail = String.trim (secondOf pair)
+    if tail = ";" then
+      Results.map2 makeDecl (declHead (String.trim before)) (paramsOf (String.trim (firstOf pair)))
+    else
+      Err ("a declaration ends with ');': '" ++ tail ++ "'")
+  | None -> Err ("a declaration needs ')': '" ++ after ++ "'")
+
+// The result type and the name before the `(`.
+declHead : String -> Result (Model.CType * String) String
+let declHead before =
+  match List.reverse (starWords before) with
+  | [] -> Err ("a declaration needs a result type and a name: '" ++ before ++ "'")
+  | only :: [] -> Err ("a declaration needs a result type and a name: '" ++ before ++ "'")
+  | nameToken :: typeRev ->
+    let name = arrayless nameToken
+    if isIdentifier name then
+      Results.map (fun ctype -> (ctype, name)) (typeOf (List.reverse typeRev))
+    else
+      Err ("a declaration needs a name: '" ++ before ++ "'")
+
+// The declaration from its result type with name, and its parameters.
+makeDecl : (Model.CType * String) -> (List Model.Param * Bool) -> Model.Decl
+let makeDecl head tail =
+  let (result, name) = head
+  let (params, variadic) = tail
+  { name = name, params = params, result = result, variadic = variadic }
+
+// The parameter list: empty or `void` is none, a `...` part is variadic, and
+// every other part is `<type> <name>`.
+paramsOf : String -> Result (List Model.Param * Bool) String
+let paramsOf paramsText =
+  if paramsText = "" || paramsText = "void" then
+    Ok ([], false)
+  else
+    paramsFrom (List.map String.trim (String.split "," paramsText)) [] false
+
+// One pass over the parameter parts, collecting them in reverse.
+paramsFrom : List String -> List Model.Param -> Bool -> Result (List Model.Param * Bool) String
+let paramsFrom parts acc variadic =
+  match parts with
+  | [] -> Ok (List.reverse acc, variadic)
+  | "..." :: rest -> paramsFrom rest acc true
+  | part :: rest ->
+    fieldFrom part |> Results.bind (fun field -> paramsFrom rest (field :: acc) variadic)
+
+// A field list `<type> <firstName>, <name>...;`.
+fieldsFrom : String -> Result (List Model.Field) String
+let fieldsFrom line =
+  let trimmed = String.trim line
+  if Text.endsWith ";" trimmed then
+    let body = String.trim (String.take (String.length trimmed - 1) trimmed)
+    namedFields (List.map String.trim (String.split "," body))
+  else
+    Err ("a field list ends with ';': '" ++ trimmed ++ "'")
+
+// The fields of a comma-separated list, the first part carrying the type.
+namedFields : List String -> Result (List Model.Field) String
+let namedFields parts =
+  match parts with
+  | [] -> Err "a field list needs a field"
+  | head :: rest ->
+    fieldFrom head |> Results.bind (fun field -> moreFields field.ctype rest [field])
+
+// The further names of a field list, all of one type, collected in reverse.
+moreFields : Model.CType -> List String -> List Model.Field -> Result (List Model.Field) String
+let moreFields ctype names acc =
+  match names with
+  | [] -> Ok (List.reverse acc)
+  | name :: rest ->
+    let bare = arrayless (String.trim name)
+    if isIdentifier bare then
+      moreFields ctype rest ({ ctype = ctype, name = bare } :: acc)
+    else
+      Err ("a field needs a name: '" ++ String.trim name ++ "'")
+
+// One `<type> <name>` part, also used for parameters.
+fieldFrom : String -> Result Model.Param String
+let fieldFrom part =
+  match List.reverse (starWords part) with
+  | [] -> Err ("a field needs a type and a name: '" ++ String.trim part ++ "'")
+  | only :: [] -> Err ("a field needs a type and a name: '" ++ String.trim part ++ "'")
+  | nameToken :: typeRev ->
+    let name = arrayless nameToken
+    if isIdentifier name then
+      Results.map (fun ctype -> { ctype = ctype, name = name }) (typeOf (List.reverse typeRev))
+    else
+      Err ("a field needs a name: '" ++ String.trim part ++ "'")
+
+// The type's words with each `*` as its own token.
+starWords : String -> List String
+let starWords text = starsFrom (String.split " " text)
+
+// The expanded tokens of a word list.
+starsFrom : List String -> List String
+let starsFrom tokens =
+  match tokens with
+  | [] -> []
+  | token :: rest -> List.append (starSplit token) (starsFrom rest)
+
+// One token expanded: each leading `*` becomes its own token.
+starSplit : String -> List String
+let starSplit token =
+  if token = "" then
+    []
+  else if Text.startsWith "*" token then "*" :: starSplit (String.drop 1 token) else [token]
+
+// A field name without its `[...]` array suffix.
+arrayless : String -> String
+let arrayless token =
+  match splitAt "[" token with
+  | Some pair -> firstOf pair
+  | None -> token
+
+/// The C type named by the tokens: each `*` adds a pointer layer, `const` on a
+/// pointer marks the outermost one read-only, and the remaining words name the
+/// base. No base words is an error.
+public typeOf : List String -> Result Model.CType String
+let typeOf tokens =
+  let base = String.join " " (List.filter (fun token -> token <> "*" && token <> "const") tokens)
+  if base = "" then
+    Err "a type needs base words"
+  else
+    let depth = starCount tokens
+    let readOnly = depth > 0 && containsWord "const" tokens
+    Ok (pointerOf depth readOnly (Model.Base (baseTypeOf base)))
+
+// The number of `*` tokens.
+starCount : List String -> Int
+let starCount tokens = List.foldl (fun acc token -> if token = "*" then acc + 1 else acc) 0 tokens
+
+// Whether the word is in the list.
+containsWord : String -> List String -> Bool
+let containsWord word words =
+  match words with
+  | [] -> false
+  | first :: rest -> first = word || containsWord word rest
+
+// `depth` pointer layers over `inner`; only the outermost takes `readOnly`.
+pointerOf : Int -> Bool -> Model.CType -> Model.CType
+let pointerOf depth readOnly inner =
+  if depth <= 0 then
+    inner
+  else
+    Model.Pointer { inner = pointerOf (depth - 1) false inner, readOnly = readOnly }
+
+// The base constructor for base words; anything else is `Named`.
+baseTypeOf : String -> Model.Base
+let baseTypeOf base =
+  if base = "void" then
+    Model.Void
+  else if base = "bool" then
+    Model.Bool
+  else if base = "int" then
+    Model.Int
+  else if base = "unsigned int" then
+    Model.UInt
+  else if base = "float" then
+    Model.Float
+  else if base = "double" then
+    Model.Double
+  else if base = "char" then
+    Model.Char
+  else if base = "unsigned char" then Model.UChar else Model.Named base
+
+// Whether `text` is a C identifier: letters, digits and `_`, not starting with
+// a digit.
+isIdentifier : String -> Bool
+let isIdentifier text = text <> "" && startsOk (String.take 1 text) && restOk (String.drop 1 text)
+
+// Whether a character may start an identifier.
+startsOk : String -> Bool
+let startsOk c = Text.isUpper c || Text.isLower c || c = "_"
+
+// Whether every character may continue an identifier.
+restOk : String -> Bool
+let restOk text =
+  if text = "" then
+    true
+  else
+    (startsOk (String.take 1 text) || Text.isDigit (String.take 1 text)) && restOk (String.drop 1 text)
+
+// One enum member line: `NAME = value` (with optional comma) or a bare `NAME`.
+memberFrom : Int -> String -> Int -> Result Model.Member Model.ParseError
+let memberFrom n text next =
+  let trimmed = String.trim (dropSuffix "," (String.trim text))
+  Results.mapError (fun message -> { line = n, message = message }) (readMember trimmed next)
+
+// The member of one member line, with the next implicit value.
+readMember : String -> Int -> Result Model.Member String
+let readMember text next =
+  match splitAt "=" text with
+  | Some pair -> valueMember (String.trim (firstOf pair)) (valueOf (String.trim (secondOf pair)))
+  | None -> valueMember text (Some next)
+
+// A value is decimal or hexadecimal; decimal wins, since a bare number in the
+// header is decimal and a hexadecimal literal carries its `0x`.
+valueOf : String -> Option Int
+let valueOf text =
+  match Int.fromString text with
+  | Some value -> Some value
+  | None -> Text.fromHex text
+
+// The member from its name and optional value.
+valueMember : String -> Option Int -> Result Model.Member String
+let valueMember name value =
+  if isIdentifier name then
+    Results.ofOption ("a member needs a readable value: '" ++ name ++ "'") value |> Results.map (fun v -> {
+      name = name,
+      value = v
+    })
+  else
+    Err ("a member needs a name: '" ++ name ++ "'")
+
+// Parse a snippet given as the lines of a header.
+parseOf : List String -> Result Model.Header (List Model.ParseError)
+let parseOf lines = parse (String.join "\n" lines)
+
+// The expected parse of a struct with several fields.
+structParsed : Result Model.Header (List Model.ParseError)
+let structParsed = Ok {
+  aliases = [],
+  callbacks = [],
+  colors = [],
+  decls = [],
+  enums = [],
+  structs = [
+    {
+      fields = [
+        { ctype = Model.Base Model.Float, name = "x" },
+        { ctype = Model.Base Model.Float, name = "y" },
+        {
+          ctype = Model.Pointer { inner = Model.Base Model.Void, readOnly = false },
+          name = "data"
+        },
+        {
+          ctype = Model.Pointer { inner = Model.Base (Model.Named "Rectangle"), readOnly = false },
+          name = "box"
+        }
+      ],
+      name = "Thing"
+    }
+  ],
+  version = ""
+}
+example: parseOf [
+  "typedef struct Thing {",
+  "  float x, y;",
+  "  void *data;",
+  "  Rectangle *box;",
+  "} Thing;"
+] = structParsed
+
+// The expected parse of an enum with implicit values.
+enumParsed : Result Model.Header (List Model.ParseError)
+let enumParsed = Ok {
+  aliases = [],
+  callbacks = [],
+  colors = [],
+  decls = [],
+  enums = [
+    {
+      members = [
+        { name = "ZERO", value = 0 },
+        { name = "ONE", value = 1 },
+        { name = "TWO", value = 2 },
+        { name = "THREE", value = 3 }
+      ],
+      name = "Count"
+    }
+  ],
+  structs = [],
+  version = ""
+}
+example: parseOf [
+  "typedef enum {",
+  "  ZERO = 0,",
+  "  ONE,",
+  "  TWO = 0x2,",
+  "  THREE",
+  "} Count;"
+] = enumParsed
+
+// The expected parse of the version and one color define.
+definesParsed : Result Model.Header (List Model.ParseError)
+let definesParsed = Ok {
+  aliases = [],
+  callbacks = [],
+  colors = [{ name = "RED", value = { a = 255, b = 55, g = 41, r = 230 } }],
+  decls = [],
+  enums = [],
+  structs = [],
+  version = "9.9"
+}
+example: parseOf [
+  "#define RAYLIB_VERSION  \"9.9\"",
+  "#define RED  CLITERAL(Color){ 230, 41, 55, 255 }   // Red"
+] = definesParsed
+
+// The expected parse of one alias and one callback typedef.
+typedefsParsed : Result Model.Header (List Model.ParseError)
+let typedefsParsed = Ok {
+  aliases = [{ name = "Thing2D", target = "Thing" }],
+  callbacks = [{ name = "LoadCallback" }],
+  colors = [],
+  decls = [],
+  enums = [],
+  structs = [],
+  version = ""
+}
+example: parseOf [
+  "typedef Thing Thing2D;",
+  "typedef char *(*LoadCallback)(const char *fileName);  // FileIO"
+] = typedefsParsed
+
+// The expected parse of five declaration shapes.
+declsParsed : Result Model.Header (List Model.ParseError)
+let declsParsed = Ok {
+  aliases = [],
+  callbacks = [],
+  colors = [],
+  decls = [
+    {
+      name = "InitThing",
+      params = [
+        { ctype = Model.Base Model.Int, name = "width" },
+        { ctype = Model.Base Model.Int, name = "height" },
+        { ctype = Model.Pointer { inner = Model.Base Model.Char, readOnly = true }, name = "title" }
+      ],
+      result = Model.Base Model.Void,
+      variadic = false
+    },
+    { name = "CloseThing", params = [], result = Model.Base Model.Void, variadic = false },
+    {
+      name = "LogThing",
+      params = [
+        { ctype = Model.Base Model.Int, name = "level" },
+        { ctype = Model.Pointer { inner = Model.Base Model.Char, readOnly = true }, name = "text" }
+      ],
+      result = Model.Base Model.Void,
+      variadic = true
+    },
+    {
+      name = "GetText",
+      params = [],
+      result = Model.Pointer { inner = Model.Base Model.Char, readOnly = true },
+      variadic = false
+    },
+    {
+      name = "Mipmaps",
+      params = [
+        {
+          ctype = Model.Pointer { inner = Model.Base (Model.Named "Thing2D"), readOnly = false },
+          name = "thing"
+        }
+      ],
+      result = Model.Base Model.Void,
+      variadic = false
+    }
+  ],
+  enums = [],
+  structs = [],
+  version = ""
+}
+example: parseOf [
+  "RLAPI void InitThing(int width, int height, const char *title);",
+  "RLAPI void CloseThing(void);",
+  "RLAPI void LogThing(int level, const char *text, ...);",
+  "RLAPI const char *GetText(void);",
+  "RLAPI void Mipmaps(Thing2D *thing);"
+] = declsParsed
+// A field line that is not a field is an error on its own line.
+example: parseOf [
+  "typedef struct Bad {",
+  "  float ;",
+  "} Bad;"
+] = Err [{ line = 2, message = "a field needs a type and a name: 'float'" }]
+// An enum body that never closes is an error on the line that opened it.
+example: parseOf [
+  "typedef enum {",
+  "  ONE = 1"
+] = Err [{ line = 1, message = "a body that opens here never closes" }]
+example: typeOf [
+  "const",
+  "char",
+  "*"
+] = Ok (Model.Pointer { inner = Model.Base Model.Char, readOnly = true })
+example: typeOf ["unsigned", "int"] = Ok (Model.Base Model.UInt)
+example: typeOf ["unsigned", "short"] = Ok (Model.Base (Model.Named "unsigned short"))
+example: typeOf ["const", "int"] = Ok (Model.Base Model.Int)
+example: typeOf [
+  "char",
+  "*",
+  "*"
+] = Ok (Model.Pointer {
+  inner = Model.Pointer { inner = Model.Base Model.Char, readOnly = false },
+  readOnly = false
+})
+example: typeOf [] = Err "a type needs base words"

@@ -1,12 +1,40 @@
 module Commands
 
-// Run one command against the host. This phase implements `help` and `version`
-// and reports `header` and `gen` as not implemented yet.
+import errorhandling.Results as Results
+
+// Run one command against the host. This phase implements `help`, `version`
+// and `header`, and reports `gen` as not implemented yet.
 /// Run one command. `Ok` carries the text to print, `Err` every problem found.
 public run : Host.Host 'e -> Cli.Command -> Result String (List String) / 'e
 let run host command =
   match command with
   | Cli.Help -> Ok Cli.usage
   | Cli.Version -> Ok "rltool 0.1.0"
-  | Cli.Header -> Err ["header is not implemented yet: it arrives with phase P3"]
+  | Cli.Header path ->
+    host.readFile path |> Results.mapError (fun message -> [
+      message
+    ]) |> Results.bind (fun text -> summarize path (Header.parse text))
   | Cli.Gen _ -> Err ["gen is not implemented yet: it arrives with phase P4"]
+
+// The summary of one parsed header: every parse error as `line <n>: <message>`,
+// the `no declaration` error, or the counts as the `Ok` text.
+summarize : String -> Result Model.Header (List Model.ParseError) -> Result String (List String)
+let summarize path parsed =
+  match parsed with
+  | Err errors -> Err (List.map showError errors)
+  | Ok header ->
+    if List.isEmpty header.decls then
+      Err ["no RLAPI declaration in " ++ path]
+    else
+      Ok (String.join "\n" [
+        "raylib.h " ++ header.version,
+        "functions " ++ Int.toString (List.length header.decls),
+        "structs " ++ Int.toString (List.length header.structs),
+        "enums " ++ Int.toString (List.length header.enums),
+        "callbacks " ++ Int.toString (List.length header.callbacks),
+        "colors " ++ Int.toString (List.length header.colors)
+      ])
+
+// One parse error as `line <n>: <message>`.
+showError : Model.ParseError -> String
+let showError problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message

@@ -1,0 +1,65 @@
+module Model
+
+// The pure data the header parser produces. Every list keeps the order of the
+// header.
+/// A scalar base type, `Named` for any type words the base set does not cover.
+public type Base =
+  | Bool
+  | Char
+  | Double
+  | Float
+  | Int
+  | Named String
+  | UChar
+  | UInt
+  | Void
+
+/// A C type: a base, or a pointer over another type; `readOnly` marks a
+/// `const`-qualified outermost pointer.
+public type CType =
+  | Base Base
+  | Pointer { inner : CType, readOnly : Bool }
+
+/// One parameter of a declaration.
+public type Param = { ctype : CType, name : String }
+
+/// One `RLAPI` declaration.
+public type Decl = { name : String, params : List Param, result : CType, variadic : Bool }
+
+/// One field of a struct.
+public type Field = { ctype : CType, name : String }
+
+/// One struct definition.
+public type Struct = { fields : List Field, name : String }
+
+/// One member of an enumeration, with its value.
+public type Member = { name : String, value : Int }
+
+/// One enumeration definition.
+public type Enum = { members : List Member, name : String }
+
+/// The four components of a color.
+public type Rgba = { a : Int, b : Int, g : Int, r : Int }
+
+/// One named color define.
+public type Color = { name : String, value : Rgba }
+
+/// One type alias define, `name` standing for `target`.
+public type Alias = { name : String, target : String }
+
+/// Everything the parser found in a header.
+public type Header = {
+  aliases : List Alias,
+  callbacks : List Callback,
+  colors : List Color,
+  decls : List Decl,
+  enums : List Enum,
+  structs : List Struct,
+  version : String
+}
+
+/// One callback typedef.
+public type Callback = { name : String }
+
+/// One problem found while parsing, at the 1-based line it was seen on.
+public type ParseError = { line : Int, message : String }

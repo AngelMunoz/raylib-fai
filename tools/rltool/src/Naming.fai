@@ -1,0 +1,140 @@
+module Naming
+
+// The name rules of SPEC 9.3: how a C identifier becomes a Fai or shim name.
+/// A C identifier splits into words: a word starts at the first character,
+/// before an upper-case letter that follows a lower-case letter or a digit,
+/// and before an upper-case letter that is followed by a lower-case one.
+/// Digits stay with their word.
+public words : String -> List String
+let words text = List.reverse (wordsFrom 0 text [] "")
+
+// One pass over `text` from `i`, carrying the finished words in reverse in
+// `acc` and the word being built in `current`.
+wordsFrom : Int -> String -> List String -> String -> List String
+let wordsFrom i text acc current =
+  if i >= String.length text then
+    pushWord acc current
+  else if startsAt i text then
+    wordsFrom (i + 1) text (pushWord acc current) (charAt i text)
+  else
+    wordsFrom (i + 1) text acc (current ++ charAt i text)
+
+// `acc` with the finished word `current`, when there is one.
+pushWord : List String -> String -> List String
+let pushWord acc current = if current = "" then acc else current :: acc
+
+// Whether a word starts at `i` in `text`.
+startsAt : Int -> String -> Bool
+let startsAt i text =
+  i = 0 || (isUpperAt i text && isLowerOrDigitAt (i - 1) text) || (isUpperAt i text && i + 1 < String.length text && isLowerAt (i + 1) text)
+
+isUpperAt : Int -> String -> Bool
+let isUpperAt i text = Text.isUpper (charAt i text)
+
+isLowerAt : Int -> String -> Bool
+let isLowerAt i text = Text.isLower (charAt i text)
+
+isLowerOrDigitAt : Int -> String -> Bool
+let isLowerOrDigitAt i text = Text.isLower (charAt i text) || Text.isDigit (charAt i text)
+
+// The one-character string at index `i`.
+charAt : Int -> String -> String
+let charAt i text = String.substring i 1 text
+example: words "DrawTextureNPatch" = ["Draw", "Texture", "N", "Patch"]
+example: words "GetFPS" = ["Get", "FPS"]
+example: words "GetTouchPointId" = ["Get", "Touch", "Point", "Id"]
+example: words "LoadUTF8" = ["Load", "UTF8"]
+example: words "posX" = ["pos", "X"]
+forall text: String.join "" (words text) = text
+
+/// The words of `text` in lower case joined by `_`.
+public snake : String -> String
+let snake text = String.join "_" (List.map String.toLower (words text))
+example: snake "GetFPS" = "get_fps"
+example: snake "DrawTextureNPatch" = "draw_texture_n_patch"
+example: snake "GetTouchPointId" = "get_touch_point_id"
+example: snake "OpenURL" = "open_url"
+
+/// The first word of `text` in lower case, every other word capitalized
+/// (first letter upper-case, the rest lower-case).
+public lowerCamel : String -> String
+let lowerCamel text = joinedFrom true (words text)
+
+// The words, the first lower-cased or every one `title`d, concatenated.
+joinedFrom : Bool -> List String -> String
+let joinedFrom first parts =
+  match parts with
+  | [] -> ""
+  | part :: rest ->
+    let piece = if first then String.toLower part else title part
+    piece ++ joinedFrom false rest
+example: lowerCamel "GetFPS" = "getFps"
+example: lowerCamel "OpenURL" = "openUrl"
+example: lowerCamel "GetTouchPointId" = "getTouchPointId"
+example: lowerCamel "DrawTextureNPatch" = "drawTextureNPatch"
+example: lowerCamel "DrawTextCodepoints" = "drawTextCodepoints"
+example: lowerCamel "SetTargetFPS" = "setTargetFps"
+example: lowerCamel "LoadUTF8" = "loadUtf8"
+example: lowerCamel "posX" = "posX"
+example: lowerCamel "fontSize" = "fontSize"
+forall text: lowerCamel (lowerCamel text) = lowerCamel text
+
+/// The first character of `text` upper-case and the rest lower-case;
+/// `""` stays `""`.
+public title : String -> String
+let title text =
+  if text = "" then
+    ""
+  else
+    String.toUpper (String.take 1 text) ++ String.toLower (String.drop 1 text)
+example: title "LEFT" = "Left"
+example: title "4X" = "4x"
+
+/// `text` split on `_`, each part `title`, concatenated.
+public upperCamelSnake : String -> String
+let upperCamelSnake text = String.join "" (List.map title (String.split "_" text))
+example: upperCamelSnake "LEFT_SHIFT" = "LeftShift"
+example: upperCamelSnake "KP_0" = "Kp0"
+example: upperCamelSnake "LEFT" = "Left"
+
+/// `text` split on `_`, the first part in lower case, the others `title`,
+/// concatenated.
+public lowerCamelSnake : String -> String
+let lowerCamelSnake text = joinedFrom true (String.split "_" text)
+example: lowerCamelSnake "WINDOW_RESIZABLE" = "windowResizable"
+example: lowerCamelSnake "MSAA_4X_HINT" = "msaa4xHint"
+example: lowerCamelSnake "WINDOW_MOUSE_PASSTHROUGH" = "windowMousePassthrough"
+
+/// The longest prefix every string starts with, cut back to end at the last
+/// `_` in it; `""` when there is none, when the list is empty, or when the
+/// prefix holds no `_`.
+public commonPrefix : List String -> String
+let commonPrefix names =
+  match names with
+  | [] -> ""
+  | first :: rest -> cutAtUnderscore (List.foldl commonWith first rest)
+
+// The common prefix of the prefix so far and one more string.
+commonWith : String -> String -> String
+let commonWith prefix other = commonAt 0 prefix other
+
+// The common prefix of `a` and `b` from index `i` on.
+commonAt : Int -> String -> String -> String
+let commonAt i a b =
+  if i >= String.length a || i >= String.length b then
+    String.take i a
+  else if charAt i a = charAt i b then commonAt (i + 1) a b else String.take i a
+
+// The prefix cut back to end at its last `_`; `""` when it holds none.
+cutAtUnderscore : String -> String
+let cutAtUnderscore prefix = String.take (lastUnderscoreAt prefix (String.length prefix - 1)) prefix
+
+// The index just past the last `_` at or before `i`, or `0` when there is none.
+lastUnderscoreAt : String -> Int -> Int
+let lastUnderscoreAt prefix i =
+  if i < 0 then 0 else if charAt i prefix = "_" then i + 1 else lastUnderscoreAt prefix (i - 1)
+example: commonPrefix ["KEY_NULL", "KEY_A", "KEY_KP_0"] = "KEY_"
+example: commonPrefix ["MOUSE_BUTTON_LEFT", "MOUSE_BUTTON_RIGHT"] = "MOUSE_BUTTON_"
+example: commonPrefix ["GAMEPAD_BUTTON_UNKNOWN", "GAMEPAD_BUTTON_LEFT_FACE_UP"] = "GAMEPAD_BUTTON_"
+example: commonPrefix ["ABC"] = ""
+example: commonPrefix [] = ""
