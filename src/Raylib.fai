@@ -20,6 +20,7 @@ public interface Graphics =
   checkCollisionCircleLine : Vector2.Vector2 -> Float -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
   checkCollisionCircleRec : Vector2.Vector2 -> Float -> Rectangle.Rectangle -> Bool / { Graphics }
   checkCollisionCircles : Vector2.Vector2 -> Float -> Vector2.Vector2 -> Float -> Bool / { Graphics }
+  checkCollisionLines : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Shapes.LineCrossing / { Graphics }
   checkCollisionPointCircle : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Bool / { Graphics }
   checkCollisionPointLine : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Int -> Bool / { Graphics }
   checkCollisionPointRec : Vector2.Vector2 -> Rectangle.Rectangle -> Bool / { Graphics }
@@ -96,6 +97,7 @@ public interface Graphics =
   endMode2D : Unit -> Unit / { Graphics }
   endScissorMode : Unit -> Unit / { Graphics }
   endTextureMode : Unit -> Unit / { Graphics }
+  exportFontAsCode : Font.Font -> String -> Bool / { Graphics }
   exportImage : Image.Image -> String -> Bool / { Graphics }
   exportImageAsCode : Image.Image -> String -> Bool / { Graphics }
   genImageColor : Int -> Int -> Color.Color -> Image.Image / { Graphics }
@@ -104,6 +106,7 @@ public interface Graphics =
   getClipboardImage : Unit -> Image.Image / { Graphics }
   getClipboardText : Unit -> String / { Graphics }
   getCollisionRec : Rectangle.Rectangle -> Rectangle.Rectangle -> Rectangle.Rectangle / { Graphics }
+  getCurrentMonitor : Unit -> Int / { Graphics }
   getFontDefault : Unit -> Font.Font / { Graphics }
   getFps : Unit -> Int / { Graphics }
   getFrameTime : Unit -> Float / { Graphics }
@@ -111,12 +114,26 @@ public interface Graphics =
   getGamepadAxisMovement : Int -> GamepadAxis.GamepadAxis -> Float / { Graphics }
   getGamepadButtonPressed : Unit -> Option GamepadButton.GamepadButton / { Graphics }
   getGamepadName : Int -> String / { Graphics }
+  getGestureDetected : Unit -> Option Gesture.Flags / { Graphics }
+  getGestureDragAngle : Unit -> Float / { Graphics }
+  getGestureDragVector : Unit -> Vector2.Vector2 / { Graphics }
+  getGestureHoldDuration : Unit -> Float / { Graphics }
+  getGesturePinchAngle : Unit -> Float / { Graphics }
+  getGesturePinchVector : Unit -> Vector2.Vector2 / { Graphics }
   getGlyphAtlasRec : Font.Font -> Int -> Rectangle.Rectangle / { Graphics }
   getGlyphIndex : Font.Font -> Int -> Int / { Graphics }
+  getGlyphInfo : Font.Font -> Int -> GlyphInfo.GlyphInfo / { Graphics }
+  getImageColor : Image.Image -> Int -> Int -> Color.Color / { Graphics }
   getKeyName : Key.Key -> String / { Graphics }
   getKeyPressed : Unit -> Option Key.Key / { Graphics }
+  getMonitorCount : Unit -> Int / { Graphics }
+  getMonitorHeight : Int -> Int / { Graphics }
   getMonitorName : Int -> String / { Graphics }
+  getMonitorPhysicalHeight : Int -> Int / { Graphics }
+  getMonitorPhysicalWidth : Int -> Int / { Graphics }
   getMonitorPosition : Int -> Vector2.Vector2 / { Graphics }
+  getMonitorRefreshRate : Int -> Int / { Graphics }
+  getMonitorWidth : Int -> Int / { Graphics }
   getMouseDelta : Unit -> Vector2.Vector2 / { Graphics }
   getMousePosition : Unit -> Vector2.Vector2 / { Graphics }
   getMouseWheelMove : Unit -> Float / { Graphics }
@@ -130,6 +147,8 @@ public interface Graphics =
   getScreenHeight : Unit -> Int / { Graphics }
   getScreenToWorld2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Graphics }
   getScreenWidth : Unit -> Int / { Graphics }
+  getShapesTexture : Unit -> Texture.Texture / { Graphics }
+  getShapesTextureRectangle : Unit -> Rectangle.Rectangle / { Graphics }
   getSplinePointBasis : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
   getSplinePointBezierCubic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
   getSplinePointBezierQuadratic : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
@@ -154,6 +173,7 @@ public interface Graphics =
   isGamepadButtonPressed : Int -> GamepadButton.GamepadButton -> Bool / { Graphics }
   isGamepadButtonReleased : Int -> GamepadButton.GamepadButton -> Bool / { Graphics }
   isGamepadButtonUp : Int -> GamepadButton.GamepadButton -> Bool / { Graphics }
+  isGestureDetected : Gesture.Flags -> Bool / { Graphics }
   isImageValid : Image.Image -> Bool / { Graphics }
   isKeyDown : Key.Key -> Bool / { Graphics }
   isKeyPressed : Key.Key -> Bool / { Graphics }
@@ -178,6 +198,7 @@ public interface Graphics =
   loadFontEx : String -> Int -> Font.Font / { Graphics }
   loadFontFromImage : Image.Image -> Color.Color -> Int -> Font.Font / { Graphics }
   loadImage : String -> Image.Image / { Graphics }
+  loadImageAnim : String -> Textures.ImageAnim / { Graphics }
   loadImageFromScreen : Unit -> Image.Image / { Graphics }
   loadImageFromTexture : Texture.Texture -> Image.Image / { Graphics }
   loadImageRaw : String -> Int -> Int -> PixelFormat.PixelFormat -> Int -> Image.Image / { Graphics }
@@ -197,11 +218,13 @@ public interface Graphics =
   setExitKey : Key.Key -> Unit / { Graphics }
   setGamepadMappings : String -> Int / { Graphics }
   setGamepadVibration : Int -> Float -> Float -> Float -> Unit / { Graphics }
+  setGesturesEnabled : Gesture.Flags -> Unit / { Graphics }
   setMouseCursor : MouseCursor.MouseCursor -> Unit / { Graphics }
   setMouseOffset : Int -> Int -> Unit / { Graphics }
   setMousePosition : Int -> Int -> Unit / { Graphics }
   setMouseScale : Float -> Float -> Unit / { Graphics }
   setRandomSeed : Int -> Unit / { Graphics }
+  setShapesTexture : Texture.Texture -> Rectangle.Rectangle -> Unit / { Graphics }
   setTargetFps : Int -> Unit / { Graphics }
   setTextLineSpacing : Int -> Unit / { Graphics }
   setTextureFilter : Texture.Texture -> TextureFilter.TextureFilter -> Unit / { Graphics }
@@ -240,6 +263,7 @@ let native = { Graphics with
   checkCollisionCircleLine center radius p1 p2 = Shapes.checkCollisionCircleLine center radius p1 p2,
   checkCollisionCircleRec center radius rec = Shapes.checkCollisionCircleRec center radius rec,
   checkCollisionCircles center1 radius1 center2 radius2 = Shapes.checkCollisionCircles center1 radius1 center2 radius2,
+  checkCollisionLines startPos1 endPos1 startPos2 endPos2 = Shapes.checkCollisionLines startPos1 endPos1 startPos2 endPos2,
   checkCollisionPointCircle point center radius = Shapes.checkCollisionPointCircle point center radius,
   checkCollisionPointLine point p1 p2 threshold = Shapes.checkCollisionPointLine point p1 p2 threshold,
   checkCollisionPointRec point rec = Shapes.checkCollisionPointRec point rec,
@@ -316,6 +340,7 @@ let native = { Graphics with
   endMode2D u = Drawing.endMode2D u,
   endScissorMode u = Drawing.endScissorMode u,
   endTextureMode u = Drawing.endTextureMode u,
+  exportFontAsCode font fileName = Text.exportFontAsCode font fileName,
   exportImage image fileName = Textures.exportImage image fileName,
   exportImageAsCode image fileName = Textures.exportImageAsCode image fileName,
   genImageColor width height color = Textures.genImageColor width height color,
@@ -324,6 +349,7 @@ let native = { Graphics with
   getClipboardImage u = Textures.getClipboardImage u,
   getClipboardText u = Window.getClipboardText u,
   getCollisionRec rec1 rec2 = Shapes.getCollisionRec rec1 rec2,
+  getCurrentMonitor u = Window.getCurrentMonitor u,
   getFontDefault u = Text.getFontDefault u,
   getFps u = Timing.getFps u,
   getFrameTime u = Timing.getFrameTime u,
@@ -331,12 +357,26 @@ let native = { Graphics with
   getGamepadAxisMovement gamepad axis = Input.getGamepadAxisMovement gamepad axis,
   getGamepadButtonPressed u = Input.getGamepadButtonPressed u,
   getGamepadName gamepad = Input.getGamepadName gamepad,
+  getGestureDetected u = Input.getGestureDetected u,
+  getGestureDragAngle u = Input.getGestureDragAngle u,
+  getGestureDragVector u = Input.getGestureDragVector u,
+  getGestureHoldDuration u = Input.getGestureHoldDuration u,
+  getGesturePinchAngle u = Input.getGesturePinchAngle u,
+  getGesturePinchVector u = Input.getGesturePinchVector u,
   getGlyphAtlasRec font codepoint = Text.getGlyphAtlasRec font codepoint,
   getGlyphIndex font codepoint = Text.getGlyphIndex font codepoint,
+  getGlyphInfo font codepoint = Text.getGlyphInfo font codepoint,
+  getImageColor image x y = Textures.getImageColor image x y,
   getKeyName key = Input.getKeyName key,
   getKeyPressed u = Input.getKeyPressed u,
+  getMonitorCount u = Window.getMonitorCount u,
+  getMonitorHeight monitor = Window.getMonitorHeight monitor,
   getMonitorName monitor = Window.getMonitorName monitor,
+  getMonitorPhysicalHeight monitor = Window.getMonitorPhysicalHeight monitor,
+  getMonitorPhysicalWidth monitor = Window.getMonitorPhysicalWidth monitor,
   getMonitorPosition monitor = Window.getMonitorPosition monitor,
+  getMonitorRefreshRate monitor = Window.getMonitorRefreshRate monitor,
+  getMonitorWidth monitor = Window.getMonitorWidth monitor,
   getMouseDelta u = Input.getMouseDelta u,
   getMousePosition u = Input.getMousePosition u,
   getMouseWheelMove u = Input.getMouseWheelMove u,
@@ -350,6 +390,8 @@ let native = { Graphics with
   getScreenHeight u = Window.getScreenHeight u,
   getScreenToWorld2D position camera = Drawing.getScreenToWorld2D position camera,
   getScreenWidth u = Window.getScreenWidth u,
+  getShapesTexture u = Shapes.getShapesTexture u,
+  getShapesTextureRectangle u = Shapes.getShapesTextureRectangle u,
   getSplinePointBasis p1 p2 p3 p4 t = Shapes.getSplinePointBasis p1 p2 p3 p4 t,
   getSplinePointBezierCubic p1 c2 c3 p4 t = Shapes.getSplinePointBezierCubic p1 c2 c3 p4 t,
   getSplinePointBezierQuadratic p1 c2 p3 t = Shapes.getSplinePointBezierQuadratic p1 c2 p3 t,
@@ -374,6 +416,7 @@ let native = { Graphics with
   isGamepadButtonPressed gamepad button = Input.isGamepadButtonPressed gamepad button,
   isGamepadButtonReleased gamepad button = Input.isGamepadButtonReleased gamepad button,
   isGamepadButtonUp gamepad button = Input.isGamepadButtonUp gamepad button,
+  isGestureDetected gesture = Input.isGestureDetected gesture,
   isImageValid image = Textures.isImageValid image,
   isKeyDown key = Input.isKeyDown key,
   isKeyPressed key = Input.isKeyPressed key,
@@ -398,6 +441,7 @@ let native = { Graphics with
   loadFontEx fileName fontSize = Text.loadFontEx fileName fontSize,
   loadFontFromImage image key firstChar = Text.loadFontFromImage image key firstChar,
   loadImage fileName = Textures.loadImage fileName,
+  loadImageAnim fileName = Textures.loadImageAnim fileName,
   loadImageFromScreen u = Textures.loadImageFromScreen u,
   loadImageFromTexture texture = Textures.loadImageFromTexture texture,
   loadImageRaw fileName width height format headerSize = Textures.loadImageRaw fileName width height format headerSize,
@@ -417,11 +461,13 @@ let native = { Graphics with
   setExitKey key = Input.setExitKey key,
   setGamepadMappings mappings = Input.setGamepadMappings mappings,
   setGamepadVibration gamepad leftMotor rightMotor duration = Input.setGamepadVibration gamepad leftMotor rightMotor duration,
+  setGesturesEnabled flags = Input.setGesturesEnabled flags,
   setMouseCursor cursor = Input.setMouseCursor cursor,
   setMouseOffset offsetX offsetY = Input.setMouseOffset offsetX offsetY,
   setMousePosition x y = Input.setMousePosition x y,
   setMouseScale scaleX scaleY = Input.setMouseScale scaleX scaleY,
   setRandomSeed seed = Timing.setRandomSeed seed,
+  setShapesTexture texture rec = Shapes.setShapesTexture texture rec,
   setTargetFps fps = Timing.setTargetFps fps,
   setTextLineSpacing spacing = Text.setTextLineSpacing spacing,
   setTextureFilter texture filter = Textures.setTextureFilter texture filter,

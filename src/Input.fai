@@ -288,3 +288,57 @@ foreign "fai_rl_is_cursor_on_screen" isCursorOnScreenRaw : Unit -> Bool / { Rayl
 /// raylib's `IsCursorOnScreen`: Check if cursor is on the screen.
 internal isCursorOnScreen : Unit -> Bool / { Raylib.Graphics }
 let isCursorOnScreen u = isCursorOnScreenRaw u
+
+foreign "fai_rl_set_gestures_enabled" setGesturesEnabledRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetGesturesEnabled`: Enable a set of gestures using flags.
+internal setGesturesEnabled : Gesture.Flags -> Unit / { Raylib.Graphics }
+let setGesturesEnabled flags = setGesturesEnabledRaw (Gesture.toInt flags)
+
+foreign "fai_rl_is_gesture_detected" isGestureDetectedRaw : Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsGestureDetected`: Check if gesture has been detected.
+internal isGestureDetected : Gesture.Flags -> Bool / { Raylib.Graphics }
+let isGestureDetected gesture = isGestureDetectedRaw (Gesture.toInt gesture)
+
+foreign "fai_rl_get_gesture_detected" getGestureDetectedRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetGestureDetected`: Get latest detected gesture.
+internal getGestureDetected : Unit -> Option Gesture.Flags / { Raylib.Graphics }
+let getGestureDetected u =
+  let raw = getGestureDetectedRaw u
+  if raw = 0 then None else Some (Gesture.fromInt raw)
+
+foreign "fai_rl_get_gesture_hold_duration" getGestureHoldDurationRaw : Unit -> Float / { Raylib.Graphics }
+
+/// raylib's `GetGestureHoldDuration`: Get gesture hold time in seconds.
+internal getGestureHoldDuration : Unit -> Float / { Raylib.Graphics }
+let getGestureHoldDuration u = getGestureHoldDurationRaw u
+
+foreign "fai_rl_get_gesture_drag_vector" getGestureDragVectorRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetGestureDragVector`: Get gesture drag vector.
+internal getGestureDragVector : Unit -> Vector2.Vector2 / { Raylib.Graphics }
+let getGestureDragVector u =
+  let _ = getGestureDragVectorRaw u
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_gesture_drag_angle" getGestureDragAngleRaw : Unit -> Float / { Raylib.Graphics }
+
+/// raylib's `GetGestureDragAngle`: Get gesture drag angle.
+internal getGestureDragAngle : Unit -> Float / { Raylib.Graphics }
+let getGestureDragAngle u = getGestureDragAngleRaw u
+
+foreign "fai_rl_get_gesture_pinch_vector" getGesturePinchVectorRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetGesturePinchVector`: Get gesture pinch delta.
+internal getGesturePinchVector : Unit -> Vector2.Vector2 / { Raylib.Graphics }
+let getGesturePinchVector u =
+  let _ = getGesturePinchVectorRaw u
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_gesture_pinch_angle" getGesturePinchAngleRaw : Unit -> Float / { Raylib.Graphics }
+
+/// raylib's `GetGesturePinchAngle`: Get gesture pinch angle.
+internal getGesturePinchAngle : Unit -> Float / { Raylib.Graphics }
+let getGesturePinchAngle u = getGesturePinchAngleRaw u

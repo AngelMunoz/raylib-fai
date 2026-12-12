@@ -53,7 +53,7 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 216 entries, in file order.
+// The committed allowlist's 239 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
@@ -98,6 +98,13 @@ let expectedCommitted = [
   "DisableEventWaiting window",
   "SetConfigFlags window",
   "OpenURL window",
+  "GetMonitorCount window",
+  "GetCurrentMonitor window",
+  "GetMonitorWidth window",
+  "GetMonitorHeight window",
+  "GetMonitorPhysicalWidth window",
+  "GetMonitorPhysicalHeight window",
+  "GetMonitorRefreshRate window",
   "BeginDrawing drawing",
   "EndDrawing drawing",
   "ClearBackground drawing",
@@ -165,6 +172,14 @@ let expectedCommitted = [
   "EnableCursor input",
   "DisableCursor input",
   "IsCursorOnScreen input",
+  "SetGesturesEnabled input",
+  "IsGestureDetected input",
+  "GetGestureDetected input",
+  "GetGestureHoldDuration input",
+  "GetGestureDragVector input",
+  "GetGestureDragAngle input",
+  "GetGesturePinchVector input",
+  "GetGesturePinchAngle input",
   "DrawRectangle shapes",
   "DrawPixel shapes",
   "DrawPixelV shapes",
@@ -227,6 +242,10 @@ let expectedCommitted = [
   "CheckCollisionPointTriangle shapes",
   "CheckCollisionPointLine shapes",
   "GetCollisionRec shapes",
+  "SetShapesTexture shapes",
+  "GetShapesTexture shapes",
+  "GetShapesTextureRectangle shapes",
+  "CheckCollisionLines shapes",
   "DrawText text",
   "GetFontDefault text",
   "LoadFont text",
@@ -243,6 +262,8 @@ let expectedCommitted = [
   "MeasureTextEx text",
   "GetGlyphIndex text",
   "GetGlyphAtlasRec text",
+  "ExportFontAsCode text",
+  "GetGlyphInfo text",
   "GenImageColor textures",
   "IsImageValid textures",
   "UnloadImage textures",
@@ -271,10 +292,12 @@ let expectedCommitted = [
   "DrawTexturePro textures",
   "DrawTextureNPatch textures",
   "GetPixelDataSize textures",
-  "TakeScreenshot textures"
+  "TakeScreenshot textures",
+  "LoadImageAnim textures",
+  "GetImageColor textures"
 ]
 
-// The committed overrides' thirty-two directives, in order.
+// The committed overrides' 37 directives, in order.
 expectedOverrides : List String
 let expectedOverrides = [
   "param IsKeyPressed key KeyboardKey",
@@ -308,7 +331,12 @@ let expectedOverrides = [
   "param IsMouseButtonReleased button MouseButton",
   "param IsMouseButtonUp button MouseButton",
   "param SetMouseCursor cursor MouseCursor",
-  "drop LoadFontEx codepoints codepointCount"
+  "drop LoadFontEx codepoints codepointCount",
+  "param SetGesturesEnabled flags Gesture",
+  "param IsGestureDetected gesture Gesture",
+  "result GetGestureDetected Option Gesture",
+  "result LoadImageAnim Record ImageAnim",
+  "result CheckCollisionLines Record LineCrossing"
 ]
 
 let case001 ctx =
@@ -378,6 +406,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the five directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 216 entries in order" case004,
-  Test.test "the committed overrides parse to their thirty-two directives in order" case005
+  Test.test "the committed allowlist parses to its 239 entries in order" case004,
+  Test.test "the committed overrides parse to their 37 directives in order" case005
 ]

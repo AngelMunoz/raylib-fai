@@ -47,6 +47,13 @@ DisableEventWaiting
 SetConfigFlags
 OpenURL
 
+GetMonitorCount
+GetCurrentMonitor
+GetMonitorWidth
+GetMonitorHeight
+GetMonitorPhysicalWidth
+GetMonitorPhysicalHeight
+GetMonitorRefreshRate
 [drawing]
 BeginDrawing
 EndDrawing
@@ -120,6 +127,14 @@ EnableCursor
 DisableCursor
 IsCursorOnScreen
 
+SetGesturesEnabled
+IsGestureDetected
+GetGestureDetected
+GetGestureHoldDuration
+GetGestureDragVector
+GetGestureDragAngle
+GetGesturePinchVector
+GetGesturePinchAngle
 [shapes]
 DrawRectangle
 DrawPixel
@@ -184,6 +199,10 @@ CheckCollisionPointTriangle
 CheckCollisionPointLine
 GetCollisionRec
 
+SetShapesTexture
+GetShapesTexture
+GetShapesTextureRectangle
+CheckCollisionLines
 [text]
 DrawText
 GetFontDefault
@@ -202,6 +221,8 @@ MeasureTextEx
 GetGlyphIndex
 GetGlyphAtlasRec
 
+ExportFontAsCode
+GetGlyphInfo
 [textures]
 GenImageColor
 IsImageValid
@@ -232,3 +253,5 @@ DrawTexturePro
 DrawTextureNPatch
 GetPixelDataSize
 TakeScreenshot
+LoadImageAnim
+GetImageColor

@@ -17,6 +17,10 @@ let frameLimit = 60
 // The font the text checks load, from the repository root.
 let fontFile = "examples/resources/anonymous_pro_bold.ttf"
 
+// The two-frame animated GIF the image checks load, from the repository root:
+// two 1x1 frames, a red one then a blue one.
+let animFile = "examples/resources/two_frames.gif"
+
 // One named check.
 type Check = { label : String, ok : Bool }
 
@@ -85,6 +89,28 @@ let windowScene r =
     passed "restoreWindow leaves the window maximized no longer" (not restored)
   ]
 
+// The monitor calls, and their checks: what holds wherever the window opens.
+monitorScene : AppRuntime -> List Check / { Raylib.Graphics }
+let monitorScene r =
+  let count = r.raylib.getMonitorCount ()
+  let current = r.raylib.getCurrentMonitor ()
+  let position = r.raylib.getMonitorPosition 0
+  let width = r.raylib.getMonitorWidth current
+  let height = r.raylib.getMonitorHeight current
+  let physicalWidth = r.raylib.getMonitorPhysicalWidth current
+  let physicalHeight = r.raylib.getMonitorPhysicalHeight current
+  let rate = r.raylib.getMonitorRefreshRate current
+  let name = r.raylib.getMonitorName current
+  [
+    passed "getMonitorCount counts one monitor at least" (count >= 1),
+    passed "getCurrentMonitor is one of them" (current >= 0 && current < count),
+    passed "getMonitorPosition of the first monitor is the origin" (position.x = 0.0 && position.y = 0.0),
+    passed "getMonitorWidth and getMonitorHeight are positive" (width > 0 && height > 0),
+    passed "getMonitorPhysicalWidth and getMonitorPhysicalHeight are positive" (physicalWidth > 0 && physicalHeight > 0),
+    passed "getMonitorRefreshRate is positive" (rate > 0),
+    passed "getMonitorName is not empty" (String.length name > 0)
+  ]
+
 // The timing calls, and their checks.
 timingScene : AppRuntime -> List Check / { Raylib.Graphics }
 let timingScene r =
@@ -113,6 +139,9 @@ let textureScene r =
   let coded = r.raylib.exportImageAsCode made "gallery-export.h"
   let _ = write r "gallery-raw.raw" (String.padStart 64 "A" "")
   let raw = r.raylib.loadImageRaw "gallery-raw.raw" 4 4 PixelFormat.UncompressedR8g8b8a8 0
+  let anim = r.raylib.loadImageAnim animFile
+  let pixel = r.raylib.getImageColor made 3 5
+  let firstFrame = r.raylib.getImageColor anim.image 0 0
   let loaded = r.raylib.loadImage "gallery-export.png"
   let texture = r.raylib.loadTexture "gallery-export.png"
   let back = r.raylib.loadImageFromTexture texture
@@ -133,10 +162,15 @@ let textureScene r =
   let _ = r.raylib.unloadImage back
   let _ = r.raylib.unloadImage loaded
   let _ = r.raylib.unloadImage raw
+  let _ = unloadIf r anim.image
   let _ = r.raylib.unloadImage made
   [
     passed "exportImage writes its file" (exported && present r "gallery-export.png"),
     passed "exportImageAsCode writes its file" (coded && present r "gallery-export.h"),
+    passed "loadImageAnim counts the frames of a two-frame GIF" (anim.frames = 2),
+    passed "loadImageAnim gives the size of one frame" (Image.isValid anim.image && anim.image.width = 1 && anim.image.height = 1 && anim.image.mipmaps = 1),
+    passed "getImageColor reads the first frame's pixel" (Color.rgba firstFrame = 0xFF0000FF),
+    passed "getImageColor reads a pixel of a generated image" (Color.isEqual pixel Color.red),
     passed "loadImageRaw reads 4x4" (Image.isValid raw && raw.width = 4 && raw.height = 4),
     passed "loadImage reads back the 8x8 export" (Image.isValid loaded && loaded.width = 8 && loaded.height = 8),
     passed "loadTexture loads the 8x8 export" (Texture.isValid texture && texture.width = 8 && texture.height = 8),
@@ -216,8 +250,46 @@ let inputScene r =
     passed "showCursor makes isCursorHidden false" (not shown)
   ]
 
+// The gesture calls without a touch, and their checks: raylib reports no
+// gesture, which `isGestureDetected` answers for `none` alone.
+gestureScene : AppRuntime -> List Check / { Raylib.Graphics }
+let gestureScene r =
+  let detected = r.raylib.getGestureDetected ()
+  let noneDetected = r.raylib.isGestureDetected Gesture.none
+  let tapDetected = r.raylib.isGestureDetected Gesture.tap
+  let hold = r.raylib.getGestureHoldDuration ()
+  let drag = r.raylib.getGestureDragVector ()
+  let dragAngle = r.raylib.getGestureDragAngle ()
+  let pinch = r.raylib.getGesturePinchVector ()
+  let pinchAngle = r.raylib.getGesturePinchAngle ()
+  let _ = r.raylib.setGesturesEnabled Gesture.tap
+  let tapOnly = r.raylib.getGestureDetected ()
+  let _ =
+    r.raylib.setGesturesEnabled (Gesture.all [
+      Gesture.tap,
+      Gesture.doubleTap,
+      Gesture.hold,
+      Gesture.drag,
+      Gesture.swipeRight,
+      Gesture.swipeLeft,
+      Gesture.swipeUp,
+      Gesture.swipeDown,
+      Gesture.pinchIn,
+      Gesture.pinchOut
+    ])
+  [
+    passed "getGestureDetected is none without a touch" (detected = None),
+    passed "isGestureDetected is true for none and false for tap" (noneDetected && not tapDetected),
+    passed "getGestureHoldDuration is zero" (hold = 0.0),
+    passed "getGestureDragVector is the zero vector" (drag.x = 0.0 && drag.y = 0.0),
+    passed "getGestureDragAngle is zero" (dragAngle = 0.0),
+    passed "getGesturePinchVector is the zero vector" (pinch.x = 0.0 && pinch.y = 0.0),
+    passed "getGesturePinchAngle is zero" (pinchAngle = 0.0),
+    passed "setGesturesEnabled leaves no gesture detected" (tapOnly = None)
+  ]
+
 // The text calls, and their checks.
-textScene : AppRuntime -> List Check / { Raylib.Graphics }
+textScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
 let textScene r =
   let default = r.raylib.getFontDefault ()
   let font = r.raylib.loadFont fontFile
@@ -232,6 +304,9 @@ let textScene r =
   let size = r.raylib.measureTextEx font "Hello" 32.0 2.0
   let index = r.raylib.getGlyphIndex font 65
   let atlas = r.raylib.getGlyphAtlasRec font 65
+  let glyph = r.raylib.getGlyphInfo font 65
+  let missing = r.raylib.getGlyphInfo font 9786
+  let exported = r.raylib.exportFontAsCode font "gallery-font.h"
   let _ = r.raylib.unloadFont squares
   let _ = r.raylib.unloadFont big
   let _ = r.raylib.unloadFont font
@@ -245,7 +320,11 @@ let textScene r =
     passed "measureText gives the default font's width" (width = 48),
     passed "measureTextEx gives the font's size for Hello" (Float.toInt size.x = 93 && Float.toInt size.y = 32),
     passed "getGlyphIndex of A is its place in the default charset" (index = 33),
-    passed "getGlyphAtlasRec of A is a positive rectangle" (atlas.width > 0.0 && atlas.height > 0.0)
+    passed "getGlyphAtlasRec of A is a positive rectangle" (atlas.width > 0.0 && atlas.height > 0.0),
+    passed "getGlyphInfo gives the codepoint it was asked for" (glyph.value = 65 && glyph.offsetX = glyph.offsetX && glyph.offsetY = glyph.offsetY),
+    passed "getGlyphInfo gives a glyph image with a size" (glyph.image.width > 0 && glyph.image.height > 0 && glyph.image.mipmaps = 1),
+    passed "getGlyphInfo falls back to the question mark" (missing.value = 63),
+    passed "exportFontAsCode writes its file" (exported && present r "gallery-font.h")
   ]
 
 // The color functions, which are Fai and touch nothing: their checks hold the
@@ -294,6 +373,14 @@ let shapeScene r =
   let catmull = r.raylib.getSplinePointCatmullRom center beside end up 0.0
   let quadratic = r.raylib.getSplinePointBezierQuadratic center top end 0.0
   let cubic = r.raylib.getSplinePointBezierCubic center top beside end 0.0
+  let cross = r.raylib.checkCollisionLines {
+    x = 0.0,
+    y = 0.0
+  } { x = 10.0, y = 10.0 } { x = 0.0, y = 10.0 } { x = 10.0, y = 0.0 }
+  let apart = r.raylib.checkCollisionLines leftEnd rightEnd {
+    x = -10.0,
+    y = 4.0
+  } { x = 10.0, y = 4.0 }
   [
     passed "checkCollisionRecs finds the overlap and the far rectangle" (r.raylib.checkCollisionRecs a b && not (r.raylib.checkCollisionRecs a far)),
     passed "checkCollisionCircles tells touching from apart" (r.raylib.checkCollisionCircles center 5.0 beside 5.0 && not (r.raylib.checkCollisionCircles center 5.0 distant 5.0)),
@@ -317,8 +404,54 @@ let shapeScene r =
     passed "getSplinePointBasis weighs its three first points" (near basis 0.0 2.0),
     passed "getSplinePointCatmullRom starts at its second point" (near catmull 8.0 0.0),
     passed "getSplinePointBezierQuadratic starts at its first point" (near quadratic 0.0 0.0),
-    passed "getSplinePointBezierCubic starts at its first point" (near cubic 0.0 0.0)
+    passed "getSplinePointBezierCubic starts at its first point" (near cubic 0.0 0.0),
+    passed "checkCollisionLines finds where two lines cross" (cross.value && near cross.collisionPoint 5.0 5.0),
+    passed "checkCollisionLines reports two parallel lines apart" (not apart.value && near apart.collisionPoint 0.0 0.0)
   ]
+
+// The shapes texture calls, and their checks: the default font's white pixel
+// raylib starts with, a texture set in its place, raylib's own white pixel, and the first one again.
+shapesTextureScene : AppRuntime -> List Check / { Raylib.Graphics }
+let shapesTextureScene r =
+  let white = r.raylib.genImageColor 4 4 Color.white
+  let texture = r.raylib.loadTextureFromImage white
+  let _ = r.raylib.unloadImage white
+  let before = r.raylib.getShapesTexture ()
+  let beforeRectangle = r.raylib.getShapesTextureRectangle ()
+  let _ = r.raylib.setShapesTexture texture { height = 4.0, width = 3.0, x = 1.0, y = 2.0 }
+  let after = r.raylib.getShapesTexture ()
+  let afterRectangle = r.raylib.getShapesTextureRectangle ()
+  let same =
+    after.id = texture.id && after.width = texture.width && after.height = texture.height && after.mipmaps = texture.mipmaps && after.format = texture.format
+  let _ = r.raylib.setShapesTexture { texture with
+    id = 0
+  } { height = 0.0, width = 0.0, x = 0.0, y = 0.0 }
+  let again = r.raylib.getShapesTexture ()
+  let againRectangle = r.raylib.getShapesTextureRectangle ()
+  let _ = r.raylib.setShapesTexture before beforeRectangle
+  let restored = r.raylib.getShapesTexture ()
+  let restoredRectangle = r.raylib.getShapesTextureRectangle ()
+  let _ = r.raylib.unloadTexture texture
+  [
+    passed "getShapesTexture is the default font's atlas" (before.width = 128 && before.height = 128 && before.mipmaps = 1 && before.format = 2),
+    passed "getShapesTextureRectangle is the white glyph's inner rectangle" (beforeRectangle.x = 41.0 && beforeRectangle.y = 46.0 && beforeRectangle.width = 2.0 && beforeRectangle.height = 8.0),
+    passed "setShapesTexture sets the texture" same,
+    passed "setShapesTexture sets the rectangle" (afterRectangle.x = 1.0 && afterRectangle.y = 2.0 && afterRectangle.width = 3.0 && afterRectangle.height = 4.0),
+    passed "a texture without an id is raylib's white pixel" (isWhitePixel again),
+    passed "and its rectangle the unit square" (isUnitSquare againRectangle),
+    passed "the saved texture restores the first one" (restored.id = before.id && restored.width = before.width && restoredRectangle.x = beforeRectangle.x && restoredRectangle.y = beforeRectangle.y && restoredRectangle.width = beforeRectangle.width && restoredRectangle.height = beforeRectangle.height)
+  ]
+
+// Whether `texture` is the white pixel raylib falls back to: one pixel, one
+// mipmap, RGBA.
+isWhitePixel : Texture.Texture -> Bool
+let isWhitePixel texture =
+  texture.width = 1 && texture.height = 1 && texture.mipmaps = 1 && texture.format = 7
+
+// Whether `source` is the unit square at the origin.
+isUnitSquare : Rectangle.Rectangle -> Bool
+let isUnitSquare source =
+  source.x = 0.0 && source.y = 0.0 && source.width = 1.0 && source.height = 1.0
 
 // One frame that draws through every mode, shape, texture and text call. It
 // takes the render target, the texture and the font to draw with.
@@ -566,6 +699,7 @@ let cleanup r =
   let _ = remove r "gallery-export.png"
   let _ = remove r "gallery-export.h"
   let _ = remove r "gallery-raw.raw"
+  let _ = remove r "gallery-font.h"
   remove r "gallery-shot.png"
 
 // The frame loop's resources in use: a render target, a texture and a font,
@@ -606,24 +740,30 @@ let main r =
   let _ = r.raylib.initWindow windowWidth windowHeight "raylib-fai gallery"
   let _ = r.raylib.setTargetFps 60
   let first = windowScene r
+  let monitors = monitorScene r
   let second = timingScene r
   let third = textureScene r
   let fourth = inputScene r
+  let gestures = gestureScene r
   let fifth = textScene r
   let colors = colorScene
   let sixth = shapeScene r
+  let shapesTexture = shapesTextureScene r
   let seventh = drawn r
   let eighth = lateScene r
   let _ = cleanup r
   let _ = r.raylib.closeWindow ()
   report r.console (List.concat [
     first,
+    monitors,
     second,
     third,
     fourth,
+    gestures,
     fifth,
     colors,
     sixth,
+    shapesTexture,
     seventh,
     eighth
   ])

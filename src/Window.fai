@@ -260,3 +260,45 @@ foreign "fai_rl_open_url" openUrlRaw : String -> Unit / { Raylib.Graphics }
 /// raylib's `OpenURL`: Open URL with default system browser (if available).
 internal openUrl : String -> Unit / { Raylib.Graphics }
 let openUrl url = openUrlRaw url
+
+foreign "fai_rl_get_monitor_count" getMonitorCountRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetMonitorCount`: Get number of connected monitors.
+internal getMonitorCount : Unit -> Int / { Raylib.Graphics }
+let getMonitorCount u = getMonitorCountRaw u
+
+foreign "fai_rl_get_current_monitor" getCurrentMonitorRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `GetCurrentMonitor`: Get current monitor where window is placed.
+internal getCurrentMonitor : Unit -> Int / { Raylib.Graphics }
+let getCurrentMonitor u = getCurrentMonitorRaw u
+
+foreign "fai_rl_get_monitor_width" getMonitorWidthRaw : Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetMonitorWidth`: Get specified monitor width (current video mode used by monitor).
+internal getMonitorWidth : Int -> Int / { Raylib.Graphics }
+let getMonitorWidth monitor = getMonitorWidthRaw monitor
+
+foreign "fai_rl_get_monitor_height" getMonitorHeightRaw : Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetMonitorHeight`: Get specified monitor height (current video mode used by monitor).
+internal getMonitorHeight : Int -> Int / { Raylib.Graphics }
+let getMonitorHeight monitor = getMonitorHeightRaw monitor
+
+foreign "fai_rl_get_monitor_physical_width" getMonitorPhysicalWidthRaw : Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetMonitorPhysicalWidth`: Get specified monitor physical width in millimetres.
+internal getMonitorPhysicalWidth : Int -> Int / { Raylib.Graphics }
+let getMonitorPhysicalWidth monitor = getMonitorPhysicalWidthRaw monitor
+
+foreign "fai_rl_get_monitor_physical_height" getMonitorPhysicalHeightRaw : Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetMonitorPhysicalHeight`: Get specified monitor physical height in millimetres.
+internal getMonitorPhysicalHeight : Int -> Int / { Raylib.Graphics }
+let getMonitorPhysicalHeight monitor = getMonitorPhysicalHeightRaw monitor
+
+foreign "fai_rl_get_monitor_refresh_rate" getMonitorRefreshRateRaw : Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetMonitorRefreshRate`: Get specified monitor refresh rate.
+internal getMonitorRefreshRate : Int -> Int / { Raylib.Graphics }
+let getMonitorRefreshRate monitor = getMonitorRefreshRateRaw monitor

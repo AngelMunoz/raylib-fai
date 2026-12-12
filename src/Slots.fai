@@ -32,6 +32,26 @@ let readRectangle u = {
   y = lastRectangleYRaw u
 }
 
+foreign "fai_rl_last_texture_id" lastTextureIdRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_texture_width" lastTextureWidthRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_texture_height" lastTextureHeightRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_texture_mipmaps" lastTextureMipmapsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_texture_format" lastTextureFormatRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `Texture` in its slot, every leaf read at once.
+internal readTexture : Unit -> Texture.Texture / { Raylib.Graphics }
+let readTexture u = {
+  format = lastTextureFormatRaw u,
+  height = lastTextureHeightRaw u,
+  id = lastTextureIdRaw u,
+  mipmaps = lastTextureMipmapsRaw u,
+  width = lastTextureWidthRaw u
+}
+
 foreign "fai_rl_last_font_baseSize" lastFontBasesizeRaw : Unit -> Int / { Raylib.Graphics }
 
 foreign "fai_rl_last_font_glyphCount" lastFontGlyphcountRaw : Unit -> Int / { Raylib.Graphics }
@@ -71,6 +91,42 @@ let readFont u =
     texture = texture
   }
 
+foreign "fai_rl_last_glyph_info_value" lastGlyphInfoValueRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_glyph_info_offsetX" lastGlyphInfoOffsetxRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_glyph_info_offsetY" lastGlyphInfoOffsetyRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_glyph_info_advanceX" lastGlyphInfoAdvancexRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_glyph_info_image_data" lastGlyphInfoImageDataRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_glyph_info_image_width" lastGlyphInfoImageWidthRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_glyph_info_image_height" lastGlyphInfoImageHeightRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_glyph_info_image_mipmaps" lastGlyphInfoImageMipmapsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_glyph_info_image_format" lastGlyphInfoImageFormatRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `GlyphInfo` in its slot, every leaf read at once.
+internal readGlyphInfo : Unit -> GlyphInfo.GlyphInfo / { Raylib.Graphics }
+let readGlyphInfo u =
+  let image = {
+    data = lastGlyphInfoImageDataRaw u,
+    format = lastGlyphInfoImageFormatRaw u,
+    height = lastGlyphInfoImageHeightRaw u,
+    mipmaps = lastGlyphInfoImageMipmapsRaw u,
+    width = lastGlyphInfoImageWidthRaw u
+  }
+  {
+    advanceX = lastGlyphInfoAdvancexRaw u,
+    image = image,
+    offsetX = lastGlyphInfoOffsetxRaw u,
+    offsetY = lastGlyphInfoOffsetyRaw u,
+    value = lastGlyphInfoValueRaw u
+  }
+
 foreign "fai_rl_last_image_data" lastImageDataRaw : Unit -> Int / { Raylib.Graphics }
 
 foreign "fai_rl_last_image_width" lastImageWidthRaw : Unit -> Int / { Raylib.Graphics }
@@ -89,26 +145,6 @@ let readImage u = {
   height = lastImageHeightRaw u,
   mipmaps = lastImageMipmapsRaw u,
   width = lastImageWidthRaw u
-}
-
-foreign "fai_rl_last_texture_id" lastTextureIdRaw : Unit -> Int / { Raylib.Graphics }
-
-foreign "fai_rl_last_texture_width" lastTextureWidthRaw : Unit -> Int / { Raylib.Graphics }
-
-foreign "fai_rl_last_texture_height" lastTextureHeightRaw : Unit -> Int / { Raylib.Graphics }
-
-foreign "fai_rl_last_texture_mipmaps" lastTextureMipmapsRaw : Unit -> Int / { Raylib.Graphics }
-
-foreign "fai_rl_last_texture_format" lastTextureFormatRaw : Unit -> Int / { Raylib.Graphics }
-
-/// The `Texture` in its slot, every leaf read at once.
-internal readTexture : Unit -> Texture.Texture / { Raylib.Graphics }
-let readTexture u = {
-  format = lastTextureFormatRaw u,
-  height = lastTextureHeightRaw u,
-  id = lastTextureIdRaw u,
-  mipmaps = lastTextureMipmapsRaw u,
-  width = lastTextureWidthRaw u
 }
 
 foreign "fai_rl_last_render_texture_id" lastRenderTextureIdRaw : Unit -> Int / { Raylib.Graphics }
@@ -151,3 +187,15 @@ let readRenderTexture u =
     width = lastRenderTextureTextureWidthRaw u
   }
   { depth = depth, id = lastRenderTextureIdRaw u, texture = texture }
+
+foreign "fai_rl_last_int_value" lastIntRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `int` in its slot.
+internal readInt : Unit -> Int / { Raylib.Graphics }
+let readInt u = lastIntRaw u
+
+foreign "fai_rl_last_int_value" lastBoolRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// The `bool` in the int slot.
+internal readBool : Unit -> Bool / { Raylib.Graphics }
+let readBool u = lastBoolRaw u

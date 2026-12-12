@@ -3,7 +3,7 @@ module PlanTests
 import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the nine mapped
-// structs with their leaves, the 216 bindings of the committed inputs, every
+// structs with their leaves, the 239 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, every problem the
 // plan reports, and the pointer rules that refuse what the FFI cannot carry.
 // The test worker runs from the repository root.
@@ -63,7 +63,7 @@ let expectedRecords = [
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
 
-// The committed inputs' 216 bindings, in allowlist order.
+// The committed inputs' 239 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
@@ -108,6 +108,13 @@ let expectedBindings = [
   "DisableEventWaiting[window] -> Unit",
   "SetConfigFlags[window] flags:Config.Flags -> Unit",
   "OpenURL[window] url:String -> Unit",
+  "GetMonitorCount[window] -> Int",
+  "GetCurrentMonitor[window] -> Int",
+  "GetMonitorWidth[window] monitor:Int -> Int",
+  "GetMonitorHeight[window] monitor:Int -> Int",
+  "GetMonitorPhysicalWidth[window] monitor:Int -> Int",
+  "GetMonitorPhysicalHeight[window] monitor:Int -> Int",
+  "GetMonitorRefreshRate[window] monitor:Int -> Int",
   "BeginDrawing[drawing] -> Unit",
   "EndDrawing[drawing] -> Unit",
   "ClearBackground[drawing] color:Color -> Unit",
@@ -175,6 +182,14 @@ let expectedBindings = [
   "EnableCursor[input] -> Unit",
   "DisableCursor[input] -> Unit",
   "IsCursorOnScreen[input] -> Bool",
+  "SetGesturesEnabled[input] flags:Gesture.Flags -> Unit",
+  "IsGestureDetected[input] gesture:Gesture.Flags -> Bool",
+  "GetGestureDetected[input] -> Option Gesture",
+  "GetGestureHoldDuration[input] -> Float",
+  "GetGestureDragVector[input] -> Vector2",
+  "GetGestureDragAngle[input] -> Float",
+  "GetGesturePinchVector[input] -> Vector2",
+  "GetGesturePinchAngle[input] -> Float",
   "DrawRectangle[shapes] pos_x:Int pos_y:Int width:Int height:Int color:Color -> Unit",
   "DrawPixel[shapes] pos_x:Int pos_y:Int color:Color -> Unit",
   "DrawPixelV[shapes] position:Vector2 color:Color -> Unit",
@@ -237,6 +252,10 @@ let expectedBindings = [
   "CheckCollisionPointTriangle[shapes] point:Vector2 p1:Vector2 p2:Vector2 p3:Vector2 -> Bool",
   "CheckCollisionPointLine[shapes] point:Vector2 p1:Vector2 p2:Vector2 threshold:Int -> Bool",
   "GetCollisionRec[shapes] rec1:Rectangle rec2:Rectangle -> Rectangle",
+  "SetShapesTexture[shapes] texture:Texture rec:Rectangle -> Unit",
+  "GetShapesTexture[shapes] -> Texture",
+  "GetShapesTextureRectangle[shapes] -> Rectangle",
+  "CheckCollisionLines[shapes] start_pos1:Vector2 end_pos1:Vector2 start_pos2:Vector2 end_pos2:Vector2 &collision_point:Vector2 -> LineCrossing",
   "DrawText[text] text:String pos_x:Int pos_y:Int font_size:Int color:Color -> Unit",
   "GetFontDefault[text] -> Font",
   "LoadFont[text] file_name:String -> Font",
@@ -253,6 +272,8 @@ let expectedBindings = [
   "MeasureTextEx[text] font:Font text:String font_size:Float spacing:Float -> Vector2",
   "GetGlyphIndex[text] font:Font codepoint:Int -> Int",
   "GetGlyphAtlasRec[text] font:Font codepoint:Int -> Rectangle",
+  "ExportFontAsCode[text] font:Font file_name:String -> Bool",
+  "GetGlyphInfo[text] font:Font codepoint:Int -> GlyphInfo",
   "GenImageColor[textures] width:Int height:Int color:Color -> Image",
   "IsImageValid[textures] image:Image -> Bool",
   "UnloadImage[textures] image:Image -> Unit",
@@ -281,7 +302,9 @@ let expectedBindings = [
   "DrawTexturePro[textures] texture:Texture srcrec:Rectangle dstrec:Rectangle origin:Vector2 rotation:Float tint:Color -> Unit",
   "DrawTextureNPatch[textures] texture:Texture n_patch_info:NPatchInfo dstrec:Rectangle origin:Vector2 rotation:Float tint:Color -> Unit",
   "GetPixelDataSize[textures] width:Int height:Int format:PixelFormat -> Int",
-  "TakeScreenshot[textures] file_name:String -> Unit"
+  "TakeScreenshot[textures] file_name:String -> Unit",
+  "LoadImageAnim[textures] file_name:String &frames -> ImageAnim",
+  "GetImageColor[textures] image:Image x:Int y:Int -> Color"
 ]
 
 // The committed allowlist, parsed; its problems joined into one text.
@@ -964,7 +987,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the nine mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 216 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 239 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,

@@ -46,3 +46,8 @@ param IsMouseButtonReleased button MouseButton
 param IsMouseButtonUp button MouseButton
 param SetMouseCursor cursor MouseCursor
 drop LoadFontEx codepoints codepointCount
+param SetGesturesEnabled flags Gesture
+param IsGestureDetected gesture Gesture
+result GetGestureDetected Option Gesture
+result LoadImageAnim Record ImageAnim
+result CheckCollisionLines Record LineCrossing
