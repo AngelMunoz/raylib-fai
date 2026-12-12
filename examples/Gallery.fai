@@ -248,6 +248,25 @@ let textScene r =
     passed "getGlyphAtlasRec of A is a positive rectangle" (atlas.width > 0.0 && atlas.height > 0.0)
   ]
 
+// The color functions, which are Fai and touch nothing: their checks hold the
+// values raylib 6.2 returns. The frame draws with two of their colors.
+colorScene : List Check
+let colorScene =
+  let sky = (Color.toHsv (Color.make 0 128 255 255)).hue
+  let green = (Color.toHsv (Color.fromHsv 120.0 1.0 1.0)).hue
+  [
+    passed "fade sets the alpha and keeps the channels" (Color.rgba (Color.fade Color.red 0.5) = 0xE629377F),
+    passed "getColor and rgba are inverses" (Color.isEqual (Color.getColor (Color.rgba Color.orange)) Color.orange),
+    passed "tint multiplies each channel" (Color.rgba (Color.tint Color.red Color.red) = 0xCF060BFF),
+    passed "brightness moves a color toward white" (Color.rgba (Color.brightness Color.red 0.5) = 0xF2949BFF),
+    passed "contrast pushes a saturated color to its corner" (Color.rgba (Color.contrast Color.red 0.5) = 0xFF0000FF),
+    passed "alphaBlend mixes a half-transparent red into white" (Color.rgba (Color.alphaBlend Color.white (Color.make 255 0 0 128) Color.white) = 0xFF7E7EFF),
+    passed "lerp at the middle of black and white" (Color.rgba (Color.lerp Color.black Color.white 0.5) = 0x7F7F7FFF),
+    passed "normalize and fromNormalized return the color" (Color.rgba (Color.fromNormalized (Color.normalize Color.blue)) = Color.rgba Color.blue),
+    passed "fromHsv gives the primaries" (Color.rgba (Color.fromHsv 0.0 1.0 1.0) = 0xFF0000FF && Color.rgba (Color.fromHsv 120.0 1.0 1.0) = 0x00FF00FF && Color.rgba (Color.fromHsv 240.0 1.0 1.0) = 0x0000FFFF),
+    passed "toHsv gives the hues of a primary and of a sky blue" (close (green - 120.0) && close (sky - 209.8824))
+  ]
+
 // The shape checks that need no frame.
 shapeScene : AppRuntime -> List Check / { Raylib.Graphics }
 let shapeScene r =
@@ -320,6 +339,8 @@ let draw r target texture font =
   let _ = r.raylib.beginMode2D camera
   let _ = drawShapes r
   let _ = r.raylib.endMode2D ()
+  let _ = r.raylib.drawRectangle 540 290 40 40 (Color.fade Color.red 0.5)
+  let _ = r.raylib.drawRectangle 590 290 40 40 (Color.lerp Color.blue Color.magenta 0.5)
   let _ = drawTextures r texture
   let _ = r.raylib.drawFps 10 380
   let _ = r.raylib.drawTextEx font "Hello" { x = 120.0, y = 340.0 } 24.0 2.0 Color.black
@@ -589,12 +610,23 @@ let main r =
   let third = textureScene r
   let fourth = inputScene r
   let fifth = textScene r
+  let colors = colorScene
   let sixth = shapeScene r
   let seventh = drawn r
   let eighth = lateScene r
   let _ = cleanup r
   let _ = r.raylib.closeWindow ()
-  report r.console (List.concat [first, second, third, fourth, fifth, sixth, seventh, eighth])
+  report r.console (List.concat [
+    first,
+    second,
+    third,
+    fourth,
+    fifth,
+    colors,
+    sixth,
+    seventh,
+    eighth
+  ])
 
 // Whether `p` is within a thousandth of (`x`, `y`).
 near : Vector2.Vector2 -> Float -> Float -> Bool

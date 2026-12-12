@@ -151,3 +151,281 @@ let rgba c =
   match c with
   | Color value -> value
 example: rgba (make 1 2 3 4) = 0x01020304
+
+// --- Color math ---------------------------------------------------------------
+// raylib's color functions of `src/rtextures.c`, in Fai: none touches the GPU.
+// Each carries an `example` whose value is what raylib 6.2 returns, and a
+// `forall` where the function has a law. raylib computes in `float` and this
+// computes in `Float`, so a channel can differ by one where raylib's rounding
+// lands on the other side of a whole number.
+//
+// A `forall` here draws either colors or floats, never both: in `fai 0.1.0` a
+// contract that binds this module's generator together with a `Float` binder
+// crashes (FAI6003). The float laws are stated on `red`, `black` and `white`.
+// The four channels of the packed value: raylib's `r`, `g`, `b` and `a`.
+redOf : Color -> Int
+let redOf c = Int.and 255 (Int.shiftRight (rgba c) 24)
+
+greenOf : Color -> Int
+let greenOf c = Int.and 255 (Int.shiftRight (rgba c) 16)
+
+blueOf : Color -> Int
+let blueOf c = Int.and 255 (Int.shiftRight (rgba c) 8)
+
+alphaOf : Color -> Int
+let alphaOf c = Int.and 255 (rgba c)
+
+// Keeps a float inside `low..high`: the first step of every function that
+// takes a factor.
+within : Float -> Float -> Float -> Float
+let within low high x = if x < low then low else if x > high then high else x
+
+// A channel from a float: the whole number below, as raylib's cast to
+// `unsigned char` does for a value inside `0..256`. Outside it the cast is
+// undefined in C; a channel is kept inside `0..255` here.
+channel : Float -> Int
+let channel x = if x <= 0.0 then 0 else if x >= 255.0 then 255 else Float.toInt x
+
+// A channel as a fraction of `255`.
+share : Int -> Float
+let share n = Int.toFloat n / 255.0
+
+// Two floats closer than a thousandth: for a contract on a float result, where
+// raylib's `float` and this `Float` differ in the last digits.
+near : Float -> Float -> Bool
+let near x y = x - y < 0.001 && y - x < 0.001
+
+// The colors a contract draws: any four bytes.
+internal arbitraryColor : Test.Arbitrary Color
+let arbitraryColor =
+  let gen size seed =
+    let (r, s1) = Test.int.gen 256 seed
+    let (g, s2) = Test.int.gen 256 s1
+    let (b, s3) = Test.int.gen 256 s2
+    let (a, s4) = Test.int.gen 256 s3
+    (make (Int.floorMod r 256) (Int.floorMod g 256) (Int.floorMod b 256) (Int.floorMod a 256), s4)
+  let shrink _ = []
+  let show c = Int.toString (rgba c)
+  { gen = gen, show = show, shrink = shrink }
+
+/// raylib's `GetColor`: the color of a packed `0xRRGGBBAA` value, the shape
+/// `rgba` returns. Only its low 32 bits count.
+public getColor : Int -> Color
+let getColor value =
+  let r = Int.and 255 (Int.shiftRight value 24)
+  let g = Int.and 255 (Int.shiftRight value 16)
+  let b = Int.and 255 (Int.shiftRight value 8)
+  make r g b (Int.and 255 value)
+example: getColor 0xE62937FF = red
+example: getColor (-1) = white
+forall c: getColor (rgba c) = c
+
+/// raylib's `ColorIsEqual`: two colors whose four channels are all equal.
+public isEqual : Color -> Color -> Bool
+let isEqual c1 c2 =
+  (redOf c1 = redOf c2) && (greenOf c1 = greenOf c2) && (blueOf c1 = blueOf c2) && (alphaOf c1 = alphaOf c2)
+example: isEqual red (getColor 0xE62937FF) = true
+example: isEqual red maroon = false
+forall c1 c2: isEqual c1 c2 = (rgba c1 = rgba c2)
+
+/// raylib's `Fade`, the same function as `ColorAlpha`: the color with its
+/// alpha set to `amount`, taken in `0..1` and cut to the byte below.
+public fade : Color -> Float -> Color
+let fade c amount =
+  let a = within 0.0 1.0 amount
+  make (redOf c) (greenOf c) (blueOf c) (channel (255.0 * a))
+example: fade red 0.5 = Color 0xE629377F
+example: fade red 0.25 = Color 0xE629373F
+example: fade red 2.0 = Color 0xE62937FF
+example: fade red (-1.0) = Color 0xE6293700
+forall c: fade c 0.0 = make (redOf c) (greenOf c) (blueOf c) 0
+forall c: fade c 0.4 = make (redOf c) (greenOf c) (blueOf c) 102
+forall c: fade c 1.0 = make (redOf c) (greenOf c) (blueOf c) 255
+forall amount: fade red amount = fade red (within 0.0 1.0 amount)
+
+/// raylib's `ColorAlpha`.
+public alpha : Color -> Float -> Color
+let alpha = fade
+example: alpha red 0.5 = Color 0xE629377F
+forall amount: alpha red amount = fade red amount
+
+/// A color as four fractions in `0..1`: what raylib's `ColorNormalize`
+/// returns.
+public type Normalized = { alpha : Float, blue : Float, green : Float, red : Float }
+
+/// raylib's `ColorNormalize`.
+public normalize : Color -> Normalized
+let normalize c = {
+  alpha = share (alphaOf c),
+  blue = share (blueOf c),
+  green = share (greenOf c),
+  red = share (redOf c)
+}
+example: normalize (make 255 51 0 255) = { alpha = 1.0, blue = 0.0, green = 0.2, red = 1.0 }
+forall c: (normalize (fade c 0.0)).alpha = 0.0
+forall c: (normalize (fade c 1.0)).alpha = 1.0
+
+/// raylib's `ColorFromNormalized`.
+public fromNormalized : Normalized -> Color
+let fromNormalized n =
+  make (channel (255.0 * n.red)) (channel (255.0 * n.green)) (channel (255.0 * n.blue)) (channel (255.0 * n.alpha))
+example: fromNormalized { alpha = 1.0, blue = 0.0, green = 0.2, red = 1.0 } = make 255 51 0 255
+example: List.all (fun n -> channel (255.0 * share n) = n) (List.range 0 256)
+forall c: fromNormalized (normalize c) = c
+
+/// A color as hue in degrees `0..360`, saturation and value in `0..1`: what
+/// raylib's `ColorToHSV` returns.
+public type Hsv = { hue : Float, saturation : Float, value : Float }
+
+least : Float -> Float -> Float -> Float
+let least x y z =
+  let xy = if x < y then x else y
+  if xy < z then xy else z
+
+most : Float -> Float -> Float -> Float
+let most x y z =
+  let xy = if x > y then x else y
+  if xy > z then xy else z
+
+/// raylib's `ColorToHSV`. A gray has no hue: its hue and saturation are `0.0`.
+public toHsv : Color -> Hsv
+let toHsv c =
+  let r = share (redOf c)
+  let g = share (greenOf c)
+  let b = share (blueOf c)
+  let high = most r g b
+  let delta = high - least r g b
+  if delta < 0.00001 then
+    { hue = 0.0, saturation = 0.0, value = high }
+  else
+    let saturation = delta / high
+    let turn =
+      if r >= high then
+        (g - b) / delta
+      else if g >= high then 2.0 + (b - r) / delta else 4.0 + (r - g) / delta
+    let hue = turn * 60.0
+    { hue = if hue < 0.0 then hue + 360.0 else hue, saturation = saturation, value = high }
+example: toHsv (make 255 0 0 255) = { hue = 0.0, saturation = 1.0, value = 1.0 }
+example: toHsv (make 0 255 0 255) = { hue = 120.0, saturation = 1.0, value = 1.0 }
+example: toHsv (make 0 0 255 255) = { hue = 240.0, saturation = 1.0, value = 1.0 }
+example: toHsv white = { hue = 0.0, saturation = 0.0, value = 1.0 }
+example: toHsv (make 128 128 128 255) = { hue = 0.0, saturation = 0.0, value = share 128 }
+example: near (toHsv (make 0 128 255 255)).hue 209.8824
+forall c: (toHsv c).value = most (share (redOf c)) (share (greenOf c)) (share (blueOf c))
+forall c: ((toHsv c).saturation = 0.0) = (redOf c = greenOf c && greenOf c = blueOf c)
+forall c: (toHsv c).hue >= 0.0 && (toHsv c).hue < 360.0
+forall c: toHsv (fade c 0.3) = toHsv c
+
+// The remainder of `x / by` with the sign of `x`, which is C's `fmod`.
+fmod : Float -> Float -> Float
+let fmod x by = x - Int.toFloat (Float.toInt (x / by)) * by
+
+// One channel of raylib's `ColorFromHSV`.
+hsvChannel : Float -> Float -> Float -> Float -> Int
+let hsvChannel hue saturation value offset =
+  let k0 = fmod (offset + hue / 60.0) 6.0
+  let k1 = if 4.0 - k0 < k0 then 4.0 - k0 else k0
+  let k2 = if k1 < 1.0 then k1 else 1.0
+  let k3 = if k2 > 0.0 then k2 else 0.0
+  channel ((value - value * saturation * k3) * 255.0)
+
+/// raylib's `ColorFromHSV`: the color of a hue in degrees `0..360`, a
+/// saturation and a value in `0..1`.
+public fromHsv : Float -> Float -> Float -> Color
+let fromHsv hue saturation value =
+  make (hsvChannel hue saturation value 5.0) (hsvChannel hue saturation value 3.0) (hsvChannel hue saturation value 1.0) 255
+example: fromHsv 0.0 1.0 1.0 = make 255 0 0 255
+example: fromHsv 120.0 1.0 1.0 = make 0 255 0 255
+example: fromHsv 240.0 1.0 1.0 = make 0 0 255 255
+example: fromHsv 300.0 1.0 1.0 = make 255 0 255 255
+example: fromHsv 360.0 1.0 1.0 = make 255 0 0 255
+example: fromHsv 30.0 0.5 1.0 = Color 0xFFBF7FFF
+forall h: fromHsv h 0.0 1.0 = white
+forall h s: fromHsv h s 0.0 = black
+forall h s: (toHsv (fromHsv h s 1.0)).value = 1.0
+
+/// raylib's `ColorTint`: each channel multiplied by the tint's, over `255`.
+public tint : Color -> Color -> Color
+let tint c t =
+  make (Int.floorDiv (redOf c * redOf t) 255) (Int.floorDiv (greenOf c * greenOf t) 255) (Int.floorDiv (blueOf c * blueOf t) 255) (Int.floorDiv (alphaOf c * alphaOf t) 255)
+example: tint red red = Color 0xCF060BFF
+example: tint white red = red
+example: tint red black = black
+forall c: tint c white = c
+forall c: tint c black = make 0 0 0 (alphaOf c)
+forall c: tint c blank = blank
+forall c t: tint c t = tint t c
+
+/// raylib's `ColorBrightness`: `factor` in `-1..1` moves the channels toward
+/// black or toward white. The alpha stays.
+public brightness : Color -> Float -> Color
+let brightness c factor =
+  let f = within (-1.0) 1.0 factor
+  let part n =
+    let x = Int.toFloat n
+    channel (if f < 0.0 then x * (1.0 + f) else (255.0 - x) * f + x)
+  make (part (redOf c)) (part (greenOf c)) (part (blueOf c)) (alphaOf c)
+example: brightness red 0.5 = Color 0xF2949BFF
+example: brightness red (-0.5) = Color 0x73141BFF
+example: brightness red 1.0 = white
+example: brightness red (-1.0) = black
+forall c: brightness c 0.0 = c
+forall c: brightness c 1.0 = make 255 255 255 (alphaOf c)
+forall c: brightness c (-1.0) = make 0 0 0 (alphaOf c)
+forall f: brightness red f = brightness red (within (-1.0) 1.0 f)
+
+/// raylib's `ColorContrast`: `amount` in `-1..1` moves the channels away from
+/// the middle gray or toward it. The alpha stays.
+public contrast : Color -> Float -> Color
+let contrast c amount =
+  let k = within (-1.0) 1.0 amount
+  let spread = (1.0 + k) * (1.0 + k)
+  let part n = channel (((Int.toFloat n / 255.0 - 0.5) * spread + 0.5) * 255.0)
+  make (part (redOf c)) (part (greenOf c)) (part (blueOf c)) (alphaOf c)
+example: contrast red 0.5 = Color 0xFF0000FF
+example: contrast red (-1.0) = make 127 127 127 255
+forall c: contrast c (-1.0) = make 127 127 127 (alphaOf c)
+forall f: contrast red f = contrast red (within (-1.0) 1.0 f)
+
+/// raylib's `ColorAlphaBlend`: `src` over `dst`, both under `tint`. The
+/// formula can give a channel above `255`; raylib's cast wraps it into
+/// `0..255`, and so does this.
+public alphaBlend : Color -> Color -> Color -> Color
+let alphaBlend dst src tint =
+  let part n t = Int.floorDiv (n * (t + 1)) 256
+  let sr = part (redOf src) (redOf tint)
+  let sg = part (greenOf src) (greenOf tint)
+  let sb = part (blueOf src) (blueOf tint)
+  let sa = part (alphaOf src) (alphaOf tint)
+  let da = alphaOf dst
+  if sa = 0 then
+    dst
+  else if sa = 255 then
+    make sr sg sb sa
+  else
+    let a = sa + 1
+    let outA = Int.floorDiv (a * 256 + da * (256 - a)) 256
+    let mixed s d =
+      Int.floorMod (Int.floorDiv (Int.floorDiv (s * a * 256 + d * da * (256 - a)) outA) 256) 256
+    if outA > 0 then
+      make (mixed sr (redOf dst)) (mixed sg (greenOf dst)) (mixed sb (blueOf dst)) outA
+    else
+      white
+example: alphaBlend (make 0 0 0 0) red white = red
+example: alphaBlend white (make 255 0 0 128) white = make 255 126 126 255
+forall d s t: alphaBlend d (fade s 0.0) t = d
+forall d s: alphaBlend d (fade s 1.0) white = fade s 1.0
+
+/// raylib's `ColorLerp`: the point between two colors at `factor`, taken in
+/// `0..1`.
+public lerp : Color -> Color -> Float -> Color
+let lerp c1 c2 factor =
+  let f = within 0.0 1.0 factor
+  let part a b = channel ((1.0 - f) * Int.toFloat a + f * Int.toFloat b)
+  make (part (redOf c1) (redOf c2)) (part (greenOf c1) (greenOf c2)) (part (blueOf c1) (blueOf c2)) (part (alphaOf c1) (alphaOf c2))
+example: lerp black white 0.5 = make 127 127 127 255
+example: lerp black white 0.0 = black
+example: lerp black white 1.0 = white
+forall c1 c2: lerp c1 c2 0.0 = c1
+forall c1 c2: lerp c1 c2 1.0 = c2
+forall f: lerp black white f = lerp black white (within 0.0 1.0 f)

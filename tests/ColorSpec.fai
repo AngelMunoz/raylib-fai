@@ -1,6 +1,8 @@
 module ColorSpec
 
-// The pure Fai side of the binding (color packing) is tested without a window.
+// The pure Fai side of the binding is tested without a window: color packing,
+// and the color functions with the values raylib 6.2 returns. From outside the
+// module a color is seen only through `Color.rgba`.
 let case001 _ =
   let testActual = Color.rgba (Color.make 1 2 3 4) = 0x01020304
   Expect.isTrue "Color.rgba (Color.make 1 2 3 4) = 0x01020304" testActual
@@ -13,9 +15,73 @@ let case003 _ =
   let testActual = Color.rgba Color.raywhite = 0xF5F5F5FF
   Expect.isTrue "Color.rgba Color.raywhite = 0xF5F5F5FF" testActual
 
+let case004 _ =
+  let testActual = Color.rgba (Color.fade Color.red 0.5) = 0xE629377F
+  Expect.isTrue "Color.rgba (Color.fade Color.red 0.5) = 0xE629377F" testActual
+
+let case005 _ =
+  let testActual = Color.rgba (Color.alpha Color.red 0.25) = 0xE629373F
+  Expect.isTrue "Color.rgba (Color.alpha Color.red 0.25) = 0xE629373F" testActual
+
+let case006 _ =
+  let testActual = Color.rgba (Color.getColor 0xE62937FF) = Color.rgba Color.red
+  Expect.isTrue "getColor gives the packed value's color" testActual
+
+let case007 _ =
+  let testActual =
+    Color.isEqual Color.red (Color.getColor 0xE62937FF) && not (Color.isEqual Color.red Color.maroon)
+  Expect.isTrue "isEqual compares the four channels" testActual
+
+let case008 _ =
+  let testActual = Color.rgba (Color.tint Color.red Color.red) = 0xCF060BFF
+  Expect.isTrue "Color.rgba (Color.tint Color.red Color.red) = 0xCF060BFF" testActual
+
+let case009 _ =
+  let testActual = Color.rgba (Color.brightness Color.red 0.5) = 0xF2949BFF
+  Expect.isTrue "Color.rgba (Color.brightness Color.red 0.5) = 0xF2949BFF" testActual
+
+let case010 _ =
+  let testActual = Color.rgba (Color.contrast Color.red 0.5) = 0xFF0000FF
+  Expect.isTrue "Color.rgba (Color.contrast Color.red 0.5) = 0xFF0000FF" testActual
+
+let case011 _ =
+  let testActual =
+    Color.rgba (Color.alphaBlend Color.white (Color.make 255 0 0 128) Color.white) = 0xFF7E7EFF
+  Expect.isTrue "Color.rgba (Color.alphaBlend Color.white (Color.make 255 0 0 128) Color.white) = 0xFF7E7EFF" testActual
+
+let case012 _ =
+  let testActual = Color.rgba (Color.lerp Color.black Color.white 0.5) = 0x7F7F7FFF
+  Expect.isTrue "Color.rgba (Color.lerp Color.black Color.white 0.5) = 0x7F7F7FFF" testActual
+
+let case013 _ =
+  let testActual =
+    Color.rgba (Color.fromNormalized (Color.normalize Color.orange)) = Color.rgba Color.orange
+  Expect.isTrue "fromNormalized (normalize orange) = orange" testActual
+
+let case014 _ =
+  let testActual = Color.rgba (Color.fromHsv 120.0 1.0 1.0) = 0x00FF00FF
+  Expect.isTrue "Color.rgba (Color.fromHsv 120.0 1.0 1.0) = 0x00FF00FF" testActual
+
+let case015 _ =
+  let hue = (Color.toHsv (Color.make 0 128 255 255)).hue - 209.8824
+  let testActual = hue < 0.001 && hue > -0.001
+  Expect.isTrue "toHsv of (0, 128, 255) gives raylib's hue" testActual
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "ColorSpec" [
   Test.test "make packs components as 0xRRGGBBAA" case001,
   Test.test "make packs an orange" case002,
-  Test.test "raywhite is 0xF5F5F5FF" case003
+  Test.test "raywhite is 0xF5F5F5FF" case003,
+  Test.test "fade sets the alpha and keeps the channels" case004,
+  Test.test "alpha is fade" case005,
+  Test.test "getColor turns a packed value back into its color" case006,
+  Test.test "isEqual compares the four channels" case007,
+  Test.test "tint multiplies each channel" case008,
+  Test.test "brightness moves a color toward white" case009,
+  Test.test "contrast pushes a saturated color to its corner" case010,
+  Test.test "alphaBlend mixes a half-transparent red into white" case011,
+  Test.test "lerp at the middle of black and white" case012,
+  Test.test "normalize and fromNormalized return the color" case013,
+  Test.test "fromHsv gives a primary" case014,
+  Test.test "toHsv gives raylib's hue" case015
 ]
