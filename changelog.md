@@ -42,6 +42,9 @@ Everything below is the first release, `0.1.0`, not tagged yet.
   package of each pinned by SHA-256.
 - The examples `hello-world`, `proofs` (13 checks of every crossing shape) and
   `gallery` (227 checks over every bound function an unattended run can call).
+- The MIT License for the package's own sources, the generated binding, the
+  shim and the tool (`LICENSE`). The vendored raylib header keeps its zlib
+  license and the example font its OFL.
 
 ### Known limits
 

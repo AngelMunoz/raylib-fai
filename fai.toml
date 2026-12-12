@@ -10,6 +10,7 @@ name = "raylib-fai"
 version = "0.1.0"
 fai-version = "^0.1.0"
 description = "raylib bindings for Fai: a Raylib capability over a small C shim"
+license = "MIT"
 test-dir = "tests"
 
 [[bin]]

@@ -6,6 +6,7 @@ version = "0.1.0"
 publish = false
 fai-version = "^0.1.0"
 description = "raylib-fai tooling: generates the binding and builds the native artifacts"
+license = "MIT"
 test-dir = "tests"
 
 # The binding package has no dependencies. The combinators belong to the tool.

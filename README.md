@@ -195,6 +195,7 @@ line, `ok` or `failed`.
 | `shim/raylib_fai_shim_gen.c` | the generated half: one export per binding, the struct builders, the copy of a rewritten image and the result slots |
 | `tools/` | `allowlist.txt` and `overrides.txt` |
 | `changelog.md` | what changed; everything in it is the first release, not tagged yet |
+| `LICENSE` | the MIT License, for this package's own sources |
 | `.github/workflows/ci.yml` | on every push: format, check and generate (required), then fetch, build and test on Linux, Windows and macOS, each lane experimental until it has passed once |
 | `tools/rltool/` | the generator and the three native commands, a Fai workspace member |
 | `examples/` | package executables (declared in `fai.toml`): `hello-world`, `proofs` and the `gallery` that calls every bound function it can; `resources/` holds the example font, Anonymous Pro Bold, under the SIL Open Font License kept beside it, and a two-frame GIF the image checks load |
@@ -204,10 +205,11 @@ line, `ok` or `failed`.
 
 ## License
 
-`third-party/raylib/` holds raylib 6.2's header under the zlib License, with
-its license file beside it (`third-party/raylib/LICENSE`). The license of this
-package's own sources, the generated binding and the C shim is not chosen yet:
-until a `LICENSE` file is added here, none is granted for them.
+MIT, for this package's own sources, the generated binding, the C shim and the
+tool: see [LICENSE](LICENSE). `third-party/raylib/` holds raylib 6.2's header
+under the zlib License, with its license file beside it
+(`third-party/raylib/LICENSE`). The example font, Anonymous Pro Bold, is under
+the SIL Open Font License 1.1, kept beside it.
 
 ## Using it from another package
 
