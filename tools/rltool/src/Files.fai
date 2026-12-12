@@ -20,13 +20,15 @@ let closeMarker marker = "// </generated: " ++ marker ++ ">"
 example: closeMarker "named colors" = "// </generated: named colors>"
 
 /// Everything between the two marker lines of the region named `marker` in
-/// `text`, without the marker lines themselves.
+/// `text`, without the marker lines themselves. Every line keeps its line end,
+/// so the body of a non-empty region ends with `\n` and an empty region gives `""`.
 public regionBody : String -> String -> Result String String
 let regionBody marker text =
   let lines = String.split "\n" text
   checkedScan marker lines |> Results.map (fun scan ->
-    String.join "\n" (between (scan.openLine + 1) scan.closeLine lines))
+    bodyOf (between (scan.openLine + 1) scan.closeLine lines))
 example: regionBody "named colors" sample = Ok sampleBody
+example: regionBody "named colors" sampleEmpty = Ok ""
 example: regionBody "named colors" sampleWithoutOpen = Err "no region 'named colors' in the text"
 example: regionBody "named colors" sampleWithoutClose = Err "the region 'named colors' is not closed"
 example: regionBody "named colors" sampleWithTwoOpens = Err "the region 'named colors' opens twice"
@@ -34,18 +36,37 @@ example: regionBody "named colors" sampleWithTwoCloses = Err "the region 'named 
 example: regionBody "named colors" sampleReversed = Err "the region 'named colors' closes before it opens"
 
 /// `text` with the body of the region named `marker` replaced by `body`; the
-/// marker lines and everything before and after them stay.
+/// marker lines and everything before and after them stay. A `body` that ends
+/// with `\n` ends its last line there and adds no empty line before the closing
+/// marker; `""` leaves the two markers adjacent.
 public replaceRegion : String -> String -> String -> Result String String
 let replaceRegion marker body text =
   let lines = String.split "\n" text
   checkedScan marker lines |> Results.map (fun scan ->
-    String.join "\n" (List.append (List.append (takeLines (scan.openLine + 1) lines) (String.split "\n" body)) (dropLines scan.closeLine lines)))
+    String.join "\n" (List.append (List.append (takeLines (scan.openLine + 1) lines) (bodyLines body)) (dropLines scan.closeLine lines)))
 example: replaceRegion "named colors" "public two : Int" sample = Ok (String.join "\n" [
   "module Color",
   "",
   "// <generated: named colors>",
   "public two : Int",
   "// </generated: named colors>",
+  "",
+  "let last = 1"
+])
+example: replaceRegion "named colors" "public two : Int\n" sample = Ok (String.join "\n" [
+  "module Color",
+  "",
+  "// <generated: named colors>",
+  "public two : Int",
+  "// </generated: named colors>",
+  "",
+  "let last = 1"
+])
+example: replaceRegion "x" "" sampleWithX = Ok (String.join "\n" [
+  "module Color",
+  "",
+  "// <generated: x>",
+  "// </generated: x>",
   "",
   "let last = 1"
 ])
@@ -60,6 +81,34 @@ example: replaceRegion "named colors" "public two : Int" sampleReversed = Err "t
 replaced : String -> String -> String
 let replaced body text = Results.valueOr (fun _ -> text) (replaceRegion "x" body text)
 forall body: replaced body (replaced body sampleWithX) = replaced body sampleWithX
+
+// A body that ends with `\n` is read back from the file it was written into.
+roundTrip : String -> Result String String
+let roundTrip body = Results.bind (regionBody "x") (replaceRegion "x" (body ++ "\n") sampleWithX)
+forall body: roundTrip body = Ok (body ++ "\n")
+
+// The body of the lines between two markers: `""` when there is none, otherwise
+// the lines each followed by `\n`.
+bodyOf : List String -> String
+let bodyOf lines = if List.isEmpty lines then "" else String.join "\n" lines ++ "\n"
+example: bodyOf [] = ""
+example: bodyOf ["a"] = "a\n"
+example: bodyOf ["a", ""] = "a\n\n"
+
+// The lines of a body: `""` is no line, and a final `\n` ends the last line
+// instead of opening an empty one.
+bodyLines : String -> List String
+let bodyLines body =
+  if body = "" then
+    []
+  else
+    let parts = String.split "\n" body
+    if Text.endsWith "\n" body then List.take (List.length parts - 1) parts else parts
+example: bodyLines "" = []
+example: bodyLines "a" = ["a"]
+example: bodyLines "a\n" = ["a"]
+example: bodyLines "a\n\n" = ["a", ""]
+example: bodyLines "\n" = [""]
 
 // One pass over the lines of a text, counting the marker lines of the region and
 // remembering the 0-based line of the first of each; `-1` when none was seen.
@@ -136,18 +185,19 @@ let takeLines count lines =
   | [] -> []
   | line :: rest -> if count <= 0 then [] else line :: takeLines (count - 1) rest
 
-// The body the region of a sample hand-written file holds.
+// The body the region of a sample hand-written file holds: two lines, each with its line end.
 sampleBody : String
-let sampleBody = "public one : Int\nlet one = 1"
+let sampleBody = "public one : Int\nlet one = 1\n"
 
-// A hand-written file holding one region named `marker`, with `body` inside it.
+// A hand-written file holding one region named `marker`, with `body` inside it
+// as `replaceRegion` would have written it.
 aroundMarker : String -> String -> String
 let aroundMarker marker body =
   String.join "\n" (List.append [
     "module Color",
     "",
     openMarker marker
-  ] (List.append (String.split "\n" body) [closeMarker marker, "", "let last = 1"]))
+  ] (List.append (bodyLines body) [closeMarker marker, "", "let last = 1"]))
 
 // A hand-written file with one region in it.
 sample : String
@@ -156,6 +206,17 @@ let sample = aroundMarker "named colors" sampleBody
 // A hand-written file with one region named `x` in it.
 sampleWithX : String
 let sampleWithX = aroundMarker "x" sampleBody
+
+// A hand-written file whose region holds no line: its two markers are adjacent.
+sampleEmpty : String
+let sampleEmpty = String.join "\n" [
+  "module Color",
+  "",
+  openMarker "named colors",
+  closeMarker "named colors",
+  "",
+  "let last = 1"
+]
 
 // `sample` without its opening marker line.
 sampleWithoutOpen : String
