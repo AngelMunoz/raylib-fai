@@ -1610,12 +1610,47 @@ which phases took each task.
 | P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in seven steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`): done, with goldens for both and no binding using them until step 4. (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions: done, with 32 checks in the gallery. (5) An image a function rewrites is copied first, so the `Image *` functions stay pure and the image given keeps its data (6.4): done, with a golden for the export and its file and a rehearsal through the real shim; no binding uses it until step 6. (6) The 66 image functions: done, with 75 checks in the gallery, most reading a pixel back through `getImageColor`; one base image is given to every function that changes an image, read again after the last call and unloaded last. (7) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons, in two commits: the generator's `variant` directive is done, with a named case in each of the `plan`, `c` and `fai` suites (a plan per size, the export and the wrapper as goldens) and a dry run of all the intended directives through the real shim; then the bindings: thirteen functions as 69 methods, rehearsed through the real shim before they were applied, with 31 checks in the gallery (6 polygons that hold the origin and not a point at twice their radius, one pentagon whose notch is outside, 19 first pixels of the strips, fans and triangle strips drawn into an image, 4 that tell one triangle from the whole square, and the image drawn on unchanged). | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. Done: six blocks, one per target of `fai 0.1.0`; six pins, each computed from the download and equal to the release's digest; `QuartzCore` on the macOS line, which raylib's own link line names; the run-time hint of `exe` per system; and a named case that ties the manifest to the tool. The packages were checked from the reference machine (digest, layout, header). | Written and reviewed; 826 tests. Each build is verified by the owner on that system, because none can run here. | T6, T7 |
 | P12 | **Release hygiene.** `changelog.md`, CI for steps 1 to 4 of section 10 and `README.md`, done; on the way, a rehearsal of a fresh clone found that `fai test` loads the shim and that `fetch` could not make `native/<target>` (both fixed and recorded in 6.7 and section 10). Left to the owner: the license of the shim and the Fai sources, and the tag `v0.1.0`. | CI is green on a fresh checkout: the workflow's commands were run by hand on a fresh clone, with `--locked`; the workflow itself has not run on a hosted runner, and its native lanes start experimental. | T10 |
-| P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each. | T8, T9 |
+| P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each (12.1). | T8, T9 |
 
 A phase is implemented by one subagent from a brief that names its files, its
 design and its gate. The brief has no open questions: what it does not settle
 is settled here. The gate reviews the diff and runs section 10 before the
 commit.
+
+### 12.1 The decision notes of P13
+
+**The single-file executable: not built.** Both run paths use one shared
+library with raylib's static library linked into it (6.7), because a Fai
+executable links the static C runtime while the objects of the official
+`raylib.lib` import the dynamic one: linked straight into a `fai build`
+executable, raylib leaves 31 unresolved `__imp_*` symbols (**verified**). One
+file therefore needs raylib rebuilt against the static runtime (`/MT` under
+MSVC), for every target and every raylib release, and no official package is
+built that way: it would mean building raylib from source everywhere and
+pinning each result by hash, the work `rltool fetch` exists to avoid. The
+shape it would take is known: a Fai manifest can link object files into an
+executable (`objects` under `[platform.native]`). Decision: stay with the
+library. `rltool exe` already puts the executable beside it, and a consumer
+ships the two together. Revisit when a consumer cannot ship two files.
+
+**raygui: not bound, and not in this package.** raygui's header (5.1-dev, read
+on 2026-12-12) declares 61 functions. 28 take and return only what the
+binding already maps: `Rectangle`, `Color`, text, `int`, `bool` and `float`.
+Two more take or return `Font`. Nine need a byte buffer or a list of strings
+(`GuiTextBox`, `GuiTextInputBox`, `GuiListViewEx`, `GuiLoadIcons`, …), which
+the FFI cannot carry. Two take a `Vector3` (`GuiColorPickerHSV`,
+`GuiColorPanelHSV`), which is not a mapped struct. The other 20 are controls
+that keep their state in the caller's variable: `GuiCheckBox` reads
+`*checked` and writes the new state back, `GuiSlider` the same with its
+value. A record result (9.3) returns what a function writes but cannot hand
+it a previous value, since its out leaves start at zero: a check box bound
+today would forget its state every frame. Binding those controls needs one
+more planner shape, an in-out leaf that takes the value and returns the new
+one, and raygui compiled into a library the shim can call, which is possible
+because raygui is one header whose implementation sits behind
+`RAYGUI_IMPLEMENTATION`. Decision: a second package, dependent on this one
+for the types, with the in-out leaf designed when it starts; and not until a
+consumer asks for it.
 
 ## 13. Open questions and risks
 
