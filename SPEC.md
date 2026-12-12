@@ -42,7 +42,7 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `LICENSE` | the MIT License, for this package's own sources; the vendored header keeps its zlib license and the example font its OFL |
 | `examples/HelloWorld.fai` | opens a window, draws 120 frames, closes; sets `LogType.Warning` and `Key.Escape` |
 | `examples/Proofs.fai` | 13 checks of every crossing shape through the real shim (9.4), 90 frames; ends with `proofs: 13 passed, 0 failed` |
-| `examples/Gallery.fai` | calls every bound function that an unattended run can and checks what is deterministic in each result (section 10); 60 frames; ends with `gallery: 227 passed, 0 failed`: the 79 checks of the six batches of P8, 10 on the color functions of P9, 32 on the monitors, the shapes texture, the gestures, the glyphs, the animated images, the pixel colors and the line collisions of P10, 75 on the image generators, the text made into an image, the functions that change an image, its colors and its draws, 7 on the polygon collisions and 24 on the strips, fans and triangle strips drawn into an image. The 41 screen draws and the three window-icon calls of the fixed-size variants are made and have no check. It writes `gallery-*` files into the root and removes them; they are ignored by git |
+| `examples/Gallery.fai` | calls every bound function that an unattended run can and checks what is deterministic in each result (section 10; with `proofs` and `hello-world` it calls every wrapper but the eleven functions `README.md` leaves to the owner); 60 frames; ends with `gallery: 227 passed, 0 failed`: the 79 checks of the six batches of P8, 10 on the color functions of P9, 32 on the monitors, the shapes texture, the gestures, the glyphs, the animated images, the pixel colors and the line collisions of P10, 75 on the image generators, the text made into an image, the functions that change an image, its colors and its draws, 7 on the polygon collisions and 24 on the strips, fans and triangle strips drawn into an image. The 41 screen draws and the three window-icon calls of the fixed-size variants are made and have no check. It writes `gallery-*` files into the root and removes them; they are ignored by git |
 | `examples/resources/` | the example font, `anonymous_pro_bold.ttf` (Anonymous Pro Bold), with its license in `anonymous_pro_bold-OFL.txt`: the SIL Open Font License 1.1; and `two_frames.gif`, a 50-byte animated GIF of two 1x1 frames, red then blue. The gallery loads both |
 | `tests/ColorSpec.fai` | fifteen named cases: packing, and each color function with a value raylib returns, seen through `rgba` |
 | `tests/GeneratedSpec.fai` | fifteen named cases, one per generated module and region |
@@ -1470,11 +1470,15 @@ and one message per directive problem, all prefixed `overrides line <n>: `
    `getCharPressed` result and a gamepad's name; their Fai side is covered
    by contracts.
 3. `fai fmt --check` and `rltool gen --check` both hold after a regeneration.
-4. Every P1 function that an unattended run can call is called by
-   `examples/Gallery.fai` on both run paths, and what is deterministic in its
-   result is checked there: 79 checks, which printed `gallery: 79 passed, 0
-   failed` on JIT and on the built executable (2026-12-12, Windows on ARM;
-   the ten checks of P9 and the thirty-two of P10 come on top). The P10 checks
+4. Every bound function that an unattended run can call is called by an
+   example, and what is deterministic in its result is checked there. The
+   three examples together call every one of the 374 wrappers except the
+   eleven functions `README.md` lists for the owner (**measured**,
+   2026-12-12): most by `examples/Gallery.fai`, the rest by `proofs` and by
+   `hello-world`. The gallery printed `gallery: 227 passed, 0 failed` on JIT
+   and on the built executable (2026-12-12, Windows on ARM): the 79 checks of
+   the P1 batches, the ten of P9, the 32 of P10's fourth step, the 75 of its
+   sixth and the 31 of its seventh. The P10 checks
    settle what steps 2 and 3 of that phase added: a color read back from an
    image, a glyph record read from its slot, a flag set as a parameter and as
    an optional result, a record result with an out leaf (`loadImageAnim`) and
