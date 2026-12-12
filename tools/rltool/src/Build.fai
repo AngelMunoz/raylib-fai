@@ -9,7 +9,7 @@ import errorhandling.Results as Results
 // directly, on systems where no one has run them yet.
 /// Compile the C shim for the host target into native/<target>/.
 public build : Host.Host 'e -> Result String (List String) / 'e
-let build host = target host |> Results.bind (builtFor host)
+let build host = Target.of host |> Results.bind (builtFor host)
 
 /// Build package executable `name` beside the shim.
 public exe : Host.Host 'e -> String -> Result String (List String) / 'e
@@ -17,42 +17,19 @@ let exe host name = Host.attempt (fun _ -> Native.plainName name) |> Results.bin
 
 // The build once the host target is known.
 builtFor : Host.Host 'e -> String -> Result String (List String) / 'e
-let builtFor host target = placeOf host target |> Results.bind (placedBuild host)
+let builtFor host target = Target.place host target |> Results.bind (placedBuild host)
 
 // The exe build once `name` is accepted.
 namedExe : Host.Host 'e -> String -> Result String (List String) / 'e
-let namedExe host name = target host |> Results.bind (targetExe host name)
+let namedExe host name = Target.of host |> Results.bind (targetExe host name)
 
 // The exe build once the target is known.
 targetExe : Host.Host 'e -> String -> String -> Result String (List String) / 'e
-let targetExe host name target = placeOf host target |> Results.bind (placedExe host name)
-
-// The target from `fai build-info`, a failure of the run as
-// `fai build-info: <message>`.
-target : Host.Host 'e -> Result String (List String) / 'e
-let target host =
-  host.run (Host.request "fai" [
-    "build-info"
-  ]) |> Results.mapError buildInfoProblem |> Results.bind infoTarget
-
-// The run failure of `fai build-info` as the one-element list.
-buildInfoProblem : String -> List String
-let buildInfoProblem message = ["fai build-info: " ++ message]
-
-// The target of a finished `fai build-info`.
-infoTarget : Host.Run -> Result String (List String)
-let infoTarget run = Host.attempt (fun _ -> Native.targetOf (Host.output run))
+let targetExe host name target = Target.place host target |> Results.bind (placedExe host name)
 
 // A run's exit code, its problem as the one-element list the commands report.
 runCode : Host.Run -> Result Int (List String)
 let runCode run = Results.mapError (fun message -> [message]) (Host.codeOf run)
-
-// The place of a target under the working directory.
-placeOf : Host.Host 'e -> String -> Result Native.Place (List String) / 'e
-let placeOf host target =
-  Host.attempt (fun _ ->
-    host.currentDirectory ()) |> Results.bind (fun root ->
-    Host.attempt (fun _ -> Native.place root target))
 
 // The build for `place`.
 placedBuild : Host.Host 'e -> Native.Place -> Result String (List String) / 'e

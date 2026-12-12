@@ -30,6 +30,11 @@ type Acc = {
 public parse : String -> Result Model.Header (List Model.ParseError)
 let parse text = finish (walk (numberedFrom 1 (String.split "\n" text) []) initial)
 
+/// One parse error as `line <n>: <message>`.
+public describe : Model.ParseError -> String
+let describe problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message
+example: describe { line = 3, message = "no name" } = "line 3: no name"
+
 // The accumulator every parse starts from.
 initial : Acc
 let initial = {

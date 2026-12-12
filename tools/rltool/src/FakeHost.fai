@@ -11,16 +11,19 @@ public type Files = List (String * String)
 
 /// The content of `path` in `files`: `Ok (Some text)`, `Ok None` when the file is absent.
 public lookup : Files -> String -> Result (Option String) String
-let lookup files path = Ok (Option.map contentOf (List.find (holdsPath path) files))
+let lookup files path = Ok (Option.map secondOf (List.find (keyed path) files))
 example: lookup [("a", "one"), ("b", "two")] "b" = Ok (Some "two")
 example: lookup [("a", "one")] "c" = Ok None
 
 /// A host over `files`. A read of a missing file is the error `no file <path>`;
-/// a write and a removal succeed and are forgotten; no directory, environment
-/// or process is set up until a combinator below supplies one.
+/// a write and a removal succeed and are forgotten. Nothing else is set up
+/// until a combinator below supplies it, and a rename no combinator allowed
+/// fails with `no rename expected`, so a command never moves a file by
+/// accident.
 public fake : Files -> Host.Host { }
 let fake files = {
   currentDirectory = fun _ -> Err "no directory",
+  entries = fun _ -> Ok [],
   fileExists = existsIn files,
   getEnv = fun _ -> None,
   makeDirectories = fun _ -> Ok (),
@@ -28,7 +31,11 @@ let fake files = {
   printError = fun _ -> (),
   readFile = readIn files,
   removeFile = fun _ -> Ok (),
+  removeTree = fun _ -> Ok (),
+  rename = fun _ _ -> Err "no rename expected",
   run = fun _ -> Err "no process scripted",
+  sha256 = fun _ -> Err "no digest scripted",
+  withTemporaryDirectory = fun parent work -> work (temporary parent),
   writeFile = fun _ _ -> Ok ()
 }
 
@@ -50,22 +57,51 @@ let withEnv variables host = { host with getEnv = lookupIn variables }
 public withRuns : List (Host.Request * Host.Run) -> Host.Host 'e -> Host.Host 'e
 let withRuns runs host = { host with run = runOfScript runs }
 
+/// A host whose `sha256` answers the digest scripted for exactly that path,
+/// and fails with `no digest scripted for <path>` for any other.
+public withDigests : List (String * String) -> Host.Host 'e -> Host.Host 'e
+let withDigests digests host = { host with sha256 = digestOfScript digests }
+
+/// A listing: a directory's path and its entries as path and is-directory pairs.
+public type Listing = String * List (String * Bool)
+
+/// A host whose `entries` answers the listing scripted for exactly that
+/// directory, and fails with `no listing scripted for <path>` for any other.
+public withListings : List Listing -> Host.Host 'e -> Host.Host 'e
+let withListings listings host = { host with entries = listingOfScript listings }
+
 /// A host whose `removeFile` fails with `removed <path>`, so a test sees what a
 /// command removes.
 public reportingRemoves : Host.Host 'e -> Host.Host 'e
 let reportingRemoves host = { host with removeFile = fun path -> Err ("removed " ++ path) }
 
+/// A host whose `rename` succeeds and is forgotten, for the commands that move
+/// a file on their way.
+public moving : Host.Host 'e -> Host.Host 'e
+let moving host = { host with rename = fun _ _ -> Ok () }
+
+/// A host whose `rename` fails with `renamed <source> to <destination>`, so a
+/// test sees what a command moves.
+public reportingRenames : Host.Host 'e -> Host.Host 'e
+let reportingRenames host = { host with
+  rename = fun source destination -> Err ("renamed " ++ source ++ " to " ++ destination)
+}
+
+// The temporary directory a fetch works in: the parent joined with `temporary`.
+temporary : String -> String
+let temporary parent = Native.join [parent, "temporary"]
+
 // Whether `pair` is the entry whose first part is `key`.
-holdsPath : String -> String * String -> Bool
-let holdsPath key pair =
+keyed : String -> String * 'a -> Bool
+let keyed key pair =
   match pair with
   | (name, _) -> name = key
 
-// The content of one entry.
-contentOf : String * String -> String
-let contentOf pair =
+// The second part of an entry.
+secondOf : String * 'a -> 'a
+let secondOf pair =
   match pair with
-  | (_, content) -> content
+  | (_, value) -> value
 
 // Whether `entry` is the run scripted for `request`.
 holdsRequest : Host.Request -> Host.Request * Host.Run -> Bool
@@ -90,7 +126,21 @@ let fileAt path maybe =
 
 // The `getEnv` of a scripted environment: the variable's value, `None` when unset.
 lookupIn : List (String * String) -> String -> Option String
-let lookupIn variables name = Option.map contentOf (List.find (holdsPath name) variables)
+let lookupIn variables name = Option.map secondOf (List.find (keyed name) variables)
+
+// The `sha256` of a script: the digest of the entry whose path is this one.
+digestOfScript : List (String * String) -> String -> Result String String
+let digestOfScript digests path =
+  match List.find (keyed path) digests with
+  | Some entry -> Ok (secondOf entry)
+  | None -> Err ("no digest scripted for " ++ path)
+
+// The `entries` of a script: the listing of the entry whose path is this one.
+listingOfScript : List Listing -> String -> Result (List (String * Bool)) String
+let listingOfScript listings path =
+  match List.find (keyed path) listings with
+  | Some entry -> Ok (secondOf entry)
+  | None -> Err ("no listing scripted for " ++ path)
 
 // The `run` of a script: the run of the entry whose request is this one.
 runOfScript : List (Host.Request * Host.Run) -> Host.Request -> Result Host.Run String / 'e

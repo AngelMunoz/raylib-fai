@@ -8,6 +8,7 @@ import errorhandling.Results as Results
 public type Command =
   | Build
   | Exe String
+  | Fetch (Option String)
   | Gen GenOptions
   | Header String
   | Help
@@ -32,12 +33,13 @@ let usage = String.join "\n" [
   "usage: rltool <command> [options]",
   "",
   "commands:",
-  "  gen          regenerate the binding and the C shim from the vendored header",
-  "  header       summarize what the parser finds in raylib.h",
-  "  build        compile the C shim into native/<target>/",
-  "  exe [name]   build a package executable beside the shim (default: hello-world)",
-  "  help         show this usage",
-  "  version      show the tool's version",
+  "  gen             regenerate the binding and the C shim from the vendored header",
+  "  header          summarize what the parser finds in raylib.h",
+  "  build           compile the C shim into native/<target>/",
+  "  exe [name]      build a package executable beside the shim (default: hello-world)",
+  "  fetch [version] download the official raylib package for the host target (default: the vendored header's version)",
+  "  help            show this usage",
+  "  version         show the tool's version",
   "",
   "options:",
   "  --check           gen writes nothing and fails when a generated file differs",
@@ -62,6 +64,8 @@ let namedCommand command rest =
     noArguments rest Build "build"
   else if command = "exe" then
     exeName rest
+  else if command = "fetch" then
+    fetchVersion rest
   else if command = "header" then
     parseOptions false false None rest |> Results.map (fun options -> Header options.header)
   else if command = "gen" then
@@ -86,6 +90,18 @@ let exeName rest =
       Ok (Exe name)
     else
       Err "exe takes one executable name at most"
+
+// The words after `fetch`: no word means the vendored header's version, one
+// word is the version, more is a usage error.
+fetchVersion : List String -> Result Command String
+let fetchVersion rest =
+  match List.head rest with
+  | None -> Ok (Fetch None)
+  | Some version ->
+    if List.isEmpty (List.drop 1 rest) then
+      Ok (Fetch (Some version))
+    else
+      Err "fetch takes one version at most"
 
 // A path may be any non-empty string.
 nonEmptyPath : String -> Option String

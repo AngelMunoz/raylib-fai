@@ -2,9 +2,10 @@ module Native
 
 import errorhandling.Results as Results
 
-// Pure helpers for the native build steps: where a target's files live, the
-// command lines and batch text that build them, and the messages the `build`
-// and `exe` commands report. Nothing here touches the world.
+// Pure helpers for the native steps: where a target's files live, the command
+// lines and batch text that build them, the names and checksums of the official
+// raylib package that `fetch` installs, and the messages the commands report.
+// Nothing here touches the world.
 /// How a target's shim is built: the system it names. `Msvc` carries the vcvars
 /// batch of Visual Studio that matches the target.
 public type System =
@@ -85,10 +86,6 @@ let systemOf target =
 /// The batch file `build` and `exe` write into the root and run for a moment.
 public batchName : String
 let batchName = "rltool-vsenv.cmd"
-
-/// The fetch script's path, for the messages of the steps it precedes.
-public fetchScript : String
-let fetchScript = join ["tools", "fetch-raylib.ps1"]
 
 /// Where the `target`'s native files live under `root` (native text).
 public place : String -> String -> Result Place String
@@ -228,6 +225,137 @@ let raylibLibrary place =
   | Msvc _ -> join [place.raylib, "lib", "raylib.lib"]
   | _ -> join [place.raylib, "lib", "libraylib.a"]
 
+// The official prebuilt raylib package of every target one is mapped for.
+assets : List (String * String)
+let assets = [
+  ("aarch64-pc-windows-msvc", "winarm64_msvc16.zip"),
+  ("x86_64-pc-windows-msvc", "win64_msvc16.zip"),
+  ("i686-pc-windows-msvc", "win32_msvc16.zip"),
+  ("aarch64-apple-darwin", "macos.tar.gz"),
+  ("x86_64-apple-darwin", "macos.tar.gz"),
+  ("aarch64-unknown-linux-gnu", "linux_arm64.tar.gz"),
+  ("x86_64-unknown-linux-gnu", "linux_amd64.tar.gz")
+]
+
+/// The archive of the official prebuilt raylib package for `target`; `Err` for
+/// a target no package is mapped for.
+public assetOf : String -> Result String String
+let assetOf target =
+  Results.ofOption ("no prebuilt raylib package is mapped for target '" ++ target ++ "'; add one to rltool") (Option.map second (List.find (keyed target) assets))
+
+/// The archive's file name for `version`: `raylib-<version>_<asset>`.
+public archiveName : String -> String -> String
+let archiveName version asset = "raylib-" ++ version ++ "_" ++ asset
+example: archiveName "6.2" "winarm64_msvc16.zip" = "raylib-6.2_winarm64_msvc16.zip"
+
+/// The release download URL of `version`'s `asset`.
+public urlOf : String -> String -> String
+let urlOf version asset =
+  "https://github.com/raysan5/raylib/releases/download/" ++ version ++ "/" ++ archiveName version asset
+example: urlOf "6.2" "winarm64_msvc16.zip" = "https://github.com/raysan5/raylib/releases/download/6.2/raylib-6.2_winarm64_msvc16.zip"
+
+// The SHA-256 of every archive that has been verified once, recorded from the
+// official release download. An archive without a pinned hash is accepted with
+// a warning that prints the hash to pin; the owner pins the others in a later
+// phase.
+checksums : List (String * String)
+let checksums = [
+  ("raylib-6.2_winarm64_msvc16.zip", "027454A16018793C173FE20005100487C246235E61D2A096EC2E31357BAD4AC6")
+]
+
+/// The pinned SHA-256 of `archive` in upper case; `None` when it has none.
+public pinned : String -> Option String
+let pinned archive = Option.map second (List.find (keyed archive) checksums)
+example: pinned "raylib-6.2_winarm64_msvc16.zip" = Some "027454A16018793C173FE20005100487C246235E61D2A096EC2E31357BAD4AC6"
+example: pinned "raylib-6.2_linux_amd64.tar.gz" = None
+
+// Whether `pair` is the entry whose first part is `key`.
+keyed : String -> String * 'a -> Bool
+let keyed key pair =
+  match pair with
+  | (name, _) -> name = key
+
+// The second part of a pair.
+second : String * 'a -> 'a
+let second pair =
+  match pair with
+  | (_, value) -> value
+
+/// The stamp file inside an installed raylib package, holding its version.
+public stampName : String
+let stampName = ".raylib-version"
+
+/// A raylib version for `fetch`: non-empty, and every character a letter, a
+/// digit or `.`.
+public plainVersion : String -> Result String String
+let plainVersion version =
+  if version = "" then
+    Err "fetch needs a raylib version"
+  else if List.all versionChar (Text.chars version) then
+    Ok version
+  else
+    Err ("'" ++ version ++ "' is not a raylib version")
+example: plainVersion "6.2" = Ok "6.2"
+example: plainVersion "" = Err "fetch needs a raylib version"
+example: plainVersion "6 2" = Err "'6 2' is not a raylib version"
+
+// Whether `text` is one letter, digit or `.`.
+versionChar : String -> Bool
+let versionChar text = Text.isUpper text || Text.isLower text || Text.isDigit text || text = "."
+
+/// Whether a package's header text is the vendored one, every `\r\n` read as
+/// `\n`.
+public sameHeader : String -> String -> Bool
+let sameHeader package vendored = withoutReturns package = withoutReturns vendored
+example: sameHeader "a\r\nb" "a\nb" = true
+example: sameHeader "a\nb" "a\nb\n" = false
+
+// The text with every `\r\n` read as `\n`.
+withoutReturns : String -> String
+let withoutReturns text = String.join "\n" (String.split "\r\n" text)
+
+/// The arguments `curl` downloads `url` into `archive` with.
+public curlArguments : String -> String -> List String
+let curlArguments url archive = [
+  "--fail",
+  "--location",
+  "--silent",
+  "--show-error",
+  "--max-time",
+  "300",
+  "--output",
+  archive,
+  url
+]
+
+/// The arguments that extract `archive` into `directory`: `-xzf` for a
+/// `.tar.gz` asset, `-xf` for the zip assets.
+public extractArguments : String -> String -> String -> List String
+let extractArguments asset archive directory =
+  if Text.endsWith ".tar.gz" asset then
+    ["-xzf", archive, "-C", directory]
+  else
+    ["-xf", archive, "-C", directory]
+
+/// The system root the extractor falls back to when `SystemRoot` is unset.
+public defaultSystemRoot : String
+let defaultSystemRoot = "C:\\Windows"
+
+/// The extractor of the host for its system root: bsdtar beside it on Windows,
+/// where a GNU tar may come first on `PATH` and reads `C:` as a remote host;
+/// `tar` elsewhere.
+public extractor : String -> String
+let extractor systemRoot =
+  if Path.nativeEncoding = "windows" then join [systemRoot, "System32", "tar.exe"] else "tar"
+example: Text.endsWith "tar.exe" (extractor defaultSystemRoot) || extractor defaultSystemRoot = "tar"
+
+/// A temporary directory's path as the messages show it: without the `\\?\`
+/// prefix of its Windows form.
+public unprefixed : String -> String
+let unprefixed path = if Text.startsWith "\\\\?\\" path then String.drop 4 path else path
+example: unprefixed "\\\\?\\E:\\repo" = "E:\\repo"
+example: unprefixed "E:\\repo" = "E:\\repo"
+
 /// An executable name for `exe`: non-empty, and every character a letter, a
 /// digit, `-` or `_`.
 public plainName : String -> Result String String
@@ -277,11 +405,11 @@ let failed code directory output =
 /// Why `build` stops when raylib is not installed for `place`.
 public missingRaylib : Place -> String
 let missingRaylib place =
-  "raylib is not installed under " ++ place.raylib ++ "; run " ++ fetchScript ++ " first"
+  "raylib is not installed under " ++ place.raylib ++ "; run rltool fetch first"
 
 /// Why `exe` stops when the shim is not built for `place`.
 public missingShim : Place -> String
 let missingShim place =
   match place.system with
-  | Msvc _ -> "the shim DLL is missing; run " ++ fetchScript ++ " and rltool build first"
-  | _ -> "the shim library is missing; run " ++ fetchScript ++ " and rltool build first"
+  | Msvc _ -> "the shim DLL is missing; run rltool fetch and rltool build first"
+  | _ -> "the shim library is missing; run rltool fetch and rltool build first"

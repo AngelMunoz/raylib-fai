@@ -326,9 +326,9 @@ let windowsPlace = placeAt "root" "aarch64-pc-windows-msvc"
 let case011 _ = Expect.all [
   Expect.equal showText (Ok "command failed with exit code 92 (run in native dir):\ncl : fatal error C1083") (Ok (Native.failed 92 "native dir" "cl : fatal error C1083")),
   Expect.equal showText (Ok "command failed with exit code 3 (run in native dir):") (Ok (Native.failed 3 "native dir" "")),
-  Expect.equal showText (Ok ("raylib is not installed under " ++ windowsPlace.raylib ++ "; run " ++ Native.fetchScript ++ " first")) (Ok (Native.missingRaylib windowsPlace)),
-  Expect.equal showText (Ok ("the shim DLL is missing; run " ++ Native.fetchScript ++ " and rltool build first")) (Ok (Native.missingShim windowsPlace)),
-  Expect.equal showText (Ok ("the shim library is missing; run " ++ Native.fetchScript ++ " and rltool build first")) (Ok (Native.missingShim (placeAt "root" "aarch64-apple-darwin")))
+  Expect.equal showText (Ok ("raylib is not installed under " ++ windowsPlace.raylib ++ "; run rltool fetch first")) (Ok (Native.missingRaylib windowsPlace)),
+  Expect.equal showText (Ok "the shim DLL is missing; run rltool fetch and rltool build first") (Ok (Native.missingShim windowsPlace)),
+  Expect.equal showText (Ok "the shim library is missing; run rltool fetch and rltool build first") (Ok (Native.missingShim (placeAt "root" "aarch64-apple-darwin")))
 ]
 
 let case012 _ = Expect.all [
@@ -351,6 +351,89 @@ let showListed outcome =
   | Err problems -> "error: " ++ String.join "; " problems
 example: showListed (Err ["a", "b"]) = "error: a; b"
 
+// An Option of text as one line.
+showOption : Option String -> String
+let showOption option =
+  match option with
+  | Some text -> "some " ++ text
+  | None -> "none"
+
+// A Bool as one line.
+showBool : Bool -> String
+let showBool value = if value then "true" else "false"
+
+let case013 _ = Expect.all [
+  Expect.equal showText (Ok "winarm64_msvc16.zip") (Native.assetOf "aarch64-pc-windows-msvc"),
+  Expect.equal showText (Ok "win64_msvc16.zip") (Native.assetOf "x86_64-pc-windows-msvc"),
+  Expect.equal showText (Ok "win32_msvc16.zip") (Native.assetOf "i686-pc-windows-msvc"),
+  Expect.equal showText (Ok "macos.tar.gz") (Native.assetOf "aarch64-apple-darwin"),
+  Expect.equal showText (Ok "macos.tar.gz") (Native.assetOf "x86_64-apple-darwin"),
+  Expect.equal showText (Ok "linux_arm64.tar.gz") (Native.assetOf "aarch64-unknown-linux-gnu"),
+  Expect.equal showText (Ok "linux_amd64.tar.gz") (Native.assetOf "x86_64-unknown-linux-gnu"),
+  Expect.equal showText (Err "no prebuilt raylib package is mapped for target 'wasm32-unknown-unknown'; add one to rltool") (Native.assetOf "wasm32-unknown-unknown")
+]
+
+let case014 _ = Expect.all [
+  Expect.equal showText (Ok "raylib-6.2_winarm64_msvc16.zip") (Ok (Native.archiveName "6.2" "winarm64_msvc16.zip")),
+  Expect.equal showText (Ok "raylib-6.2_linux_amd64.tar.gz") (Ok (Native.archiveName "6.2" "linux_amd64.tar.gz")),
+  Expect.equal showText (Ok "https://github.com/raysan5/raylib/releases/download/6.2/raylib-6.2_winarm64_msvc16.zip") (Ok (Native.urlOf "6.2" "winarm64_msvc16.zip")),
+  Expect.equal showOption (Some "027454A16018793C173FE20005100487C246235E61D2A096EC2E31357BAD4AC6") (Native.pinned "raylib-6.2_winarm64_msvc16.zip"),
+  Expect.equal showOption None (Native.pinned "raylib-6.2_linux_amd64.tar.gz"),
+  Expect.equal showText (Ok ".raylib-version") (Ok Native.stampName)
+]
+
+let case015 _ = Expect.all [
+  Expect.equal showText (Ok "6.2") (Native.plainVersion "6.2"),
+  Expect.equal showText (Ok "6.2.1") (Native.plainVersion "6.2.1"),
+  Expect.equal showText (Err "fetch needs a raylib version") (Native.plainVersion ""),
+  Expect.equal showText (Err "'6 2' is not a raylib version") (Native.plainVersion "6 2"),
+  Expect.equal showText (Err "'6-2' is not a raylib version") (Native.plainVersion "6-2"),
+  Expect.equal showBool true (Native.sameHeader "#define A 1\r\n#define B 2\r\n" "#define A 1\n#define B 2\n"),
+  Expect.equal showBool false (Native.sameHeader "#define A 1\n" "#define A 2\n"),
+  Expect.equal showLines [
+    "--fail",
+    "--location",
+    "--silent",
+    "--show-error",
+    "--max-time",
+    "300",
+    "--output",
+    "the archive",
+    "the url"
+  ] (Native.curlArguments "the url" "the archive"),
+  Expect.equal showLines [
+    "-xf",
+    "the archive",
+    "-C",
+    "the dir"
+  ] (Native.extractArguments "winarm64_msvc16.zip" "the archive" "the dir"),
+  Expect.equal showLines [
+    "-xzf",
+    "the archive",
+    "-C",
+    "the dir"
+  ] (Native.extractArguments "linux_amd64.tar.gz" "the archive" "the dir")
+]
+
+let case016 _ = Expect.all [
+  Expect.equal showText (Ok (Native.join [
+    "D:\\Win",
+    "System32",
+    "tar.exe"
+  ])) (Ok (if Path.nativeEncoding = "windows" then Native.extractor "D:\\Win" else "tar")),
+  Expect.equal showText (Ok "E:\\repo") (Ok (Native.unprefixed "\\\\?\\E:\\repo")),
+  Expect.equal showText (Ok "E:\\repo") (Ok (Native.unprefixed "E:\\repo")),
+  Expect.equal showText (Ok "C:\\Windows") (Ok Native.defaultSystemRoot)
+]
+
+let case017 _ = Expect.all [
+  Expect.equal showCode (Ok 1) (Host.scoped identity (Ok 1)),
+  Expect.equal showCode (Err "boom") (Host.scoped identity (Err (FileSystem.BodyError "boom"))),
+  Expect.equal showCode (Err "close: closed") (Host.scoped identity (Err (FileSystem.OpenError (FileSystem.error FileSystem.Closed "close" None "closed")))),
+  Expect.equal showCode (Err "the temporary directory could not be removed: close: closed") (Host.scoped identity (Err (FileSystem.CloseError (FileSystem.error FileSystem.Closed "close" None "closed")))),
+  Expect.equal showCode (Err "boom; the temporary directory could not be removed: close: closed") (Host.scoped identity (Err (FileSystem.BodyAndCloseError "boom" (FileSystem.error FileSystem.Closed "close" None "closed"))))
+]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "native" [
   Test.test "targetOf reads the quoted target of fai build-info's line" case001,
@@ -364,5 +447,10 @@ let tests = Test.describe "native" [
   Test.test "plainName takes letters, digits, - and _" case009,
   Test.test "builtShim and builtExe name what was built and its run-time hint" case010,
   Test.test "failed, missingRaylib and missingShim state the problem exactly" case011,
-  Test.test "the Host helpers read the code and output of a run" case012
+  Test.test "the Host helpers read the code and output of a run" case012,
+  Test.test "assetOf maps every target's archive and refuses the rest" case013,
+  Test.test "archiveName, urlOf, pinned and stampName name the official package" case014,
+  Test.test "plainVersion, sameHeader and the two argument lists of fetch" case015,
+  Test.test "extractor, unprefixed and defaultSystemRoot name the extractor and its paths" case016,
+  Test.test "scoped shows the body's problem or the scope's own" case017
 ]

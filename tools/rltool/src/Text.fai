@@ -91,6 +91,17 @@ let isDigit text = String.length text = 1 && String.contains "0123456789" text
 example: isDigit "7" = true
 example: isDigit "a" = false
 
+// The lower-case hexadecimal digit of a value in `0..15`.
+lowerDigit : Int -> String
+let lowerDigit value = String.substring value 1 "0123456789abcdef"
+
+/// The two lower-case hexadecimal digits of a byte in `0..255`.
+public lowerHex : Int -> String
+let lowerHex byte = lowerDigit (Int.shiftRightLogical byte 4) ++ lowerDigit (Int.and byte 15)
+example: lowerHex 0 = "00"
+example: lowerHex 255 = "ff"
+example: lowerHex 26 = "1a"
+
 /// `0x` and `value` in upper-case hexadecimal, left-padded with zeros to at
 /// least `width` digits. `value` is non-negative.
 public toHex : Int -> Int -> String

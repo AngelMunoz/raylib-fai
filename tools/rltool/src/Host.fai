@@ -1,6 +1,7 @@
 module Host
 
 import errorhandling.Results as Results
+import errorhandling.Traverse as Traverse
 
 /// What a command may do to the outside world, as a record of functions over an
 /// effect row, so tests can supply fakes. Paths are `/`-separated and relative
@@ -8,6 +9,7 @@ import errorhandling.Results as Results
 /// as `currentDirectory` answers; every path goes through `withNativePath`.
 public type Host 'e = {
   currentDirectory : Unit -> Result String String / 'e,
+  entries : String -> Result (List (String * Bool)) String / 'e,
   fileExists : String -> Result Bool String / 'e,
   getEnv : String -> Option String / 'e,
   makeDirectories : String -> Result Unit String / 'e,
@@ -15,7 +17,11 @@ public type Host 'e = {
   printError : String -> Unit / 'e,
   readFile : String -> Result String String / 'e,
   removeFile : String -> Result Unit String / 'e,
+  removeTree : String -> Result Unit String / 'e,
+  rename : String -> String -> Result Unit String / 'e,
   run : Request -> Result Run String / 'e,
+  sha256 : String -> Result String String / 'e,
+  withTemporaryDirectory : String -> (String -> Result String String / 'e) -> Result String String / 'e,
   writeFile : String -> String -> Result Unit String / 'e
 }
 
@@ -27,9 +33,10 @@ public type Request = { arguments : List String, executable : String }
 public type Run = { chunks : List ProcessHost.Chunk, exits : List (Option ProcessHost.Exit) }
 
 /// The real host over the standard capabilities.
-public over : { console : Console, env : Env, fs : FileSystem, process : ProcessHost.Process | _ } -> Host { Console, Env, FileSystem, ProcessHost.Process }
+public over : { concurrency : Concurrency, console : Console, env : Env, fs : FileSystem, process : ProcessHost.Process | _ } -> Host { Concurrency, Console, Env, FileSystem, ProcessHost.Process }
 let over runtime = {
   currentDirectory = fun _ -> directory runtime,
+  entries = fun p -> entryList runtime p,
   fileExists = fun p -> withNativePath p (fun path -> FileSystem.exists runtime.fs path),
   getEnv = fun name -> runtime.env.get name,
   makeDirectories = fun p -> withNativePath p runtime.fs.createDirectories,
@@ -37,7 +44,11 @@ let over runtime = {
   printError = fun s -> runtime.console.writeError s,
   readFile = fun p -> withNativePath p runtime.fs.readFile,
   removeFile = fun p -> withNativePath p runtime.fs.removeFile,
+  removeTree = fun p -> withNativePath p runtime.fs.removeTree,
+  rename = fun source destination -> renamed runtime source destination,
   run = fun request -> runProcess runtime.process request,
+  sha256 = fun p -> digest runtime p,
+  withTemporaryDirectory = fun parent work -> scoped identity (withDirectory runtime parent work),
   writeFile = fun p text -> withNativePath p (fun path -> runtime.fs.writeFile path text)
 }
 
@@ -66,9 +77,32 @@ let codeOf run =
 public output : Run -> String
 let output run = String.join "" (List.map chunkText run.chunks)
 
+/// The lower-case hexadecimal of `bytes`: two digits per byte.
+public hexOf : Bytes -> String
+let hexOf bytes = String.join "" (List.map Text.lowerHex (Bytes.toList bytes))
+example: hexOf (Bytes.fromList [222, 173, 190, 239]) = "deadbeef"
+
 /// A host operation's problem as the one-element list the commands report.
 public attempt : (() -> Result 'a String / 'e) -> Result 'a (List String) / 'e
 let attempt operation = Results.mapError (fun problem -> [problem]) (operation ())
+
+/// A temporary-directory scope's problem as text: the body's own, shown by
+/// `show`, or the open's or the removal's.
+public scoped : ('error -> String) -> Result 'a (FileSystem.ScopeError 'error) -> Result 'a String
+let scoped show result =
+  match result with
+  | Ok value -> Ok value
+  | Err (FileSystem.OpenError error) -> Err (FileSystem.errorToString error)
+  | Err (FileSystem.OpenAndCloseError error _) -> Err (FileSystem.errorToString error)
+  | Err (FileSystem.BodyError problem) -> Err (show problem)
+  | Err (FileSystem.CloseError error) -> Err (removalProblem error)
+  | Err (FileSystem.BodyAndCloseError problem error) ->
+    Err (show problem ++ "; " ++ removalProblem error)
+
+// The message when a temporary directory could not be removed.
+removalProblem : FileSystem.Error -> String
+let removalProblem error =
+  "the temporary directory could not be removed: " ++ FileSystem.errorToString error
 
 // The text of one chunk: its bytes as UTF-8, or one character per byte.
 chunkText : ProcessHost.Chunk -> String
@@ -89,6 +123,68 @@ let directory runtime =
 // A path as text, its problem as text.
 nativeText : Path -> Result String String
 let nativeText path = Results.mapError Path.errorToString (Path.toString path)
+
+// The `entries` of the real host: the path as native text, then the directory
+// listing as path and is-directory pairs.
+entryList : { concurrency : Concurrency, fs : FileSystem | _ } -> String -> Result (List (String * Bool)) String / { Concurrency, FileSystem }
+let entryList runtime text =
+  Path.fromString text |> Results.mapError Path.errorToString |> Results.bind (listed runtime)
+
+// The listing of one native path, its entries read in order.
+listed : { concurrency : Concurrency, fs : FileSystem | _ } -> Path.Path -> Result (List (String * Bool)) String / { Concurrency, FileSystem }
+let listed runtime path =
+  scoped FileSystem.errorToString (Directory.list runtime 10000 path) |> Results.bind entriesOf
+
+// The entries of a listing as native path and is-directory pairs, in order.
+entriesOf : List FileSystem.Entry -> Result (List (String * Bool)) String
+let entriesOf entries = Traverse.traverseResultM entryOf entries
+
+// One listing entry as its native path and whether it is a directory.
+entryOf : FileSystem.Entry -> Result (String * Bool) String
+let entryOf entry =
+  nativeText entry.path |> Results.map (fun path -> (path, directoryHint entry.hint))
+
+// Whether an entry's hint says it is a directory.
+directoryHint : Option FileSystem.EntryKind -> Bool
+let directoryHint hint =
+  match hint with
+  | Some FileSystem.Directory -> true
+  | _ -> false
+
+// The `rename` of the real host: both paths as native text, then `fs.rename`.
+renamed : { fs : FileSystem | _ } -> String -> String -> Result Unit String / { FileSystem }
+let renamed runtime source destination =
+  Path.fromString source |> Results.mapError Path.errorToString |> Results.bind (renamedOnto runtime destination)
+
+// The rename once the source path is built: the destination path.
+renamedOnto : { fs : FileSystem | _ } -> String -> Path.Path -> Result Unit String / { FileSystem }
+let renamedOnto runtime destination sourcePath =
+  Path.fromString destination |> Results.mapError Path.errorToString |> Results.bind (renamedTo runtime sourcePath)
+
+// The rename once both paths are built.
+renamedTo : { fs : FileSystem | _ } -> Path.Path -> Path.Path -> Result Unit String / { FileSystem }
+let renamedTo runtime sourcePath destinationPath =
+  Results.mapError FileSystem.errorToString (runtime.fs.rename sourcePath destinationPath)
+
+// The bytes a digest may read: 64 MiB, ample for any raylib archive.
+digestLimit : Int
+let digestLimit = 67108864
+
+// The `sha256` of the real host: the file read within the digest limit, its
+// digest as lower-case hexadecimal.
+digest : { fs : FileSystem | _ } -> String -> Result String String / { FileSystem }
+let digest runtime path =
+  withNativePath path (fun file ->
+    runtime.fs.readBytes file digestLimit) |> Results.map (fun bytes -> hexOf (Crypto.sha256 bytes))
+
+// The `withTemporaryDirectory` of the real host: the parent as a native path,
+// then a temporary directory under it, the work over its path as native text.
+withDirectory : { concurrency : Concurrency, fs : FileSystem | _ } -> String -> (String -> Result String String / 'e) -> Result String (FileSystem.ScopeError String) / { Concurrency, FileSystem | 'e }
+let withDirectory runtime parent work =
+  match Path.fromString parent with
+  | Ok path ->
+    Temp.withDirectory runtime path (fun directory -> Results.bind work (nativeText directory.path))
+  | Err error -> Err (FileSystem.BodyError (Path.errorToString error))
 
 // The launch description of a request: the working directory and the
 // environment of rltool, no input, both outputs piped.

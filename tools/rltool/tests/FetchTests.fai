@@ -1,0 +1,367 @@
+module FetchTests
+
+// The fetch command over the fake host. Every case builds its own host and
+// uses it once (a `Host` value from a test module used twice crashes the
+// compiler, SPEC.md 7.6); every path is built with `Native.join` and the
+// extractor's name comes from `Native.extractor`, so the suite holds on any
+// platform. The fake refuses a rename until a case allows one, so a fetch that
+// moved the wrong thing, or moved twice, fails its test.
+// The `fai build-info` line of the Windows target.
+infoLine : String
+let infoLine =
+  "{\"schemaVersion\":1,\"version\":\"0.1.0\",\"target\":\"aarch64-pc-windows-msvc\",\"profile\":\"release\"}"
+
+// The `fai build-info` line of a Linux target.
+linuxInfoLine : String
+let linuxInfoLine =
+  "{\"schemaVersion\":1,\"version\":\"0.1.0\",\"target\":\"x86_64-unknown-linux-gnu\",\"profile\":\"release\"}"
+
+// The `fai build-info` line of an unmapped target.
+wasmInfoLine : String
+let wasmInfoLine = "{\"target\":\"wasm32-unknown-unknown\"}"
+
+// A finished run: `out` its stdout text, `code` its exit.
+ran : String -> Int -> Host.Run
+let ran out code = Host.exited out "" code
+
+// A command outcome as one line.
+showOutcome : Result String (List String) -> String
+let showOutcome outcome =
+  match outcome with
+  | Ok text -> "ok " ++ text
+  | Err problems -> "failed [" ++ String.join "; " problems ++ "]"
+
+// The header text the fakes hold: enough for `Header.parse` to find the
+// version, and the package header the same, so the comparison holds.
+headerText : String
+let headerText = "#define RAYLIB_VERSION  \"6.2\"\n"
+
+// The package header text that differs from the vendored one.
+otherHeaderText : String
+let otherHeaderText = "#define RAYLIB_VERSION  \"6.2\"\n#define EXTRA 1\n"
+
+// The scripted run that answers the Windows target.
+info : Host.Request * Host.Run
+let info = (Host.request "fai" ["build-info"], ran infoLine 0)
+
+// The scripted run that answers the Linux target.
+linuxInfo : Host.Request * Host.Run
+let linuxInfo = (Host.request "fai" ["build-info"], ran linuxInfoLine 0)
+
+// The directory of the Windows target under the root `root`.
+nativeDir : String
+let nativeDir = Native.join ["root", "native", "aarch64-pc-windows-msvc"]
+
+// The directory of the Linux target under the root `root`.
+linuxNativeDir : String
+let linuxNativeDir = Native.join ["root", "native", "x86_64-unknown-linux-gnu"]
+
+// The asset of the Windows target.
+asset : String
+let asset = "winarm64_msvc16.zip"
+
+// The asset of the Linux target.
+linuxAsset : String
+let linuxAsset = "linux_amd64.tar.gz"
+
+// The destination of the Windows target.
+dest : String
+let dest = Native.join [nativeDir, "raylib"]
+
+// The destination of the Linux target.
+linuxDest : String
+let linuxDest = Native.join [linuxNativeDir, "raylib"]
+
+// The temporary directory a fetch works in under the target's directory.
+staging : String
+let staging = Native.join [nativeDir, "temporary"]
+
+// The archive inside the staging directory.
+archive : String
+let archive = Native.join [staging, asset]
+
+// The extraction directory inside the staging directory.
+extract : String
+let extract = Native.join [staging, "x"]
+
+// The single top-level directory of the extracted Windows package.
+packageRoot : String
+let packageRoot = Native.join [extract, "raylib-6.2_winarm64_msvc16"]
+
+// The temporary directory of a Linux fetch.
+linuxStaging : String
+let linuxStaging = Native.join [linuxNativeDir, "temporary"]
+
+// The archive of a Linux fetch.
+linuxArchive : String
+let linuxArchive = Native.join [linuxStaging, linuxAsset]
+
+// The extraction directory of a Linux fetch.
+linuxExtract : String
+let linuxExtract = Native.join [linuxStaging, "x"]
+
+// The single top-level directory of the extracted Linux package.
+linuxRoot : String
+let linuxRoot = Native.join [linuxExtract, "raylib-6.2_linux_amd64"]
+
+// The archive's pinned SHA-256, as the host reports it: lower case.
+digest : String
+let digest = "027454a16018793c173fe20005100487c246235e61d2a096ec2e31357bad4ac6"
+
+// A digest that matches no pin.
+otherDigest : String
+let otherDigest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+// The digest of `otherDigest` as the mismatch message shows it: upper case.
+otherDigestShown : String
+let otherDigestShown = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
+
+// The pinned hash of the Windows archive.
+pin : String
+let pin = Option.withDefault "" (Native.pinned (Native.archiveName "6.2" asset))
+
+// The extractor of the fake host under the default system root.
+extractor : String
+let extractor = Native.extractor Native.defaultSystemRoot
+
+// The curl request of the Windows fetch.
+curlRequest : Host.Request
+let curlRequest = Host.request "curl" (Native.curlArguments (Native.urlOf "6.2" asset) archive)
+
+// The extraction request of the Windows fetch.
+extractRequest : Host.Request
+let extractRequest = Host.request extractor (Native.extractArguments asset archive extract)
+
+// The curl request of a Linux fetch.
+linuxCurlRequest : Host.Request
+let linuxCurlRequest =
+  Host.request "curl" (Native.curlArguments (Native.urlOf "6.2" linuxAsset) linuxArchive)
+
+// The extraction request of a Linux fetch.
+linuxExtractRequest : Host.Request
+let linuxExtractRequest =
+  Host.request extractor (Native.extractArguments linuxAsset linuxArchive linuxExtract)
+
+// The listing of the extraction directory: the package's one top-level directory.
+rootListing : FakeHost.Listing
+let rootListing = (extract, [(packageRoot, true)])
+
+// The files of a fresh install: the vendored header, and the package header
+// the extraction holds (the same text).
+freshFiles : FakeHost.Files
+let freshFiles = [
+  (Cli.defaultHeader, headerText),
+  (Native.join [packageRoot, "include", "raylib.h"], headerText)
+]
+
+// The runs, digest and listing of a Windows fetch that succeeds.
+freshRuns : List (Host.Request * Host.Run)
+let freshRuns = [info, (curlRequest, ran "" 0), (extractRequest, ran "" 0)]
+
+// The fake host of a Windows fetch over `files`, allowed to move the package.
+windowsHost : FakeHost.Files -> Host.Host { }
+let windowsHost files =
+  FakeHost.fake files |> FakeHost.withDirectory "root" |> FakeHost.withRuns freshRuns |> FakeHost.withDigests [
+    (archive, digest)
+  ] |> FakeHost.withListings [rootListing] |> FakeHost.moving
+
+// The files of an installed package: the stamp names the version.
+presentFiles : FakeHost.Files
+let presentFiles = [(Native.join [dest, Native.stampName], "6.2\n")]
+
+// The files of an installed package whose stamp names another version.
+otherStampFiles : FakeHost.Files
+let otherStampFiles = [
+  (Native.join [dest, Native.stampName], "6.1\n"),
+  (Cli.defaultHeader, headerText),
+  (Native.join [packageRoot, "include", "raylib.h"], headerText)
+]
+
+// The listing of a flat archive: two entries, no top-level package directory.
+flatListing : FakeHost.Listing
+let flatListing =
+  (extract, [(Native.join [extract, "include"], true), (Native.join [extract, "lib"], true)])
+
+// The files of a flat archive: the package header beside the extraction.
+flatFiles : FakeHost.Files
+let flatFiles = [
+  (Cli.defaultHeader, headerText),
+  (Native.join [extract, "include", "raylib.h"], headerText)
+]
+
+// The files of a differing package header.
+differsFiles : FakeHost.Files
+let differsFiles = [
+  (Cli.defaultHeader, headerText),
+  (Native.join [packageRoot, "include", "raylib.h"], otherHeaderText)
+]
+
+// The paths of a Linux fetch.
+linuxFiles : FakeHost.Files
+let linuxFiles = [
+  (Cli.defaultHeader, headerText),
+  (Native.join [linuxRoot, "include", "raylib.h"], headerText)
+]
+
+// `fetch` of the Windows package over `files`.
+windowsFetch : FakeHost.Files -> Result String (List String)
+let windowsFetch files = Fetch.fetch (windowsHost files) (Some "6.2")
+
+// `fetch` installs the package from the single top-level directory.
+let case001 _ =
+  Expect.equal showOutcome (Ok ("raylib 6.2 installed under " ++ dest)) (windowsFetch freshFiles)
+
+// `fetch` renames the package root, the one directory of the extraction, onto
+// the destination.
+let case002 _ =
+  Expect.equal showOutcome (Err [
+    "renamed " ++ packageRoot ++ " to " ++ dest
+  ]) (Fetch.fetch (windowsHost freshFiles |> FakeHost.reportingRenames) (Some "6.2"))
+
+// `fetch` writes the stamp with the version at the destination.
+let case003 _ =
+  Expect.equal showOutcome (Err [
+    "wrote " ++ Native.join [dest, Native.stampName]
+  ]) (Fetch.fetch (FakeHost.reportingWrites freshFiles |> FakeHost.withDirectory "root" |> FakeHost.withRuns freshRuns |> FakeHost.withDigests [
+    (archive, digest)
+  ] |> FakeHost.withListings [rootListing] |> FakeHost.moving) (Some "6.2"))
+
+// `fetch` with the stamp naming the version is already present, and nothing
+// but `fai build-info` runs: no download is scripted.
+let case004 _ =
+  Expect.equal showOutcome (Ok ("raylib 6.2 is already present under " ++ dest)) (Fetch.fetch (FakeHost.fake presentFiles |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    info
+  ]) (Some "6.2"))
+
+// `fetch` with the stamp naming another version installs again.
+let case005 _ =
+  Expect.equal showOutcome (Ok ("raylib 6.2 installed under " ++ dest)) (windowsFetch otherStampFiles)
+
+// `fetch` of a flat archive renames the extraction directory itself.
+let case006 _ =
+  Expect.equal showOutcome (Err [
+    "renamed " ++ extract ++ " to " ++ dest
+  ]) (Fetch.fetch (FakeHost.fake flatFiles |> FakeHost.withDirectory "root" |> FakeHost.withRuns freshRuns |> FakeHost.withDigests [
+    (archive, digest)
+  ] |> FakeHost.withListings [flatListing] |> FakeHost.reportingRenames) (Some "6.2"))
+
+// `fetch` whose digest misses the pin reports the archive, the pin and the digest.
+let case007 _ =
+  Expect.equal showOutcome (Err [
+    "checksum mismatch for " ++ Native.archiveName "6.2" asset ++ ": expected " ++ pin ++ ", got " ++ otherDigestShown
+  ]) (Fetch.fetch (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    info,
+    (curlRequest, ran "" 0)
+  ] |> FakeHost.withDigests [(archive, otherDigest)]) (Some "6.2"))
+
+// `fetch` of an unpinned archive on a Linux target warns and installs, with
+// the tar.gz extraction arguments.
+let case008 _ =
+  Expect.equal showOutcome (Ok ("raylib 6.2 installed under " ++ linuxDest)) (Fetch.fetch (FakeHost.fake linuxFiles |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    linuxInfo,
+    (linuxCurlRequest, ran "" 0),
+    (linuxExtractRequest, ran "" 0)
+  ] |> FakeHost.withDigests [
+    (linuxArchive, otherDigest)
+  ] |> FakeHost.withListings [(linuxExtract, [(linuxRoot, true)])] |> FakeHost.moving) (Some "6.2"))
+
+// `fetch` without include/raylib.h in the package stops there.
+let case009 _ =
+  Expect.equal showOutcome (Err [
+    "the archive does not contain include/raylib.h"
+  ]) (Fetch.fetch (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns freshRuns |> FakeHost.withDigests [
+    (archive, digest)
+  ] |> FakeHost.withListings [rootListing]) (Some "6.2"))
+
+// `fetch` whose package header differs from the vendored one stops before any
+// rename onto the destination.
+let case010 _ =
+  Expect.equal showOutcome (Err [
+    "the package's include/raylib.h differs from third-party/raylib/raylib.h"
+  ]) (Fetch.fetch (FakeHost.fake differsFiles |> FakeHost.withDirectory "root" |> FakeHost.withRuns freshRuns |> FakeHost.withDigests [
+    (archive, digest)
+  ] |> FakeHost.withListings [rootListing] |> FakeHost.reportingRenames) (Some "6.2"))
+
+// `fetch` for a target no package is mapped for names the target.
+let case011 _ =
+  Expect.equal showOutcome (Err [
+    "no prebuilt raylib package is mapped for target 'wasm32-unknown-unknown'; add one to rltool"
+  ]) (Fetch.fetch (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    (Host.request "fai" ["build-info"], ran wasmInfoLine 0)
+  ]) (Some "6.2"))
+
+// `fetch` whose curl exits 22 reports the code, the staging directory and the output.
+let case012 _ =
+  Expect.equal showOutcome (Err [
+    Native.failed 22 staging "curl: (22) The requested URL returned error: 404\n"
+  ]) (Fetch.fetch (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    info,
+    (curlRequest, ran "curl: (22) The requested URL returned error: 404\n" 22)
+  ]) (Some "6.2"))
+
+// `fetch` without a version reads it from the vendored header the fake holds.
+let case013 _ =
+  Expect.equal showOutcome (Ok ("raylib 6.2 installed under " ++ dest)) (Fetch.fetch (windowsHost freshFiles) None)
+
+// `fetch` refuses a version with characters outside letters, digits and `.`;
+// the host is never touched.
+let case014 _ =
+  Expect.equal showOutcome (Err [
+    "'6 2' is not a raylib version"
+  ]) (Fetch.fetch (FakeHost.fake []) (Some "6 2"))
+
+// `fetch` whose extractor exits 1 reports the code, the extraction directory
+// and the output.
+let case015 _ =
+  Expect.equal showOutcome (Err [
+    Native.failed 1 extract "tar: Error opening archive: Unrecognized format\n"
+  ]) (Fetch.fetch (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    info,
+    (curlRequest, ran "" 0),
+    (extractRequest, ran "tar: Error opening archive: Unrecognized format\n" 1)
+  ] |> FakeHost.withDigests [(archive, digest)]) (Some "6.2"))
+
+// `fetch` takes the extractor from `SystemRoot` when the host sets it.
+let case016 _ =
+  let tool = Native.extractor "D:\\Win"
+  Expect.equal showOutcome (Err [
+    "renamed " ++ packageRoot ++ " to " ++ dest
+  ]) (Fetch.fetch (FakeHost.fake freshFiles |> FakeHost.withDirectory "root" |> FakeHost.withEnv [
+    ("SystemRoot", "D:\\Win")
+  ] |> FakeHost.withRuns [
+    info,
+    (curlRequest, ran "" 0),
+    (Host.request tool (Native.extractArguments asset archive extract), ran "" 0)
+  ] |> FakeHost.withDigests [
+    (archive, digest)
+  ] |> FakeHost.withListings [rootListing] |> FakeHost.reportingRenames) (Some "6.2"))
+
+// A fetch that reaches its rename fails when the fake was not told to allow
+// one: the strict default every success above opts out of.
+let case017 _ =
+  Expect.equal showOutcome (Err [
+    "no rename expected"
+  ]) (Fetch.fetch (FakeHost.fake freshFiles |> FakeHost.withDirectory "root" |> FakeHost.withRuns freshRuns |> FakeHost.withDigests [
+    (archive, digest)
+  ] |> FakeHost.withListings [rootListing]) (Some "6.2"))
+
+tests : Test.Suite Test.Context { }
+let tests = Test.describe "fetch" [
+  Test.test "fetch installs the package from the single top-level directory" case001,
+  Test.test "fetch renames the package root onto the destination" case002,
+  Test.test "fetch writes the stamp with the version at the destination" case003,
+  Test.test "fetch with the stamp naming the version is already present and nothing runs" case004,
+  Test.test "fetch with the stamp naming another version installs again" case005,
+  Test.test "fetch of a flat archive renames the extraction directory itself" case006,
+  Test.test "fetch whose digest misses the pin reports the archive, pin and digest" case007,
+  Test.test "fetch of an unpinned archive on a Linux target installs with the tar.gz arguments" case008,
+  Test.test "fetch without include/raylib.h in the package stops there" case009,
+  Test.test "fetch whose package header differs stops before any rename" case010,
+  Test.test "fetch for an unmapped target names the target" case011,
+  Test.test "fetch whose curl exits 22 reports the code, directory and output" case012,
+  Test.test "fetch without a version reads it from the vendored header" case013,
+  Test.test "fetch refuses a version with other characters" case014,
+  Test.test "fetch whose extractor exits 1 reports the code, directory and output" case015,
+  Test.test "fetch takes the extractor from SystemRoot when the host sets it" case016,
+  Test.test "a fetch that reaches a rename fails unless the fake allows one" case017
+]

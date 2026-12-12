@@ -36,7 +36,7 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `src/Key.fai` and ten siblings | generated from the header: the enumeration unions `Key`, `MouseButton`, `GamepadButton`, `GamepadAxis`, `LogType`, `BlendMode`, `MouseCursor`, `PixelFormat`, `TextureFilter`, `TextureWrap` and `NPatchLayout`, each with `toInt` and `fromInt` |
 | `src/Config.fai` | generated: the `ConfigFlags` set as opaque `Flags` with `none`, one value per flag, `combine`, `all`, `contains` and `toInt` |
 | `src/Vector2.fai`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `Font` | hand-written records with the header's fields (7.3); `isValid` states raylib's check and `invalid` is the zeroed record on `Texture`, `Image`, `RenderTexture` and `Font` |
-| `tools/rltool` | the generator and the native build steps, in Fai: `Cli`, `Host`, `Commands` and `FakeHost` around the pure core (`Header` over `Model`, `Text` and `Naming`; `Tables`, `Emit`, `Files`, `Gen`; `Allowlist`, `Overrides`, `Types`, `Records` and `Plan` for the functions, `C` for the shim and `Fai` for the modules), and `Native` and `Build` for the native commands. Commands: `help`, `version`, `header`, `gen`, `gen --check`, `build`, `exe` |
+| `tools/rltool` | the generator and the native steps, in Fai: `Cli`, `Host`, `Commands` and `FakeHost` around the pure core (`Header` over `Model`, `Text` and `Naming`; `Tables`, `Emit`, `Files`, `Gen`; `Allowlist`, `Overrides`, `Types`, `Records` and `Plan` for the functions, `C` for the shim and `Fai` for the modules), and `Native`, `Target`, `Build` and `Fetch` for the native commands. Commands: `help`, `version`, `header`, `gen`, `gen --check`, `build`, `exe`, `fetch` |
 | `tools/allowlist.txt`, `tools/overrides.txt` | the 28 bound functions by area, and five directives: three `param`, two `result` (9.1) |
 | `third-party/raylib/raylib.h` | the vendored 6.2 header the generator reads, with its zlib license |
 | `examples/HelloWorld.fai` | opens a window, draws 120 frames, closes; sets `LogType.Warning` and `Key.Escape` |
@@ -44,15 +44,21 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `tests/ColorSpec.fai` | three named cases |
 | `tests/GeneratedSpec.fai` | fourteen named cases, one per generated module and region |
 | `tests/RecordSpec.fai` | nine named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | ten named suites: `cli` (8), `header` (3), `emit` (7), `gen` (11), `allowlist` (5), `plan` (8), `c` (5), `fai` (6), `native` (12) and `build` (16) |
-| `tools/` | `fetch-raylib.ps1`, until `rltool fetch` replaces it; `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` are gone (`rltool build` and `rltool exe`) |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (7), `gen` (11), `allowlist` (5), `plan` (8), `c` (5), `fai` (6), `native` (17), `build` (16) and `fetch` (17) |
+| `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 13 named suites and 521 contracts, 628 tests, pass (2026-12-12).
+  for the tool: 14 named suites and 538 contracts, 668 tests, pass (2026-12-12).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
   reports a hand-made change as `error: drift: <path>`.
+- `rltool fetch` with the package in place answers `raylib 6.2 is already
+  present under <dest>` in under a second; after the package is deleted it
+  downloads, verifies and installs in about 1.5 s. `fetch 6.0`, which has no
+  pinned hash, warns with the archive's SHA-256 and stops on `the package's
+  include/raylib.h differs from third-party/raylib/raylib.h`, leaving the
+  installed 6.2 untouched. No temporary directory is left behind.
 - `rltool build` compiles and links the shim in about 3 s and prints
   `built <native>\raylib_fai_shim.{dll,lib}`; `rltool exe proofs` builds the
   executable beside the DLL in about 3.5 s. Neither leaves its batch file
@@ -60,27 +66,29 @@ Verified with the installed `fai 0.1.0` on the reference machine:
 - `fai run -C . --no-daemon --bin hello-world` draws the same 120 frames and
   exits 0 with the typed `Key` and `LogType` methods.
 - `fai run -C . --no-daemon --bin proofs` prints `proofs: 13 passed, 0 failed`
-  and exits 0 on JIT and as a built executable (2026-12-12, against the shim
-  `rltool build` made), which is the proof of 9.4.
+  and exits 0 on JIT and as a built executable (2026-12-12, against the
+  package `rltool fetch` installed and the shim `rltool build` made), which is
+  the proof of 9.4.
 - `fai run -C . --no-daemon` (JIT) loads the shim DLL, opens the window, draws
   120 frames and exits 0 in about 2.7 s.
 - `rltool exe` (AOT) links the shim's import library. The executable, placed
   beside the DLL, draws the same frames and exits 0 in about 3.5 s.
-- The error paths answer as specified with the real host: a bad name, an
-  argument too many, no `ProgramFiles(x86)` (`vswhere.exe not found: Visual
-  Studio or its Build Tools are required`), and a batch that fails (`command
-  failed with exit code 3 (run in <native>):` followed by the output).
+- The error paths answer as specified with the real host: a bad name or
+  version, an argument too many, no `ProgramFiles(x86)` (`vswhere.exe not
+  found: Visual Studio or its Build Tools are required`), a batch that fails
+  (`command failed with exit code 3 (run in <native>):` followed by the
+  output), and an archive whose release does not exist (curl exits 22).
 - raylib reports the GLFW backend and OpenGL 4.6 core through Mesa on D3D12 on
   the Adreno GPU, so native ARM64 processes get hardware GL on that device.
 
-Not verified: the Apple and Linux branches of `rltool build` and `rltool exe`
-(6.7), which are written and unit-tested against fakes only.
+Not verified: the Apple and Linux branches of the three native commands
+(6.7), which are written and unit-tested against fakes only; and every archive
+besides `raylib-6.2_winarm64_msvc16.zip`, which has no pinned hash.
 
 ### 2.2 Not built
 
-Every other raylib function, every other target, `rltool fetch` (still
-`tools/fetch-raylib.ps1`), and the color math. Section 12 is the plan: each
-phase lists what it delivers and how it is verified.
+Every other raylib function, every other target, and the color math. Section
+12 is the plan: each phase lists what it delivers and how it is verified.
 
 ## 3. Environment
 
@@ -93,16 +101,16 @@ the target), Visual Studio 2026 Community with MSVC toolsets 14.52 and 14.53.
 | `fai` 0.1.x on `PATH` | everything |
 | Visual Studio or Build Tools with the C++ toolchain for the machine's architecture | building the shim; `fai build`, which drives `link.exe` |
 | Internet access, once | downloading the raylib archive (2.4 MB for Windows ARM64) |
+| `curl` and `tar` on `PATH` | `rltool fetch`. Windows 10 from 1803 on ships `curl.exe` and `tar.exe`, and so do macOS and Linux; no extra install |
 | `git` | only when the package is consumed as a Git dependency |
 
 Not needed: CMake, a raylib source checkout, a C package manager, or any scripting
-runtime. No Python.
+runtime. No Python, and since phase P7 no PowerShell either.
 
 **Decision: tooling is Fai, so it runs wherever `fai` does.** `tools/rltool`
-(section 9) is a Fai package. It generates the binding and has taken over the
-build steps (`build`, `exe`) from the PowerShell scripts; `fetch` follows. A
-PowerShell script stays only until its Fai replacement is verified on Windows,
-and uses built-in cmdlets only, under PowerShell 7.
+(section 9) is a Fai package. It generates the binding and runs the three
+native steps, `fetch`, `build` and `exe`, which took over from the PowerShell
+scripts in phase P7; no script is left in the repository.
 
 On this machine `cl.exe` for ARM64 is installed but not on `PATH`: `rltool
 build` and `rltool exe` find Visual Studio with `vswhere.exe` and run their
@@ -196,7 +204,7 @@ Artifacts per target, under `native/<target>/` (not committed):
 
 | File | Produced by | Used by |
 |---|---|---|
-| `raylib/include/`, `raylib/lib/` | `fetch-raylib.ps1`, until `rltool fetch` | `rltool build` |
+| `raylib/include/`, `raylib/lib/` | `rltool fetch` | `rltool build` |
 | `raylib_fai_shim.dll` | `rltool build` | `fai run` loads it; a built executable needs it beside it |
 | `raylib_fai_shim.lib` | `rltool build` | `fai build` links it |
 | `raylib_fai_shim.obj`, `.exp` | `rltool build` | intermediates |
@@ -354,7 +362,7 @@ PowerShell scripts in phase P7a. What they do on Windows, all **verified**:
    directory, which is the repository root: `native/<target>/`, the raylib
    package in it, the shim library, the generated C file and the batch.
 3. `build` refuses without `lib/raylib.lib` (`raylib is not installed under
-   <path>; run tools\fetch-raylib.ps1 first`), creates the directory, and asks
+   <path>; run rltool fetch first`), creates the directory, and asks
    `vswhere.exe`, beside the installer under `ProgramFiles(x86)`, for the
    latest installation with the C++ toolchain.
 4. Both commands write `rltool-vsenv.cmd` into the repository root, with CRLF
@@ -397,12 +405,49 @@ see task T8).
 outside the developer environment it fails with `FAI0003: program not found`).
 Always build through `rltool exe`.
 
+**`rltool fetch [version]`** installs the official prebuilt raylib package of
+the host target into `native/<target>/raylib`. It replaced its script in phase
+P7b; what it does, all **verified**:
+
+1. The version is the argument, or else the `RAYLIB_VERSION` of the vendored
+   header, so the package is the one the binding is generated from. A version
+   is letters, digits and `.`.
+2. `Native.assetOf` maps the target to its release asset: the three Windows
+   triples to `winarm64_msvc16.zip`, `win64_msvc16.zip` and `win32_msvc16.zip`,
+   the two Apple ones to `macos.tar.gz`, the two Linux ones to
+   `linux_arm64.tar.gz` and `linux_amd64.tar.gz`. The archive is
+   `raylib-<version>_<asset>` under
+   `https://github.com/raysan5/raylib/releases/download/<version>/`.
+3. When the destination's stamp `.raylib-version` names the version, the
+   command answers `raylib <version> is already present under <dest>` and does
+   nothing else.
+4. In a temporary directory under `native/<target>`, on the same volume,
+   `curl --fail --location --silent --show-error --max-time 300` downloads the
+   archive. HTTPS goes through `curl` because the client of `fai 0.1.0` does
+   not connect on Windows (section 13).
+5. Its SHA-256 must equal the pinned one, in upper case
+   (`Native.checksums`; today only `raylib-6.2_winarm64_msvc16.zip`), else
+   `checksum mismatch for <archive>: expected <pin>, got <digest>`. An archive
+   without a pin is accepted after a warning on stderr that prints the digest
+   to pin.
+6. The system extractor unpacks it into a directory of the temporary one:
+   `%SystemRoot%\System32\tar.exe` on Windows, because a GNU tar on `PATH`
+   reads `C:` as a remote host, and `tar` elsewhere; `-xf` for a zip, `-xzf`
+   for a `.tar.gz`.
+7. The package root is the single directory of the extraction, or the
+   extraction directory itself. It must hold `include/raylib.h`, and that
+   header must be the vendored one once every `\r\n` reads as `\n`; otherwise
+   nothing is installed.
+8. The old destination is removed, the root is renamed onto it, and the stamp
+   is written: `raylib <version> installed under <dest>`.
+
 **Outside Windows (written, not verified).** For an `Apple` or a `Linux` target
 `build` runs `cc -O2 -fPIC -shared` on the generated C file against
 `lib/libraylib.a`, with the frameworks `OpenGL`, `Cocoa`, `IOKit`, `CoreVideo`
 and `CoreAudio` on macOS and the libraries `GL`, `m`, `pthread`, `dl`, `rt` and
 `X11` on Linux, into `libraylib_fai_shim.dylib` or `.so`; `exe` runs `fai
-build` directly. The lines are unit-tested against fakes only, and no
+build` directly; `fetch` extracts with `tar`. The lines are unit-tested
+against fakes only, and no
 `[[platform]]` block exists for those targets yet (P11).
 
 ### 6.8 Pitfalls already hit
@@ -622,7 +667,8 @@ Each of these cost a debugging round; all are verified.
   its exit is `Exited code` in the report. A nested `fai build` started this
   way, inside a running `fai run`, completes.
 - **String escapes are `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'` and
-  `\u{hex}`**, nothing else: `"tools\fetch-raylib.ps1"` is a compile error.
+  `\u{hex}`**, nothing else: `"C:\Users"` is a compile error, `"C:\\Users"` is
+  the way to write that path.
 - **`fun () -> …` is rejected by the native backend** (`FAI7001`), like any
   constructor pattern in a parameter position; write `fun _ -> …`.
 - **A type with an effect row is not an argument type.** `(Result 'a String /
@@ -635,6 +681,19 @@ Each of these cost a debugging round; all are verified.
   tool die with `memory allocation of … bytes failed`, while `fai check`
   stayed clean. `parse` now matches `[]` and `command :: rest` and compares
   the command with `=`.
+- **A record field whose type is polymorphic in a callback's result cannot be
+  updated.** `Host.withTemporaryDirectory` had the type
+  `String -> (String -> Result 'a String / 'e) -> Result 'a String / 'e`; the
+  declaration type-checks, and the first `{ host with … }` over such a record
+  makes `fai check` die with `thread 'fai-main' has overflowed its stack`
+  (**reproduced** on the installed compiler). The field is monomorphic
+  (`Result String String`) and `Fetch` joins its stages' problems into the
+  scope's one problem.
+- **A temporary directory's path starts with `\\?\`** on Windows. bsdtar,
+  curl and `rename` take it as it is; the messages drop the prefix
+  (`Native.unprefixed`). `Temp.withDirectory` under the destination's own
+  directory keeps the later `rename` on one volume, which a directory under
+  the system's temporary folder would not be.
 
 ## 8. Scope and priorities
 
@@ -709,7 +768,7 @@ script gates on that last line.
 | `gen --check` | writes nothing; fails if any generated file or region differs |
 | `build` | compiles the shim for the host target into `native/<target>/` (6.7); on Windows inside a Visual Studio batch file |
 | `exe [name]` | builds a package executable beside the shim (6.7); default `hello-world` |
-| `fetch` | the native download step (phase P7b, still `tools/fetch-raylib.ps1`). It downloads with `curl` through the process capability, because the HTTPS client of `fai 0.1.0` fails to connect on Windows |
+| `fetch [version]` | installs the official prebuilt raylib package of the host target into `native/<target>/raylib`, verified against its pinned SHA-256 and the vendored header (6.7); default version: the vendored header's. It downloads with `curl` through the process capability, because the HTTPS client of `fai 0.1.0` fails to connect on Windows |
 
 ### 9.1 Inputs
 
@@ -1048,7 +1107,8 @@ Per batch of functions, from the repository root:
 6. `fai run -C . --no-daemon --bin <example>` shows the window and exits 0.
 7. `fai run -C . -p rltool --no-daemon -- build`, then `fai run -C . -p rltool
    --no-daemon -- exe <example>`, then run the executable beside the DLL: exit
-   0. (Until P7b, `tools\fetch-raylib.ps1` precedes them on a fresh checkout.)
+   0. On a fresh checkout `fai run -C . -p rltool --no-daemon -- fetch` comes
+   first.
 
 Example rules: self-terminating (a frame count, or `windowShouldClose`), no
 reliance on focus or timing, one summary line on the console at most, no
@@ -1093,8 +1153,9 @@ with = { path = "../raylib-fai" }
 - Version `0.x` until the P1 surface is stable; a minor per raylib minor it is
   verified against. `RAYLIB_VERSION` is exposed as `Raylib.version : String`,
   generated.
-- Native artifacts are never committed. `fetch-raylib.ps1` pins the version and
-  the SHA-256 of each verified archive.
+- Native artifacts are never committed. `rltool fetch` pins the version, which
+  defaults to the vendored header's, and the SHA-256 of each verified archive
+  (`Native.checksums`).
 - `fai.toml` gains a `[[platform]]` block per verified target. Windows ARM64 is
   verified; x64 Windows, macOS and Linux are not.
 - Before the first release: choose a license for the shim and Fai sources
@@ -1116,7 +1177,7 @@ which phases took each task.
 | P4 | **Enumerations.** The P1 rows of the enumeration table, `Config`, the named colors and `version`, as generated files and regions; `isKeyPressed`, `setExitKey` and `setTraceLogLevel` take their types. | Every generated module's contracts pass; `gen --check` ends with `ok`; `fai fmt --check` holds; the example runs and exits 0. | T1 |
 | P5 | **Records.** `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `Font`, `RenderTexture` and `NPatchInfo`, each with its contracts; `isValid` for the four resource records. | A contract for every `isValid` condition and for each record's construction; `fai fmt --check`, `fai check` and `fai test` pass. | T1 |
 | P6 | **Function generator**, in four steps: the allowlist and the overrides, with their errors (a); the plan and the C export (b); the Fai modules and the regions of `Raylib.fai` (c); the nine proofs of 9.4 (d). `build-shim.ps1` compiles the generated file. | (a) to (c): the golden tests hold for the 14, `gen --check` ends with `ok`, and the example runs through both paths. (d): each proof function runs through both paths and the example checks its result. | T2 |
-| P7 | **Native tooling.** `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` (P7a, done); `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1` (P7b). | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
+| P7 | **Native tooling**, done on Windows in two steps. `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` (P7a); `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1` (P7b). | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
 | P8 | **P1 scope**, in six batches that each end with a commit: window and timing; drawing; input; shapes; text; textures. The gallery example grows with each. | Every P1 function is bound, or listed in `README.md` as blocked; the gallery example calls each one; section 10 passes for each batch. | T3 |
 | P9 | **Color math** in Fai. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law. | T4 |
 | P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants. | As P8. | T5 |
@@ -1155,9 +1216,12 @@ commit.
 - **JIT crash diagnostics** are poor (6.8). Keep the AOT path in the loop.
 - **The `FAI_LINKER` escape hatch** for `fai build` without a developer
   environment is documented but unverified.
-- **The Apple and Linux branches of `rltool build` and `rltool exe` are
-  unverified** (6.7): their lines ran against fakes only. P11 runs them on
-  those systems and adds the `[[platform]]` blocks they need.
+- **The Apple and Linux branches of the three native commands are unverified**
+  (6.7): their lines ran against fakes only. P11 runs them on those systems
+  and adds the `[[platform]]` blocks they need.
+- **Only `raylib-6.2_winarm64_msvc16.zip` has a pinned hash.** `rltool fetch`
+  accepts every other archive with a warning that prints the digest to pin
+  (6.7); P11 pins each one the owner has verified on that system.
 - **`Cli.parse` compares the command with `=`** because three string-literal
   list patterns in one `match` break the installed compiler (7.6). The guard
   form is the workaround; the pattern form is the one to return to if a later

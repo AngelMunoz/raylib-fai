@@ -149,7 +149,7 @@ let case004 _ =
     "raylib is not installed under " ++ Native.join [
       nativeDir,
       "raylib"
-    ] ++ "; run " ++ Native.fetchScript ++ " first"
+    ] ++ "; run rltool fetch first"
   ]) (Build.build (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [info]))
 
 // `build` whose batch exits 92 reports the code, the directory and the output.
@@ -223,7 +223,7 @@ let emptyPlace = {
 // `exe` without the shim library: the exact error.
 let case010 _ =
   Expect.equal showOutcome (Err [
-    "the shim DLL is missing; run " ++ Native.fetchScript ++ " and rltool build first"
+    "the shim DLL is missing; run rltool fetch and rltool build first"
   ]) (Build.exe (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
     info
   ]) "hello-world")

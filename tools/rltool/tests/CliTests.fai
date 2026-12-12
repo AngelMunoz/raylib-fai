@@ -12,10 +12,18 @@ let showCommand command =
   match command with
   | Cli.Build -> "build"
   | Cli.Exe name -> "exe " ++ name
+  | Cli.Fetch version -> "fetch " ++ showVersion version
   | Cli.Gen options -> "gen " ++ showOptions options
   | Cli.Header path -> "header " ++ path
   | Cli.Help -> "help"
   | Cli.Version -> "version"
+
+// The version of a fetch command as one word: the asked version, or the default.
+showVersion : Option String -> String
+let showVersion version =
+  match version with
+  | Some asked -> asked
+  | None -> "(default)"
 
 showResult : Result Cli.Command String -> String
 let showResult result =
@@ -99,6 +107,16 @@ let case008 _ = Expect.all [
   Expect.equal showResult (Ok (Cli.Exe "bad name")) (Cli.parse ["exe", "bad name"])
 ]
 
+let case009 _ = Expect.all [
+  Expect.equal showResult (Ok (Cli.Fetch None)) (Cli.parse ["fetch"]),
+  Expect.equal showResult (Ok (Cli.Fetch (Some "6.2"))) (Cli.parse ["fetch", "6.2"]),
+  Expect.equal showResult (Err "fetch takes one version at most") (Cli.parse [
+    "fetch",
+    "6.2",
+    "extra"
+  ])
+]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "cli" [
   Test.test "an empty argument list is help; help and version take no arguments" case001,
@@ -108,5 +126,6 @@ let tests = Test.describe "cli" [
   Test.test "gen takes a --header path, alone or with --check" case005,
   Test.test "usage errors name the offending word exactly" case006,
   Test.test "build takes no arguments and exe takes a name or the default" case007,
-  Test.test "exe takes one name at most, and a bad name parses (the command checks it)" case008
+  Test.test "exe takes one name at most, and a bad name parses (the command checks it)" case008,
+  Test.test "fetch takes no word, one version or a usage error" case009
 ]

@@ -1,0 +1,290 @@
+module Fetch
+
+import errorhandling.Results as Results
+
+// The fetch command over the host: the official prebuilt raylib package for
+// the host target, downloaded by `curl` into a temporary directory under the
+// target's own, verified against its pinned hash, checked against the vendored
+// header and renamed into place. Nothing is installed when a step fails.
+/// What the stages of one fetch share before the temporary directory exists:
+/// the version, the asset, the target's directory and the destination in it.
+type Plan = { asset : String, dest : String, directory : String, version : String }
+
+/// What the stages of one fetch share inside the temporary directory: the
+/// version, the asset, the destination, the temporary directory and the
+/// archive downloaded into it.
+type Job = {
+  archive : String,
+  asset : String,
+  dest : String,
+  extract : String,
+  staging : String,
+  version : String
+}
+
+/// Download, verify and install the official raylib package for the host target.
+public fetch : Host.Host 'e -> Option String -> Result String (List String) / 'e
+let fetch host version =
+  versionOf host version |> Results.bind (installed host) |> Results.bind (withStamp host)
+
+// The install for a plan: the stamp check, then the temporary work.
+withStamp : Host.Host 'e -> Plan -> Result String (List String) / 'e
+let withStamp host plan = stamped host plan |> Results.bind (fun stamp -> present host plan stamp)
+
+// The version to install: the argument, else the vendored header's.
+versionOf : Host.Host 'e -> Option String -> Result String (List String) / 'e
+let versionOf host version =
+  match version with
+  | Some asked -> Host.attempt (fun _ -> Native.plainVersion asked)
+  | None -> vendoredVersion host
+
+// The version of the vendored header, read through the parser.
+vendoredVersion : Host.Host 'e -> Result String (List String) / 'e
+let vendoredVersion host =
+  Host.attempt (fun _ -> host.readFile Cli.defaultHeader) |> Results.bind parsedVersion
+
+// The version a header's text names.
+parsedVersion : String -> Result String (List String)
+let parsedVersion text =
+  Header.parse text |> Results.mapError (List.map Header.describe) |> Results.bind headerVersion
+
+// The version of a parsed header, kept to the version rules.
+headerVersion : Model.Header -> Result String (List String)
+let headerVersion header = Host.attempt (fun _ -> Native.plainVersion header.version)
+
+// The install once the version is known: the target and its directory.
+installed : Host.Host 'e -> String -> Result Plan (List String) / 'e
+let installed host version = Target.of host |> Results.bind (targeted host version)
+
+// The install once the target is known: its directory.
+targeted : Host.Host 'e -> String -> String -> Result Plan (List String) / 'e
+let targeted host version target =
+  Target.directory host target |> Results.bind (planOf version target)
+
+// The plan once the directory is known: the asset and the destination.
+planOf : String -> String -> String -> Result Plan (List String)
+let planOf version target directory =
+  Host.attempt (fun _ ->
+    Native.assetOf target) |> Results.map (fun asset -> {
+    asset = asset,
+    dest = Native.join [directory, "raylib"],
+    directory = directory,
+    version = version
+  })
+
+// The install for a plan: the stamp of the destination.
+stamped : Host.Host 'e -> Plan -> Result (Option String) (List String) / 'e
+let stamped host plan =
+  match host.readFile (Native.join [plan.dest, Native.stampName]) with
+  | Ok text -> Ok (stampVersion plan text)
+  | Err _ -> Ok None
+
+// The stamp's trimmed text when it names the plan's version, `None` when it
+// names another one.
+stampVersion : Plan -> String -> Option String
+let stampVersion plan text =
+  let trimmed = String.trim text
+  if trimmed = plan.version then Some trimmed else None
+
+// The install once the stamp is known: already present, or the temporary work.
+present : Host.Host 'e -> Plan -> Option String -> Result String (List String) / 'e
+let present host plan stamp =
+  match stamp with
+  | Some _ -> Ok ("raylib " ++ plan.version ++ " is already present under " ++ plan.dest)
+  | None ->
+    host.withTemporaryDirectory plan.directory (workIn host plan) |> Results.mapError (fun problem -> [
+      problem
+    ])
+
+// The work inside the temporary directory: the stages as the scope's one
+// problem, theirs shown joined.
+workIn : Host.Host 'e -> Plan -> String -> Result String String / 'e
+let workIn host plan staging = inJob host (jobOf plan staging) |> Results.mapError stageProblems
+
+// The problems of the stages as the scope's one problem.
+stageProblems : List String -> String
+let stageProblems problems = String.join "; " problems
+
+// The Job of a plan in the staging directory.
+jobOf : Plan -> String -> Job
+let jobOf plan staging = {
+  archive = Native.join [staging, plan.asset],
+  asset = plan.asset,
+  dest = plan.dest,
+  extract = Native.join [staging, "x"],
+  staging = staging,
+  version = plan.version
+}
+
+// The work for a built Job: download, verify, extract, locate, agree, replace.
+inJob : Host.Host 'e -> Job -> Result String (List String) / 'e
+let inJob host job =
+  downloaded host job |> Results.bind (verified host) |> Results.bind (extracted host) |> Results.bind (rooted host) |> Results.bind (agreed host job) |> Results.bind (replaced host job)
+
+// The download of the Job's archive by curl, announced.
+downloaded : Host.Host 'e -> Job -> Result Job (List String) / 'e
+let downloaded host job =
+  let _ = host.print ("downloading " ++ Native.urlOf job.version job.asset)
+  succeeded host job.staging (curlRequest job) |> Results.map (fun _ -> job)
+
+// The curl request of a Job.
+curlRequest : Job -> Host.Request
+let curlRequest job =
+  Host.request "curl" (Native.curlArguments (Native.urlOf job.version job.asset) job.archive)
+
+// The digest check of the Job's archive against its pin.
+verified : Host.Host 'e -> Job -> Result Job (List String) / 'e
+let verified host job =
+  Host.attempt (fun _ -> host.sha256 job.archive) |> Results.bind (checked host job)
+
+// The digest outcome: a pin that matches goes on, no pin warns and goes on, a
+// pin that differs stops.
+checked : Host.Host 'e -> Job -> String -> Result Job (List String) / 'e
+let checked host job digest =
+  match Native.pinned (Native.archiveName job.version job.asset) with
+  | Some expected -> matchedPin host job expected digest
+  | None ->
+    let _ =
+      host.printError ("warning: no pinned checksum for " ++ Native.archiveName job.version job.asset ++ "; its SHA-256 is " ++ String.toUpper digest)
+    Ok job
+
+// The digest outcome for a pinned archive.
+matchedPin : Host.Host 'e -> Job -> String -> String -> Result Job (List String) / 'e
+let matchedPin host job expected digest =
+  if String.toUpper digest = expected then Ok job else Err [mismatchMessage job expected digest]
+
+// The mismatch message of a digest.
+mismatchMessage : Job -> String -> String -> String
+let mismatchMessage job expected digest =
+  "checksum mismatch for " ++ Native.archiveName job.version job.asset ++ ": expected " ++ expected ++ ", got " ++ String.toUpper digest
+
+// The extraction of the Job's archive: the extraction directory made, then the
+// extractor run into it.
+extracted : Host.Host 'e -> Job -> Result Job (List String) / 'e
+let extracted host job =
+  Host.attempt (fun _ ->
+    host.makeDirectories job.extract) |> Results.bind (fun _ ->
+    extractedBy host job (extractor host))
+
+// The extraction once the extractor is known.
+extractedBy : Host.Host 'e -> Job -> String -> Result Job (List String) / 'e
+let extractedBy host job tool =
+  succeeded host job.extract (Host.request tool (Native.extractArguments job.asset job.archive job.extract)) |> Results.map (fun _ ->
+    job)
+
+// The extractor of the host, under its system root: `C:\Windows` when the
+// variable is unset.
+extractor : Host.Host 'e -> String / 'e
+let extractor host =
+  Native.extractor (Option.withDefault Native.defaultSystemRoot (host.getEnv "SystemRoot"))
+
+// The package root of the extraction: its single directory when there is
+// exactly one, else the extraction directory itself.
+rooted : Host.Host 'e -> Job -> Result String (List String) / 'e
+let rooted host job = Host.attempt (fun _ -> host.entries job.extract) |> Results.map (rootOf job)
+
+// The root for a listing.
+rootOf : Job -> List (String * Bool) -> String
+let rootOf job entries =
+  match entries with
+  | [single] -> rootOfEntry job.extract single
+  | _ -> job.extract
+
+// The root of a single entry.
+rootOfEntry : String -> String * Bool -> String
+let rootOfEntry extract entry =
+  match entry with
+  | (path, isDirectory) -> if isDirectory then path else extract
+
+// The header agreement of the package root against the vendored header.
+agreed : Host.Host 'e -> Job -> String -> Result String (List String) / 'e
+let agreed host job root =
+  Host.attempt (fun _ -> host.fileExists (headerAt root)) |> Results.bind (headered host job root)
+
+// The package header's path under a root.
+headerAt : String -> String
+let headerAt root = Native.join [root, "include", "raylib.h"]
+
+// The agreement once the header's presence is known: the header read, or the
+// missing-header problem.
+headered : Host.Host 'e -> Job -> String -> Bool -> Result String (List String) / 'e
+let headered host job root exists =
+  if exists then
+    Host.attempt (fun _ -> host.readFile (headerAt root)) |> Results.bind (vendored host job root)
+  else
+    Err [noHeaderMessage]
+
+// The agreement once the package header is read: the vendored header read and
+// compared.
+vendored : Host.Host 'e -> Job -> String -> String -> Result String (List String) / 'e
+let vendored host job root packageHeader =
+  Host.attempt (fun _ ->
+    host.readFile Cli.defaultHeader) |> Results.bind (sameAsVendored host job root packageHeader)
+
+// The agreement outcome for both headers read: the root when they are the same.
+sameAsVendored : Host.Host 'e -> Job -> String -> String -> String -> Result String (List String) / 'e
+let sameAsVendored host job root packageHeader vendoredHeader =
+  if Native.sameHeader packageHeader vendoredHeader then Ok root else Err [differsMessage]
+
+// The problem when the extraction holds no header.
+noHeaderMessage : String
+let noHeaderMessage = "the archive does not contain include/raylib.h"
+
+// The problem when the package's header differs from the vendored one.
+differsMessage : String
+let differsMessage = "the package's include/raylib.h differs from third-party/raylib/raylib.h"
+
+// The replacement of the destination: the old tree removed, the package root
+// renamed onto it, the stamp written.
+replaced : Host.Host 'e -> Job -> String -> Result String (List String) / 'e
+let replaced host job root =
+  Host.attempt (fun _ -> host.fileExists job.dest) |> Results.bind (cleared host job root)
+
+// The replacement once the destination's presence is known: the old tree
+// removed when there is one, then the rename.
+cleared : Host.Host 'e -> Job -> String -> Bool -> Result String (List String) / 'e
+let cleared host job root exists =
+  if exists then
+    Host.attempt (fun _ -> host.removeTree job.dest) |> Results.bind (renamedTo host job root)
+  else
+    renamedTo host job root ()
+
+// The replacement once the old tree is removed: the rename.
+renamedTo : Host.Host 'e -> Job -> String -> Unit -> Result String (List String) / 'e
+let renamedTo host job root _ =
+  Host.attempt (fun _ -> host.rename root job.dest) |> Results.bind (stampedTo host job)
+
+// The replacement once the rename is done: the stamp.
+stampedTo : Host.Host 'e -> Job -> Unit -> Result String (List String) / 'e
+let stampedTo host job _ =
+  Host.attempt (fun _ ->
+    host.writeFile (Native.join [
+      job.dest,
+      Native.stampName
+    ]) job.version) |> Results.map (fun _ -> installedMessage job)
+
+// The success message of a Job.
+installedMessage : Job -> String
+let installedMessage job = "raylib " ++ job.version ++ " installed under " ++ job.dest
+
+// A run that must exit 0: the finished run, or the failure naming `directory`.
+succeeded : Host.Host 'e -> String -> Host.Request -> Result Host.Run (List String) / 'e
+let succeeded host directory request =
+  Host.attempt (fun _ -> host.run request) |> Results.bind (endedIn directory)
+
+// The run once its exit code is known.
+endedIn : String -> Host.Run -> Result Host.Run (List String)
+let endedIn directory run = runCode run |> Results.bind (codeIn directory run)
+
+// The run outcome for an exit code: the failure names the directory without
+// the `\\?\` prefix of a temporary directory's path.
+codeIn : String -> Host.Run -> Int -> Result Host.Run (List String)
+let codeIn directory run code =
+  if code = 0 then
+    Ok run
+  else
+    Err [Native.failed code (Native.unprefixed directory) (Host.output run)]
+
+// A run's exit code, its problem as the one-element list the commands report.
+runCode : Host.Run -> Result Int (List String)
+let runCode run = Results.mapError (fun message -> [message]) (Host.codeOf run)

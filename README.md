@@ -24,11 +24,12 @@ let main r =
 
 ## Try it
 
-You need `fai` 0.1.x on `PATH` and, for the shim and for `fai build`, Visual Studio
+You need `fai` 0.1.x on `PATH`; `curl` and `tar` for the fetch step (Windows,
+macOS and Linux ship both); and, for the shim and for `fai build`, Visual Studio
 with the C++ toolchain for your architecture.
 
 ```powershell
-tools\fetch-raylib.ps1                            # official prebuilt raylib into native/<target>/raylib (until rltool fetch exists)
+fai run -C . -p rltool --no-daemon -- fetch       # official prebuilt raylib into native/<target>/raylib, checked against its pinned hash
 fai run -C . -p rltool --no-daemon -- build       # native/<target>/raylib_fai_shim.{dll,lib}
 fai run -C . --no-daemon                          # JIT: loads the shim DLL, opens the example window
 fai run -C . --no-daemon --bin proofs             # 13 checks of every crossing shape; ends with `proofs: 13 passed, 0 failed`
@@ -36,9 +37,11 @@ fai run -C . -p rltool --no-daemon -- exe proofs  # AOT: fai build inside the Vi
 native\aarch64-pc-windows-msvc\proofs.exe          # the same 13 checks from the built executable
 ```
 
-`fai check`, `fai fmt` and `fai test` need no native artifacts. `build` and
-`exe` find Visual Studio with `vswhere.exe` themselves, so no developer
-command prompt is needed; SPEC.md 6.7 has the details.
+`fai check`, `fai fmt` and `fai test` need no native artifacts. `fetch`,
+`build` and `exe` are the tool's own commands, written in Fai: `build` and
+`exe` find Visual Studio with `vswhere.exe`, so no developer command prompt is
+needed, and `fetch` uses the `curl` and `tar` that Windows, macOS and Linux
+ship. SPEC.md 6.7 has the details.
 
 `fai check`, `fai fmt` and `fai test` need no native artifacts.
 
@@ -71,8 +74,8 @@ line, `ok` or `failed`.
 | `src/<Type>.fai` | the record types: `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `Font` |
 | `shim/raylib_fai_shim.h` | the hand-written half of the C shim: the export macro and the string and color helpers |
 | `shim/raylib_fai_shim_gen.c` | the generated half: one export per bound function |
-| `tools/` | `allowlist.txt`, `overrides.txt`, and `fetch-raylib.ps1` until `rltool fetch` replaces it |
-| `tools/rltool/` | the generator and the native build commands, a Fai workspace member |
+| `tools/` | `allowlist.txt` and `overrides.txt` |
+| `tools/rltool/` | the generator and the three native commands, a Fai workspace member |
 | `examples/` | package executables (declared in `fai.toml`) |
 | `tests/` | named test suites for the pure Fai side |
 | `native/` | fetched and built artifacts; not committed |
@@ -95,6 +98,10 @@ public type AppRuntime = { console : Console, raylib : Raylib.Graphics }
 let runtime = { console = stdConsole, raylib = Raylib.native }
 ```
 
-A consumer still needs the native artifacts for its target: `tools\fetch-raylib.ps1`,
-then `fai run -C . -p rltool --no-daemon -- build`, inside a checkout of this
-package.
+A consumer still needs the native artifacts for its target. Inside a checkout
+of this package, run:
+
+```powershell
+fai run -C . -p rltool --no-daemon -- fetch
+fai run -C . -p rltool --no-daemon -- build
+```

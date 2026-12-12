@@ -4,13 +4,14 @@ import errorhandling.Results as Results
 import errorhandling.Traverse as Traverse
 
 // Run one command against the host: `help`, `version`, `header`, `gen`,
-// `build` and `exe`.
+// `build`, `exe` and `fetch`.
 /// Run one command. `Ok` carries the text to print, `Err` every problem found.
 public run : Host.Host 'e -> Cli.Command -> Result String (List String) / 'e
 let run host command =
   match command with
   | Cli.Build -> Build.build host
   | Cli.Exe name -> Build.exe host name
+  | Cli.Fetch version -> Fetch.fetch host version
   | Cli.Gen options ->
     host.readFile options.header |> Results.mapError (fun message -> [
       message
@@ -81,4 +82,4 @@ let writeChanges host changes =
 
 // One parse error as `line <n>: <message>`.
 showError : Model.ParseError -> String
-let showError problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message
+let showError problem = Header.describe problem

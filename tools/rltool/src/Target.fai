@@ -1,0 +1,35 @@
+module Target
+
+import errorhandling.Results as Results
+
+// The host target, from `fai build-info`, and where its files live: the place
+// the build commands lay out and the target's own directory under `native`.
+/// The target from `fai build-info`, a failure of the run as
+/// `fai build-info: <message>`.
+public of : Host.Host 'e -> Result String (List String) / 'e
+let of host =
+  host.run (Host.request "fai" [
+    "build-info"
+  ]) |> Results.mapError buildInfoProblem |> Results.bind infoTarget
+
+// The target of a finished `fai build-info`.
+infoTarget : Host.Run -> Result String (List String)
+let infoTarget run = Host.attempt (fun _ -> Native.targetOf (Host.output run))
+
+// The run failure of `fai build-info` as the one-element list.
+buildInfoProblem : String -> List String
+let buildInfoProblem message = ["fai build-info: " ++ message]
+
+/// The place of a target under the working directory.
+public place : Host.Host 'e -> String -> Result Native.Place (List String) / 'e
+let place host target =
+  Host.attempt (fun _ ->
+    host.currentDirectory ()) |> Results.bind (fun root ->
+    Host.attempt (fun _ -> Native.place root target))
+
+/// The target's directory `native/<target>` as native text: the working
+/// directory joined with `native` and the target.
+public directory : Host.Host 'e -> String -> Result String (List String) / 'e
+let directory host target =
+  Host.attempt (fun _ ->
+    host.currentDirectory ()) |> Results.map (fun root -> Native.join [root, "native", target])

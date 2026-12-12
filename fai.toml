@@ -21,8 +21,8 @@ name = "proofs"
 path = "examples/Proofs.fai"
 
 # Native artifacts live under native/<target>/ and are not committed:
-# fetch with tools/fetch-raylib.ps1, then build with rltool
-# (`fai run -C . -p rltool --no-daemon -- build`). The shim DLL has raylib
+# fetch and build with rltool (`fai run -C . -p rltool --no-daemon -- fetch`,
+# then `-- build`). The shim DLL has raylib
 # linked into it statically: `fai run` loads it and `fai build` links its import
 # library, so a built executable needs the DLL beside it at run time.
 [[platform]]
