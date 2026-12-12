@@ -72,7 +72,7 @@ let expectedBindings = [
   "GetMonitorPosition[window] monitor:Int -> Vector2",
   "BeginDrawing[drawing] -> Unit",
   "EndDrawing[drawing] -> Unit",
-  "ClearBackground[drawing] rgba:Color -> Unit",
+  "ClearBackground[drawing] color:Color -> Unit",
   "BeginMode2D[drawing] camera:Camera2D -> Unit",
   "EndMode2D[drawing] -> Unit",
   "SetTargetFPS[timing] fps:Int -> Unit",
@@ -84,9 +84,9 @@ let expectedBindings = [
   "GetKeyPressed[input] -> Option Key",
   "GetCharPressed[input] -> Option Char",
   "GetMousePosition[input] -> Vector2",
-  "DrawRectangle[shapes] pos_x:Int pos_y:Int width:Int height:Int rgba:Color -> Unit",
-  "DrawText[text] text:String pos_x:Int pos_y:Int font_size:Int rgba:Color -> Unit",
-  "GenImageColor[textures] width:Int height:Int rgba:Color -> Image",
+  "DrawRectangle[shapes] pos_x:Int pos_y:Int width:Int height:Int color:Color -> Unit",
+  "DrawText[text] text:String pos_x:Int pos_y:Int font_size:Int color:Color -> Unit",
+  "GenImageColor[textures] width:Int height:Int color:Color -> Image",
   "IsImageValid[textures] image:Image -> Bool",
   "UnloadImage[textures] image:Image -> Unit",
   "LoadTextureFromImage[textures] image:Image -> Texture",
@@ -421,6 +421,32 @@ plannedParamsShown : Model.Header -> String -> Allowlist.Entry -> List String
 let plannedParamsShown header snippet entry =
   List.map showParamPlan (plannedParams header snippet entry)
 
+// The bindings of the allowlist `text` planned against `header`.
+bindingsOf : Model.Header -> String -> List Overrides.Directive -> Result (List Plan.Binding) (List String)
+let bindingsOf header text directives =
+  Allowlist.parse text |> Results.bind (fun entries -> Plan.plan header entries directives)
+
+// Each binding's raw foreign name, in plan order.
+shownRawNames : Result (List Plan.Binding) (List String) -> Result (List String) (List String)
+let shownRawNames planned =
+  Results.map (fun bindings -> List.map (Plan.rawOf bindings) bindings) planned
+
+// The `[textures]` listing with both load-image functions.
+loadImageListing : String
+let loadImageListing = "[textures]\nLoadImage\nLoadImageRaw\n"
+
+// The `param` directive that maps the raw one's `format`.
+pixelFormatParam : Overrides.Directive
+let pixelFormatParam = paramFor "LoadImageRaw" "format" "PixelFormat" 2
+
+// The `[window]` listing with the three colliding functions.
+fooListing : String
+let fooListing = "[window]\nFoo\nFooRaw\nFooForeign\n"
+
+// The three `Foo` declarations, one `RLAPI` per line.
+fooSnippet : String
+let fooSnippet = "RLAPI void Foo(void);\nRLAPI void FooRaw(void);\nRLAPI void FooForeign(void);"
+
 let case006 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkEntryProblems
 
 // Every entry-level problem, and two of them reported together.
@@ -484,6 +510,32 @@ let checkDropMessages header = Expect.all [
   ])
 ]
 
+let case009 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkRawNames
+
+// The two load-image bindings of one area: the first one's raw foreign steps
+// aside, the second keeps its own name twice over.
+checkRawNames : Model.Header -> Test.Check
+let checkRawNames header = Expect.all [
+  Expect.equal showShown (Ok [
+    "LoadImage[textures] file_name:String -> Image",
+    "LoadImageRaw[textures] file_name:String width:Int height:Int format:PixelFormat header_size:Int -> Image"
+  ]) (shownPlan (bindingsOf header loadImageListing [pixelFormatParam])),
+  Expect.equal showShown (Ok [
+    "loadImageForeign",
+    "loadImageRawRaw"
+  ]) (shownRawNames (bindingsOf header loadImageListing [pixelFormatParam]))
+]
+
+let case010 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkNameClashes
+
+// A name two functions share is one problem, reported once, in
+// first-occurrence order.
+checkNameClashes : Model.Header -> Test.Check
+let checkNameClashes header =
+  Expect.equal showShown (Err [
+    "the functions Foo and FooForeign would both be named fooForeign"
+  ]) (shownPlan (bindingsOf (extendedHeader header fooSnippet) fooListing []))
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the eight mapped structs with their leaves" case001,
@@ -493,5 +545,7 @@ let tests = Test.describe "plan" [
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,
   Test.test "every param and result directive problem is reported with its line" case007,
-  Test.test "every drop directive problem is reported with its line" case008
+  Test.test "every drop directive problem is reported with its line" case008,
+  Test.test "the two load-image bindings name their raw foreigns apart" case009,
+  Test.test "a name two functions share is one problem after the entries'" case010
 ]

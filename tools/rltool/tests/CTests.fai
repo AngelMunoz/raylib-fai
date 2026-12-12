@@ -151,22 +151,22 @@ let goldenExports = [
   ("SetTraceLogLevel", "FAI_RL_EXPORT void fai_rl_set_trace_log_level(int64_t log_level) { SetTraceLogLevel((TraceLogLevel)log_level); }"),
   ("BeginDrawing", "FAI_RL_EXPORT void fai_rl_begin_drawing(void) { BeginDrawing(); }"),
   ("EndDrawing", "FAI_RL_EXPORT void fai_rl_end_drawing(void) { EndDrawing(); }"),
-  ("ClearBackground", "FAI_RL_EXPORT void fai_rl_clear_background(int64_t rgba) { ClearBackground(fai_rl_color(rgba)); }"),
+  ("ClearBackground", "FAI_RL_EXPORT void fai_rl_clear_background(int64_t color) { ClearBackground(fai_rl_color(color)); }"),
   ("SetTargetFPS", "FAI_RL_EXPORT void fai_rl_set_target_fps(int64_t fps) { SetTargetFPS((int)fps); }"),
   ("GetFPS", "FAI_RL_EXPORT int64_t fai_rl_get_fps(void) { return (int64_t)GetFPS(); }"),
   ("GetFrameTime", "FAI_RL_EXPORT double fai_rl_get_frame_time(void) { return (double)GetFrameTime(); }"),
   ("IsKeyPressed", "FAI_RL_EXPORT int64_t fai_rl_is_key_pressed(int64_t key) { return IsKeyPressed((KeyboardKey)key) ? 1 : 0; }"),
   ("SetExitKey", "FAI_RL_EXPORT void fai_rl_set_exit_key(int64_t key) { SetExitKey((KeyboardKey)key); }"),
   ("DrawRectangle", golden [
-    "FAI_RL_EXPORT void fai_rl_draw_rectangle(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t rgba) {",
-    "  DrawRectangle((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(rgba));",
+    "FAI_RL_EXPORT void fai_rl_draw_rectangle(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t color) {",
+    "  DrawRectangle((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(color));",
     "}"
   ]),
   ("DrawText", golden [
-    "FAI_RL_EXPORT void fai_rl_draw_text(const char *text, int64_t text_len, int64_t pos_x, int64_t pos_y, int64_t font_size, int64_t rgba) {",
+    "FAI_RL_EXPORT void fai_rl_draw_text(const char *text, int64_t text_len, int64_t pos_x, int64_t pos_y, int64_t font_size, int64_t color) {",
     "  fai_rl_text t;",
     "  fai_rl_text_init(&t, text, text_len);",
-    "  DrawText(t.text ? t.text : \"\", (int)pos_x, (int)pos_y, (int)font_size, fai_rl_color(rgba));",
+    "  DrawText(t.text ? t.text : \"\", (int)pos_x, (int)pos_y, (int)font_size, fai_rl_color(color));",
     "  fai_rl_text_free(&t);",
     "}"
   ])
@@ -514,11 +514,49 @@ let case005 _ = Expect.all [
   Expect.equal Int.toString 75 (String.length (C.ruler "Result slots"))
 ]
 
+let case006 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkClipboardText
+
+// The text result on a function without parameters: the length pointer is the
+// signature's only parameter.
+checkClipboardText : Model.Header -> Test.Check
+let checkClipboardText header =
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT const char *fai_rl_get_clipboard_text(int64_t *out_len) {",
+    "  const char *result = GetClipboardText();",
+    "  if (!result) { result = \"\"; }",
+    "  *out_len = (int64_t)strlen(result);",
+    "  return result;",
+    "}"
+  ])) (oneExport header clipboardSnippet (entryFor "window" "GetClipboardText") [])
+
+let case007 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkTriangleGradient
+
+// Every `Color` parameter carries its raylib name, so three colors are three
+// distinct parameters.
+checkTriangleGradient : Model.Header -> Test.Check
+let checkTriangleGradient header =
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT void fai_rl_draw_triangle_gradient(double v1_x, double v1_y, double v2_x, double v2_y, double v3_x, double v3_y, int64_t c1, int64_t c2, int64_t c3) {",
+    "  DrawTriangleGradient(fai_rl_vector2(v1_x, v1_y), fai_rl_vector2(v2_x, v2_y), fai_rl_vector2(v3_x, v3_y), fai_rl_color(c1), fai_rl_color(c2), fai_rl_color(c3));",
+    "}"
+  ])) (oneExport header triangleGradientSnippet (entryFor "shapes" "DrawTriangleGradient") [])
+
+// The clipboard text of the window.
+clipboardSnippet : String
+let clipboardSnippet = "RLAPI const char *GetClipboardText(void);"
+
+// The gradient triangle of the shapes.
+triangleGradientSnippet : String
+let triangleGradientSnippet =
+  "RLAPI void DrawTriangleGradient(Vector2 v1, Vector2 v2, Vector2 v3, Color c1, Color c2, Color c3);"
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "c" [
   Test.test "the 14 exports equal the hand-written shim, function for function" case001,
   Test.test "the whole file for the 14 holds the sections area by area" case002,
   Test.test "the builders and getters of the mapped records are exact" case003,
   Test.test "every other shape of binding exports its golden" case004,
-  Test.test "every ruler is 75 columns and the builders ruler names its section" case005
+  Test.test "every ruler is 75 columns and the builders ruler names its section" case005,
+  Test.test "the text result on a function without parameters takes only the length pointer" case006,
+  Test.test "every color parameter is named after its raylib parameter" case007
 ]

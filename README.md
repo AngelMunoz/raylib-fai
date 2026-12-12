@@ -41,9 +41,8 @@ native\aarch64-pc-windows-msvc\proofs.exe          # the same 13 checks from the
 `build` and `exe` are the tool's own commands, written in Fai: `build` and
 `exe` find Visual Studio with `vswhere.exe`, so no developer command prompt is
 needed, and `fetch` uses the `curl` and `tar` that Windows, macOS and Linux
-ship. SPEC.md 6.7 has the details.
-
-`fai check`, `fai fmt` and `fai test` need no native artifacts.
+ship. SPEC.md 6.7 has the details. A build whose compiler fails or crashes
+ends with `failed` and the compiler's output.
 
 ### Generated code
 

@@ -105,7 +105,7 @@ FAI_RL_EXPORT void fai_rl_begin_drawing(void) { BeginDrawing(); }
 
 FAI_RL_EXPORT void fai_rl_end_drawing(void) { EndDrawing(); }
 
-FAI_RL_EXPORT void fai_rl_clear_background(int64_t rgba) { ClearBackground(fai_rl_color(rgba)); }
+FAI_RL_EXPORT void fai_rl_clear_background(int64_t color) { ClearBackground(fai_rl_color(color)); }
 
 FAI_RL_EXPORT void fai_rl_begin_mode2_d(double camera_offset_x, double camera_offset_y, double camera_target_x, double camera_target_y, double camera_rotation, double camera_zoom) {
   BeginMode2D(fai_rl_camera2_d(camera_offset_x, camera_offset_y, camera_target_x, camera_target_y, camera_rotation, camera_zoom));
@@ -142,13 +142,13 @@ FAI_RL_EXPORT void fai_rl_get_mouse_position(void) { fai_rl_last_Vector2 = GetMo
 
 // --- shapes -------------------------------------------------------------
 
-FAI_RL_EXPORT void fai_rl_draw_rectangle(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t rgba) {
-  DrawRectangle((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(rgba));
+FAI_RL_EXPORT void fai_rl_draw_rectangle(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t color) {
+  DrawRectangle((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(color));
 }
 
 // --- textures -----------------------------------------------------------
 
-FAI_RL_EXPORT void fai_rl_gen_image_color(int64_t width, int64_t height, int64_t rgba) { fai_rl_last_Image = GenImageColor((int)width, (int)height, fai_rl_color(rgba)); }
+FAI_RL_EXPORT void fai_rl_gen_image_color(int64_t width, int64_t height, int64_t color) { fai_rl_last_Image = GenImageColor((int)width, (int)height, fai_rl_color(color)); }
 
 FAI_RL_EXPORT int64_t fai_rl_is_image_valid(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
   return IsImageValid(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format)) ? 1 : 0;
@@ -174,9 +174,9 @@ FAI_RL_EXPORT void fai_rl_unload_texture(int64_t texture_id, int64_t texture_wid
 
 // --- text ---------------------------------------------------------------
 
-FAI_RL_EXPORT void fai_rl_draw_text(const char *text, int64_t text_len, int64_t pos_x, int64_t pos_y, int64_t font_size, int64_t rgba) {
+FAI_RL_EXPORT void fai_rl_draw_text(const char *text, int64_t text_len, int64_t pos_x, int64_t pos_y, int64_t font_size, int64_t color) {
   fai_rl_text t;
   fai_rl_text_init(&t, text, text_len);
-  DrawText(t.text ? t.text : "", (int)pos_x, (int)pos_y, (int)font_size, fai_rl_color(rgba));
+  DrawText(t.text ? t.text : "", (int)pos_x, (int)pos_y, (int)font_size, fai_rl_color(color));
   fai_rl_text_free(&t);
 }

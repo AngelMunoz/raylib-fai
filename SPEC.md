@@ -44,13 +44,13 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `tests/ColorSpec.fai` | three named cases |
 | `tests/GeneratedSpec.fai` | fourteen named cases, one per generated module and region |
 | `tests/RecordSpec.fai` | nine named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (7), `gen` (11), `allowlist` (5), `plan` (8), `c` (5), `fai` (6), `native` (17), `build` (16) and `fetch` (17) |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (7), `gen` (11), `allowlist` (5), `plan` (10), `c` (7), `fai` (7), `native` (18), `build` (16) and `fetch` (17) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 14 named suites and 538 contracts, 668 tests, pass (2026-12-12).
+  for the tool: 14 named suites and 539 contracts, 675 tests, pass (2026-12-12).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
   reports a hand-made change as `error: drift: <path>`.
 - `rltool fetch` with the package in place answers `raylib 6.2 is already
@@ -62,7 +62,10 @@ Verified with the installed `fai 0.1.0` on the reference machine:
 - `rltool build` compiles and links the shim in about 3 s and prints
   `built <native>\raylib_fai_shim.{dll,lib}`; `rltool exe proofs` builds the
   executable beside the DLL in about 3.5 s. Neither leaves its batch file
-  (`rltool-vsenv.cmd`, written into the root for the run) behind.
+  (`rltool-vsenv.cmd`, written into the root for the run) behind. A shim the
+  compiler crashes on is a failed build: `command failed with exit code 92 (run
+  in <native>):` followed by the compiler's output, and `failed` (2026-12-12,
+  reproduced with the internal compiler error a duplicate parameter caused).
 - `fai run -C . --no-daemon --bin hello-world` draws the same 120 frames and
   exits 0 with the typed `Key` and `LogType` methods.
 - `fai run -C . --no-daemon --bin proofs` prints `proofs: 13 passed, 0 failed`
@@ -371,21 +374,25 @@ PowerShell scripts in phase P7a. What they do on Windows, all **verified**:
    @echo off
    cd /d "<native>"
    call "<Visual Studio>\VC\Auxiliary\Build\<vcvars>" >nul
-   if errorlevel 1 exit /b 91
+   if %ERRORLEVEL% NEQ 0 exit /b 91
    <the command lines>
    ```
-   The lines of `build` are the ones the script ran: `cl /nologo /MD /W3 /O2 /I
-   "<raylib>\include" /c "<shim>" /Fo"<obj>"`, `if errorlevel 1 exit /b 92`,
+   Every check has this form, `if %ERRORLEVEL% NEQ 0`, which is expanded when
+   its line runs and is true for a negative exit code too (6.8). The lines of
+   `build` are the ones the script ran: `cl /nologo /MD /W3 /O2 /I
+   "<raylib>\include" /c "<shim>" /Fo"<obj>"`, `if %ERRORLEVEL% NEQ 0 exit /b 92`,
    `link /NOLOGO /DLL /OUT:"<dll>" /IMPLIB:"<lib>" "<obj>" "<raylib>\lib\raylib.lib"
    user32.lib gdi32.lib winmm.lib shell32.lib ucrt.lib vcruntime.lib msvcrt.lib`
-   and `if errorlevel 1 exit /b 93`. `exe` removes the old executable first
+   and `if %ERRORLEVEL% NEQ 0 exit /b 93`. `exe` removes the old executable first
    and runs one line: `fai build -C "<root>" --no-daemon --bin <name> --out
    "<native>\<name>.exe"`; a name is letters, digits, `-` and `_`.
 5. The batch runs as `cmd.exe /d /c rltool-vsenv.cmd`, by bare name in the
    working directory (7.6), and is removed in every case. Exit code 0 is
    `built …`; any other is `command failed with exit code <n> (run in
    <native>):` followed by the batch's output. A batch that cannot be written
-   or removed is a problem of its own, after the run's.
+   or removed is a problem of its own, after the run's. A failed build leaves
+   the previous shim in place: `fai run` then fails with `can't resolve symbol`
+   for every function the old shim lacks, until a build succeeds.
 
 - `fai.toml` declares `libraries = ["raylib_fai_shim"]` and a `library-dirs`
   entry per target. `fai run` loads the DLL from there; `fai build` links the
@@ -465,6 +472,11 @@ against fakes only, and no
   example took 11.7 s instead of 3.5 s for 120 frames, about 35 ms per line
   (measured in the AOT run with redirected output; cause not investigated). Do
   not write to the console per frame, and do not trace through it.
+- **A crashed tool passes `if errorlevel 1`.** cmd's check is true only for an
+  exit code of 1 or more. The C compiler, crashed by a duplicate parameter in
+  the generated shim, exited with `-1073741819`; the check was false, the batch
+  linked the previous object file, and `rltool build` printed `ok` for a shim
+  that was never compiled. Every check is `if %ERRORLEVEL% NEQ 0` now.
 
 ## 7. Fai layer
 
@@ -500,6 +512,7 @@ and `Slots` write `{ Raylib.Graphics }`. To a program both are the same effect.
 | `InitWindow` | `fai_rl_init_window` | `initWindowRaw` | `initWindow` |
 | `SetTargetFPS` | `fai_rl_set_target_fps` | `setTargetFpsRaw` | `setTargetFps` |
 | `GetMonitorPosition` | `fai_rl_get_monitor_position`, `fai_rl_last_vector2_x`, ... | `getMonitorPositionRaw`, `lastVector2XRaw`, ... | `getMonitorPosition` |
+| `LoadImage` (with `LoadImageRaw` bound) | `fai_rl_load_image` | `loadImageForeign`, since `loadImageRaw` is the wrapper of `LoadImageRaw` | `loadImage` |
 | `KEY_ESCAPE` (`KeyboardKey`) | `256` | — | `Key.Escape : Key.Key` |
 | `FLAG_WINDOW_RESIZABLE` | `4` | — | `Config.windowResizable : Config.Flags` |
 | `LOG_WARNING` | `4` | — | `LogType.Warning` |
@@ -847,11 +860,15 @@ lower-case one. `DrawTextureNPatch` splits as `Draw`, `Texture`, `N`, `Patch`.
   `GetFPS` → `getFps`, `OpenURL` → `openUrl`, `GetTouchPointId` →
   `getTouchPointId`, `DrawTextureNPatch` → `drawTextureNPatch`.
 - A raw foreign is the Fai name with `Raw`, the slot getters too
-  (`lastVector2XRaw`). A Fai parameter keeps its raylib name; the one Fai
-  keyword among them, `type` in `LoadFontData`, becomes `aType`. A binding
-  without parameters takes the one argument `u`.
-- A C parameter is the raylib name in snake case (`posX` → `pos_x`). A `Color`
-  parameter is named `rgba`. A string's length parameter is `<name>_len`. A
+  (`lastVector2XRaw`), unless that is the method name of another binding of
+  the same area; then it is the Fai name with `Foreign`: with `LoadImage` and
+  `LoadImageRaw` both bound, `loadImageForeign` and `loadImageRawRaw`. A Fai
+  parameter keeps its raylib name; the one Fai keyword among them, `type` in
+  `LoadFontData`, becomes `aType`. A binding without parameters takes the one
+  argument `u`.
+- A C parameter is the raylib name in snake case (`posX` → `pos_x`), a
+  `Color` parameter included (`tint`; `c1`, `c2` and `c3` in
+  `DrawTriangleGradient`). A string's length parameter is `<name>_len`. A
   leaf field of a struct parameter is `<parameter>_<path>` (`camera_offset_x`).
 
 **Enumerations.** The tool carries this table and generates a module for each
@@ -969,7 +986,7 @@ other type is an error.
 | `int` with a `result` directive | `Option Key.Key`, `Option Char` | `int64_t`; the wrapper turns `0` into `None` |
 | `bool` | `Bool` | `int64_t`, `0` or `1` |
 | `float`, `double` | `Float` | `double` |
-| `const char *` | `String` | `const char *` and a trailing `int64_t *out_len`; `("", 0)` for `NULL`. Fai copies at once, so nothing is freed |
+| `const char *` | `String` | `const char *` and a trailing `int64_t *out_len`, the only parameter when the function has none (`fai_rl_get_clipboard_text(int64_t *out_len)`); `("", 0)` for `NULL`. Fai copies at once, so nothing is freed |
 | a mapped struct | its record | `void`; the struct goes to its slot and field getters return it |
 | `Color`, or anything else | error: color functions are written in Fai (7.3) | |
 
@@ -1055,14 +1072,17 @@ statements: keep raylib's pointer, turn `NULL` into `""`, write `*out_len`
 with `strlen`, and return it.
 
 **Errors.** One run reports every problem it can find: a name missing from the
-header, an unknown area, a stale override, a signature that cannot be mapped.
-Nothing is written unless the whole plan is clean. The messages are fixed:
+header, an unknown area, a stale override, a signature that cannot be mapped,
+a name two functions of one area would both declare. Nothing is written unless
+the whole plan is clean. The messages are fixed:
 `allowlist line <n>: <Function> is not an RLAPI function in raylib.h`,
 `<Function> is variadic and cannot be bound`,
 `the parameter <Function>.<name> cannot be mapped: <type>`,
 `the result of <Function> cannot be mapped: <type>`,
-`the field <struct>.<field> cannot be mapped: <type>`, and one message per
-directive problem, all prefixed `overrides line <n>: `.
+`the field <struct>.<field> cannot be mapped: <type>`,
+`the functions <a> and <b> would both be named <name>` (each binding's method
+name and raw foreign name counted, once per name, after the entries' problems),
+and one message per directive problem, all prefixed `overrides line <n>: `.
 
 ### 9.4 Acceptance
 
@@ -1072,7 +1092,10 @@ directive problem, all prefixed `overrides line <n>: `.
    parameters (`pos_x` for `x`, `pos_y` for `y`, `text_len` for `len`,
    `font_size` for `size`); and `fai_rl_set_trace_log_level` differs only in
    its parameter name (`log_level` for `level`) and in casting to
-   `TraceLogLevel` instead of `int`.
+   `TraceLogLevel` instead of `int`. (That shim is gone, generated files
+   replaced it. Since the P1 dry run a `Color` parameter carries its raylib
+   name, so the four exports with a color differ in that name as well:
+   `color` for `rgba`.)
 2. Every shape is proven by one function through both run paths before it is
    used in bulk. `examples/Proofs.fai` makes the checks and ends with
    `proofs: 13 passed, 0 failed`; verified on 2026-12-12 on JIT and on the
@@ -1103,7 +1126,10 @@ Per batch of functions, from the repository root:
 4. `fai run -C . -p rltool --no-daemon -- gen --check` ends with `ok`: the
    generated files match the header, the allowlist and the overrides.
 5. An example calls every new function at least once, checks what it can of
-   each result, draws a fixed number of frames and exits by itself.
+   each result, draws a fixed number of frames and exits by itself. A function
+   whose effect reaches past its own window (a browser, the clipboard, the
+   pointer, a device, another monitor) is bound and listed in `README.md` for
+   the owner to exercise instead.
 6. `fai run -C . --no-daemon --bin <example>` shows the window and exits 0.
 7. `fai run -C . -p rltool --no-daemon -- build`, then `fai run -C . -p rltool
    --no-daemon -- exe <example>`, then run the executable beside the DLL: exit
@@ -1178,7 +1204,7 @@ which phases took each task.
 | P5 | **Records.** `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `Font`, `RenderTexture` and `NPatchInfo`, each with its contracts; `isValid` for the four resource records. | A contract for every `isValid` condition and for each record's construction; `fai fmt --check`, `fai check` and `fai test` pass. | T1 |
 | P6 | **Function generator**, in four steps: the allowlist and the overrides, with their errors (a); the plan and the C export (b); the Fai modules and the regions of `Raylib.fai` (c); the nine proofs of 9.4 (d). `build-shim.ps1` compiles the generated file. | (a) to (c): the golden tests hold for the 14, `gen --check` ends with `ok`, and the example runs through both paths. (d): each proof function runs through both paths and the example checks its result. | T2 |
 | P7 | **Native tooling**, done on Windows in two steps. `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` (P7a); `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1` (P7b). | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
-| P8 | **P1 scope**, in six batches that each end with a commit: window and timing; drawing; input; shapes; text; textures. The gallery example grows with each. | Every P1 function is bound, or listed in `README.md` as blocked; the gallery example calls each one; section 10 passes for each batch. | T3 |
+| P8 | **P1 scope.** A first step fixed what a dry run of all 216 functions found in the generator and the build command: a crashed compiler reported as a successful build, a text result on a function without parameters, several `Color` parameters with one name, and a raw foreign taking a wrapper's name. Then six batches that each end with a commit: window and timing; textures; drawing (which needs the render textures); input; shapes; text. The gallery example grows with each. | Every P1 function is bound, or listed in `README.md` as blocked or left to the owner; the gallery example calls each one that an unattended run can; section 10 passes for each batch. | T3 |
 | P9 | **Color math** in Fai. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law. | T4 |
 | P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants. | As P8. | T5 |
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. | Written and reviewed. Each is verified by the owner on that system, because none can run here. | T6, T7 |

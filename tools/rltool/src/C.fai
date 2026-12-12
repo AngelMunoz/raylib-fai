@@ -54,10 +54,10 @@ let export binding =
 example: export closeWindow = "FAI_RL_EXPORT void fai_rl_close_window(void) { CloseWindow(); }"
 example: export windowShouldClose = "FAI_RL_EXPORT int64_t fai_rl_window_should_close(void) { return WindowShouldClose() ? 1 : 0; }"
 example: export drawText = String.join "\n" [
-  "FAI_RL_EXPORT void fai_rl_draw_text(const char *text, int64_t text_len, int64_t pos_x, int64_t pos_y, int64_t font_size, int64_t rgba) {",
+  "FAI_RL_EXPORT void fai_rl_draw_text(const char *text, int64_t text_len, int64_t pos_x, int64_t pos_y, int64_t font_size, int64_t color) {",
   "  fai_rl_text t;",
   "  fai_rl_text_init(&t, text, text_len);",
-  "  DrawText(t.text ? t.text : \"\", (int)pos_x, (int)pos_y, (int)font_size, fai_rl_color(rgba));",
+  "  DrawText(t.text ? t.text : \"\", (int)pos_x, (int)pos_y, (int)font_size, fai_rl_color(color));",
   "  fai_rl_text_free(&t);",
   "}"
 ]
@@ -216,7 +216,7 @@ let addRecord kept record =
 // The export's whole signature, from `FAI_RL_EXPORT` to the closing paren.
 exportSignature : Plan.Binding -> String
 let exportSignature binding =
-  "FAI_RL_EXPORT " ++ resultType binding.result ++ resultGlue binding.result ++ exportName binding ++ "(" ++ String.join ", " (signatureParams binding.params) ++ resultSuffix binding.result ++ ")"
+  "FAI_RL_EXPORT " ++ resultType binding.result ++ resultGlue binding.result ++ exportName binding ++ "(" ++ String.join ", " (signatureParams binding.params binding.result) ++ ")"
 
 // The space between the result type and the export's name; a `const char *`
 // result glues to it.
@@ -244,10 +244,11 @@ let resultType plan =
   | Plan.TextResult -> "const char *"
   | Plan.UnitResult -> "void"
 
-// The parameters of the signature, in plan order; none at all is `void`.
-signatureParams : List Plan.ParamPlan -> List String
-let signatureParams params =
-  let declared = List.concatMap paramDecl params
+// The parameters of the signature: the declared parameters in plan order, then
+// the length pointer of a text result; nothing at all is `void`.
+signatureParams : List Plan.ParamPlan -> Plan.ResultPlan -> List String
+let signatureParams params result =
+  let declared = List.append (List.concatMap paramDecl params) (lengthPointer result)
   if List.isEmpty declared then ["void"] else declared
 
 // One parameter's declarations; a struct parameter is one per leaf and a
@@ -256,7 +257,7 @@ paramDecl : Plan.ParamPlan -> List String
 let paramDecl plan =
   match plan with
   | Plan.BoolParam name -> ["int64_t " ++ name]
-  | Plan.ColorParam _ -> ["int64_t rgba"]
+  | Plan.ColorParam name -> ["int64_t " ++ Naming.snake name]
   | Plan.DroppedParam _ -> []
   | Plan.EnumParam enum -> ["int64_t " ++ enum.cName]
   | Plan.FlagsParam flags -> ["int64_t " ++ flags.cName]
@@ -275,12 +276,13 @@ let leafParam cName leaf = scalarType leaf ++ " " ++ cName ++ "_" ++ leaf.path
 scalarType : Records.Leaf -> String
 let scalarType leaf = if leaf.isFloat then "double" else "int64_t"
 
-// The `, int64_t *out_len` a text result appends to the signature.
-resultSuffix : Plan.ResultPlan -> String
-let resultSuffix plan =
+// The `int64_t *out_len` parameter a text result adds behind the declared
+// parameters.
+lengthPointer : Plan.ResultPlan -> List String
+let lengthPointer plan =
   match plan with
-  | Plan.TextResult -> ", int64_t *out_len"
-  | _ -> ""
+  | Plan.TextResult -> ["int64_t *out_len"]
+  | _ -> []
 
 // Whether the export fits on one line: no text parameter, no out struct
 // parameter, no text result, and the signature with ` {` at most 100 columns.
@@ -290,7 +292,8 @@ let onOneLine binding signature = not (isWide binding) && String.length (signatu
 // Whether a binding has a text parameter, an out struct parameter or a text
 // result, the three shapes that always break the line.
 isWide : Plan.Binding -> Bool
-let isWide binding = hasWideParam binding.params || resultSuffix binding.result <> ""
+let isWide binding =
+  hasWideParam binding.params || not (List.isEmpty (lengthPointer binding.result))
 
 // Whether any parameter is a text or out struct parameter.
 hasWideParam : List Plan.ParamPlan -> Bool
@@ -418,7 +421,7 @@ plainArg : Plan.ParamPlan -> List String
 let plainArg plan =
   match plan with
   | Plan.BoolParam name -> [name ++ " != 0"]
-  | Plan.ColorParam _ -> ["fai_rl_color(rgba)"]
+  | Plan.ColorParam name -> ["fai_rl_color(" ++ Naming.snake name ++ ")"]
   | Plan.DroppedParam _ -> ["NULL, 0"]
   | Plan.EnumParam enum -> ["(" ++ enum.table.raylib ++ ")" ++ enum.cName]
   | Plan.FlagsParam flags -> ["(" ++ flags.table.raylib ++ ")" ++ flags.cName]
@@ -552,3 +555,21 @@ let drawText = {
   ],
   result = Plan.UnitResult
 }
+
+// The binding the hand-written shim shows for `GetClipboardText`.
+getClipboardText : Plan.Binding
+let getClipboardText = {
+  area = "window",
+  comment = "",
+  function = "GetClipboardText",
+  params = [],
+  result = Plan.TextResult
+}
+example: export getClipboardText = String.join "\n" [
+  "FAI_RL_EXPORT const char *fai_rl_get_clipboard_text(int64_t *out_len) {",
+  "  const char *result = GetClipboardText();",
+  "  if (!result) { result = \"\"; }",
+  "  *out_len = (int64_t)strlen(result);",
+  "  return result;",
+  "}"
+]

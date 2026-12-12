@@ -105,12 +105,16 @@ let singleOf bindings =
 // The one binding's wrapper, or the problems joined into one text.
 oneWrapper : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> Result String String
 let oneWrapper header snippet entry directives =
-  oneBinding header snippet entry directives |> Results.map Fai.wrapper |> Results.mapError (String.join "; ")
+  oneBinding header snippet entry directives |> Results.map (alone Fai.wrapper) |> Results.mapError (String.join "; ")
 
 // The one binding's foreign line, or the problems joined into one text.
 oneForeign : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> Result String String
 let oneForeign header snippet entry directives =
-  oneBinding header snippet entry directives |> Results.map Fai.foreignLine |> Results.mapError (String.join "; ")
+  oneBinding header snippet entry directives |> Results.map (alone Fai.foreignLine) |> Results.mapError (String.join "; ")
+
+// One emitter over the single binding it was planned with.
+alone : (List Plan.Binding -> Plan.Binding -> String) -> Plan.Binding -> String
+let alone emit binding = emit [binding] binding
 
 // An allowlist entry on line 2 of its text.
 entryFor : String -> String -> Allowlist.Entry
@@ -358,32 +362,32 @@ let checkWrappers bindings = Expect.all [
     "/// raylib's `ClearBackground`: Clear background (framebuffer) to color.",
     "internal clearBackground : Color.Color -> Unit / { Raylib.Graphics }",
     "let clearBackground color = clearBackgroundRaw (Color.rgba color)"
-  ]) (Fai.wrapper (namedBinding "ClearBackground" bindings)),
+  ]) (Fai.wrapper (areaBindings "drawing" bindings) (namedBinding "ClearBackground" bindings)),
   Expect.equal (fun rendered ->
     rendered) (golden [
     "/// raylib's `GetFrameTime`: Get time in seconds for last frame drawn (delta time).",
     "internal getFrameTime : Unit -> Float / { Raylib.Graphics }",
     "let getFrameTime u = getFrameTimeRaw u"
-  ]) (Fai.wrapper (namedBinding "GetFrameTime" bindings)),
+  ]) (Fai.wrapper (areaBindings "timing" bindings) (namedBinding "GetFrameTime" bindings)),
   Expect.equal (fun rendered ->
     rendered) (golden [
     "/// raylib's `IsKeyPressed`: Check if key has been pressed once.",
     "internal isKeyPressed : Key.Key -> Bool / { Raylib.Graphics }",
     "let isKeyPressed key = isKeyPressedRaw (Key.toInt key)"
-  ]) (Fai.wrapper (namedBinding "IsKeyPressed" bindings)),
+  ]) (Fai.wrapper (areaBindings "input" bindings) (namedBinding "IsKeyPressed" bindings)),
   Expect.equal (fun rendered ->
     rendered) (golden [
     "/// raylib's `DrawRectangle`: Draw a color-filled rectangle.",
     "internal drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }",
     "let drawRectangle posX posY width height color =",
     "  drawRectangleRaw posX posY width height (Color.rgba color)"
-  ]) (Fai.wrapper (namedBinding "DrawRectangle" bindings)),
+  ]) (Fai.wrapper (areaBindings "shapes" bindings) (namedBinding "DrawRectangle" bindings)),
   Expect.equal (fun rendered ->
     rendered) (golden [
     "/// raylib's `DrawText`: Draw text (using default font).",
     "internal drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }",
     "let drawText text posX posY fontSize color = drawTextRaw text posX posY fontSize (Color.rgba color)"
-  ]) (Fai.wrapper (namedBinding "DrawText" bindings))
+  ]) (Fai.wrapper (areaBindings "text" bindings) (namedBinding "DrawText" bindings))
 ]
 
 let case003 ctx = committedBindings ctx |> Expect.ok (fun message -> message) checkModules
@@ -616,6 +620,40 @@ let recordsOf header = Results.valueOr (fun _ -> []) (Records.records header)
 noRecord : Records.Record
 let noRecord = { faiModule = "", leaves = [], name = "" }
 
+// The `[textures]` listing with both load-image functions.
+loadImageListing : String
+let loadImageListing = "[textures]\nLoadImage\nLoadImageRaw\n"
+
+// The `param` directive that maps the raw one's `format`.
+pixelFormatParam : Overrides.Directive
+let pixelFormatParam = Overrides.Param {
+  enum = "PixelFormat",
+  function = "LoadImageRaw",
+  line = 3,
+  parameter = "format"
+}
+
+// The two load-image bindings, planned from the vendored header.
+loadImageBindings : Test.Context -> Result (List Plan.Binding) String / { FileSystem }
+let loadImageBindings ctx =
+  parsedHeader ctx |> Results.bind (fun header ->
+    plannedFrom header loadImageListing [pixelFormatParam] |> Results.mapError (String.join "; "))
+
+let case007 ctx = loadImageBindings ctx |> Expect.ok (fun message -> message) checkLoadImage
+
+// The Textures module of the two load-image bindings: each raw foreign keeps a
+// name of its own, the wrappers call them, and nobody declares the taken name.
+checkLoadImage : List Plan.Binding -> Test.Check
+let checkLoadImage bindings =
+  let moduleText = Fai.areaModule "6.2" "Textures" bindings
+  Expect.all [
+    Expect.isTrue "the first raw foreign is loadImageForeign" (String.contains moduleText "foreign \"fai_rl_load_image\" loadImageForeign : String -> Unit / { Raylib.Graphics }"),
+    Expect.isTrue "the first wrapper calls its foreign" (String.contains moduleText "let loadImage fileName =\n  let _ = loadImageForeign fileName"),
+    Expect.isTrue "the second raw foreign is loadImageRawRaw" (String.contains moduleText "foreign \"fai_rl_load_image_raw\" loadImageRawRaw : String -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }"),
+    Expect.isTrue "the second wrapper's signature is exact" (String.contains moduleText "internal loadImageRaw : String -> Int -> Int -> PixelFormat.PixelFormat -> Int -> Image.Image / { Raylib.Graphics }"),
+    Expect.isTrue "no foreign takes the taken name" (not (String.contains moduleText "foreign \"fai_rl_load_image\" loadImageRaw"))
+  ]
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "fai" [
   Test.test "the Window module of the former inputs is exact" case001,
@@ -623,5 +661,6 @@ let tests = Test.describe "fai" [
   Test.test "the Raylib module and the empty shapes are exact" case003,
   Test.test "every other shape of binding emits its golden" case004,
   Test.test "the slot blocks and the joined Slots module are exact" case005,
-  Test.test "the parameter-name rules hold and the refusal names the parameter" case006
+  Test.test "the parameter-name rules hold and the refusal names the parameter" case006,
+  Test.test "the two load-image bindings name their raw foreigns apart" case007
 ]

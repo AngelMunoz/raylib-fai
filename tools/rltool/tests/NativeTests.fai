@@ -167,13 +167,13 @@ let case004 _ =
       place.raylib,
       "include"
     ] ++ "\" /c \"" ++ place.source ++ "\" /Fo\"" ++ place.object ++ "\"",
-    "if errorlevel 1 exit /b 92",
+    "if %ERRORLEVEL% NEQ 0 exit /b 92",
     "link /NOLOGO /DLL /OUT:\"" ++ place.library ++ "\" /IMPLIB:\"" ++ place.importLibrary ++ "\" \"" ++ place.object ++ "\" \"" ++ Native.join [
       place.raylib,
       "lib",
       "raylib.lib"
     ] ++ "\" user32.lib gdi32.lib winmm.lib shell32.lib ucrt.lib vcruntime.lib msvcrt.lib",
-    "if errorlevel 1 exit /b 93"
+    "if %ERRORLEVEL% NEQ 0 exit /b 93"
   ] (Native.shimLines place)
 
 let case005 _ =
@@ -213,7 +213,7 @@ let case006 _ =
       "Build",
       "vcvarsamd64_arm64.bat"
     ] ++ "\" >nul",
-    "if errorlevel 1 exit /b 91",
+    "if %ERRORLEVEL% NEQ 0 exit /b 91",
     "one line",
     "two lines"
   ] ++ "\r\n")) (Ok (Native.batch place "studio" "vcvarsamd64_arm64.bat" ["one line", "two lines"]))
@@ -434,6 +434,16 @@ let case017 _ = Expect.all [
   Expect.equal showCode (Err "boom; the temporary directory could not be removed: close: closed") (Host.scoped identity (Err (FileSystem.BodyAndCloseError "boom" (FileSystem.error FileSystem.Closed "close" None "closed"))))
 ]
 
+let case018 _ =
+  let place = placeAt "root" "aarch64-pc-windows-msvc"
+  let text = Native.batch place "studio" "vcvarsamd64_arm64.bat" (Native.shimLines place)
+  Expect.all [
+    Expect.equal showBool false (String.contains text "errorlevel 1"),
+    Expect.equal showBool true (String.contains text "if %ERRORLEVEL% NEQ 0 exit /b 91"),
+    Expect.equal showBool true (String.contains text "if %ERRORLEVEL% NEQ 0 exit /b 92"),
+    Expect.equal showBool true (String.contains text "if %ERRORLEVEL% NEQ 0 exit /b 93")
+  ]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "native" [
   Test.test "targetOf reads the quoted target of fai build-info's line" case001,
@@ -452,5 +462,6 @@ let tests = Test.describe "native" [
   Test.test "archiveName, urlOf, pinned and stampName name the official package" case014,
   Test.test "plainVersion, sameHeader and the two argument lists of fetch" case015,
   Test.test "extractor, unprefixed and defaultSystemRoot name the extractor and its paths" case016,
-  Test.test "scoped shows the body's problem or the scope's own" case017
+  Test.test "scoped shows the body's problem or the scope's own" case017,
+  Test.test "the MSVC batch stops on every nonzero exit code" case018
 ]

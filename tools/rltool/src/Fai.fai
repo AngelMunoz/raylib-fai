@@ -26,10 +26,11 @@ let slotsModule version records =
 public raylibModule : String -> List Plan.Binding -> String
 let raylibModule version bindings = (String.join "\n" (raylibLines version bindings)) ++ "\n"
 
-/// One binding's `foreign` line.
-public foreignLine : Plan.Binding -> String
-let foreignLine binding =
-  "foreign \"fai_rl_" ++ Naming.snake binding.function ++ "\" " ++ rawName binding ++ " : " ++ (String.join " -> " (foreignTypes binding)) ++ " / { Raylib.Graphics }"
+/// One binding's `foreign` line: the area's bindings first, the binding last,
+/// so the raw foreign's name avoids the area's other declarations.
+public foreignLine : List Plan.Binding -> Plan.Binding -> String
+let foreignLine bindings binding =
+  "foreign \"fai_rl_" ++ Naming.snake binding.function ++ "\" " ++ Plan.rawOf bindings binding ++ " : " ++ (String.join " -> " (foreignTypes binding)) ++ " / { Raylib.Graphics }"
 
 // The types one binding's foreign declares: every argument's type, then the
 // result's; a foreign without arguments takes `Unit`.
@@ -41,10 +42,15 @@ let foreignTypes binding =
   else
     List.append args [rawResult binding.result]
 
-/// One binding's wrapper: its doc comment, its `internal` signature and its body.
-public wrapper : Plan.Binding -> String
-let wrapper binding =
-  String.join "\n" (List.append [docOf binding, signatureOf binding] (bodyLines binding))
+/// One binding's wrapper: its doc comment, its `internal` signature and its
+/// body. The area's bindings come first, the binding last, so the raw call's
+/// name avoids the area's other declarations.
+public wrapper : List Plan.Binding -> Plan.Binding -> String
+let wrapper bindings binding =
+  String.join "\n" (List.append [
+    docOf binding,
+    signatureOf binding
+  ] (bodyLines (callOf bindings binding) binding))
 
 /// One record's part of `Slots`: its getter foreigns and its reader.
 public slotBlock : Records.Record -> String
@@ -123,12 +129,12 @@ boundParts : List Plan.Binding -> List String
 let boundParts bindings =
   match bindings with
   | [] -> []
-  | binding :: rest -> spacedPart binding (boundParts rest)
+  | binding :: rest -> spacedPart bindings binding (boundParts rest)
 
 // One binding's part lines, with a blank line before the rest when there is one.
-spacedPart : Plan.Binding -> List String -> List String
-let spacedPart binding rest =
-  let part = [foreignLine binding, "", wrapper binding]
+spacedPart : List Plan.Binding -> Plan.Binding -> List String -> List String
+let spacedPart bindings binding rest =
+  let part = [foreignLine bindings binding, "", wrapper bindings binding]
   if List.isEmpty rest then part else List.append (List.append part [""]) rest
 
 // The lines of every record's part, a blank line between parts.
@@ -541,10 +547,6 @@ let areaOf binding =
 sameArea : Plan.Binding -> Tables.Area -> Bool
 let sameArea binding area = area.allowlist = binding.area
 
-// The name of one binding's raw function: the method name with `Raw`.
-rawName : Plan.Binding -> String
-let rawName binding = methodName binding ++ "Raw"
-
 // The Fai method name of one binding: the raylib function in lower camel case.
 methodName : Plan.Binding -> String
 let methodName binding = Naming.lowerCamel binding.function
@@ -649,38 +651,38 @@ let enumType table = table.faiModule ++ "." ++ table.faiModule
 flagsType : Tables.EnumTable -> String
 let flagsType table = table.faiModule ++ ".Flags"
 
-// The body's lines, by the result.
-bodyLines : Plan.Binding -> List String
-let bodyLines binding =
+// The body's lines, by the result, over the binding's raw `call`.
+bodyLines : String -> Plan.Binding -> List String
+let bodyLines call binding =
   match binding.result with
-  | Plan.BoolResult -> callAlone binding
-  | Plan.FloatResult -> callAlone binding
-  | Plan.IntResult -> callAlone binding
-  | Plan.OptionCharResult -> rawThen "if raw = 0 then None else Char.fromCode raw" binding
+  | Plan.BoolResult -> callAlone call binding
+  | Plan.FloatResult -> callAlone call binding
+  | Plan.IntResult -> callAlone call binding
+  | Plan.OptionCharResult -> rawThen "if raw = 0 then None else Char.fromCode raw" call binding
   | Plan.OptionEnumResult table ->
-    rawThen ("if raw = 0 then None else " ++ table.faiModule ++ ".fromInt raw") binding
-  | Plan.OutStructResult record -> slotted record binding
-  | Plan.StructResult record -> slotted record binding
-  | Plan.TextResult -> callAlone binding
-  | Plan.UnitResult -> callAlone binding
+    rawThen ("if raw = 0 then None else " ++ table.faiModule ++ ".fromInt raw") call binding
+  | Plan.OutStructResult record -> slotted record call binding
+  | Plan.StructResult record -> slotted record call binding
+  | Plan.TextResult -> callAlone call binding
+  | Plan.UnitResult -> callAlone call binding
 
 // The one-statement body: the `let` of the raw call, on one line when it fits
 // in 100 columns.
-callAlone : Plan.Binding -> List String
-let callAlone binding = ruleOf 0 (lhsOf binding) (callOf binding)
+callAlone : String -> Plan.Binding -> List String
+let callAlone call binding = ruleOf 0 (lhsOf binding) call
 
 // The two-statement body over `raw`: the call bound at the body indentation,
 // then the tail line.
-rawThen : String -> Plan.Binding -> List String
-let rawThen tail binding = List.append (List.append [
+rawThen : String -> String -> Plan.Binding -> List String
+let rawThen tail call binding = List.append (List.append [
   headLine binding
-] (ruleOf 2 "raw" (callOf binding))) ["  " ++ tail]
+] (ruleOf 2 "raw" call)) ["  " ++ tail]
 
 // The two-statement body that reads `record` back from its slot.
-slotted : Records.Record -> Plan.Binding -> List String
-let slotted record binding = List.append (List.append [
+slotted : Records.Record -> String -> Plan.Binding -> List String
+let slotted record call binding = List.append (List.append [
   headLine binding
-] (ruleOf 2 "_" (callOf binding))) ["  Slots.read" ++ record.name ++ " ()"]
+] (ruleOf 2 "_" call)) ["  Slots.read" ++ record.name ++ " ()"]
 
 // The bare `let <lhs> =` head line of a multi-statement body.
 headLine : Plan.Binding -> String
@@ -700,9 +702,10 @@ let ruleOf indent name call =
 lhsOf : Plan.Binding -> String
 let lhsOf binding = methodName binding ++ " " ++ paramNamesOf binding
 
-// The raw call of one binding with its arguments, `u` without any.
-callOf : Plan.Binding -> String
-let callOf binding = rawName binding ++ " " ++ argText binding
+// The raw call of one binding with its arguments, `u` without any; its raw
+// name avoids the area's other declarations.
+callOf : List Plan.Binding -> Plan.Binding -> String
+let callOf bindings binding = Plan.rawOf bindings binding ++ " " ++ argText binding
 
 // The call's arguments as one text, `u` when there are none.
 argText : Plan.Binding -> String
@@ -780,8 +783,8 @@ let closeWindowSample = {
   params = [],
   result = Plan.UnitResult
 }
-example: foreignLine closeWindowSample = "foreign \"fai_rl_close_window\" closeWindowRaw : Unit -> Unit / { Raylib.Graphics }"
-example: wrapper closeWindowSample = String.join "\n" [
+example: foreignLine [] closeWindowSample = "foreign \"fai_rl_close_window\" closeWindowRaw : Unit -> Unit / { Raylib.Graphics }"
+example: wrapper [] closeWindowSample = String.join "\n" [
   "/// raylib's `CloseWindow`: Close window and unload OpenGL context.",
   "internal closeWindow : Unit -> Unit / { Raylib.Graphics }",
   "let closeWindow u = closeWindowRaw u"

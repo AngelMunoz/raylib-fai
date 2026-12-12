@@ -5,7 +5,7 @@ import errorhandling.Results as Results
 // The pure plan of a bound function: how each raylib parameter and the result
 // cross the C shim, with every problem of the allowlist, the overrides and the
 // header reported together (SPEC 9.3).
-/// How one raylib parameter crosses the shim. A `String` payload is the C parameter's name; a `ColorParam` carries the raylib parameter's name, since the C name is `rgba` for every color.
+/// How one raylib parameter crosses the shim. A `String` payload is the C parameter's name; a `ColorParam` carries the raylib parameter's name, which is its name in Fai and, in snake case, in C.
 public type ParamPlan =
   | BoolParam String
   | ColorParam String
@@ -44,8 +44,8 @@ public type Binding = {
 /// Plan every entry of the allowlist against `header`, with the directives of
 /// the overrides. Entries keep allowlist order. Every problem is reported at
 /// once: record problems first, then per entry in allowlist order, then the
-/// directives' in file order. An entry with any problem, or whose function has
-/// a directive problem, contributes no binding.
+/// declared names', then the directives' in file order. An entry with any
+/// problem, or whose function has a directive problem, contributes no binding.
 public plan : Model.Header -> List Allowlist.Entry -> List Overrides.Directive -> Result (List Binding) (List String)
 let plan header entries directives =
   let checkedOut = checked header entries directives
@@ -58,13 +58,135 @@ let plan header entries directives =
 built : Result (List Records.Record) (List String) -> List Records.Record
 let built result = Result.withDefault [] result
 
-// The whole run assembled: every problem in its order, or the bindings of the
+// The whole run assembled: every problem in its order — the records', the
+// entries', the declared names', the directives' — or the bindings of the
 // entries with no problem at all.
 assemble : Result (List Records.Record) (List String) -> Checked -> List (Result Binding (List String)) -> Result (List Binding) (List String)
 let assemble recordOut checkedOut outcomes =
+  let surviving = kept checkedOut.blocked outcomes
   let problems =
-    List.append (List.append (recordProblems recordOut) (entryProblems outcomes)) checkedOut.errors
-  if List.isEmpty problems then Ok (kept checkedOut.blocked outcomes) else Err problems
+    List.append (List.append (recordProblems recordOut) (entryProblems outcomes)) (List.append (nameProblems surviving) checkedOut.errors)
+  if List.isEmpty problems then Ok surviving else Err problems
+
+// The problems of the surviving bindings' names: one per name two functions
+// would both declare in one area's module.
+nameProblems : List Binding -> List String
+let nameProblems bindings = List.concatMap (areaClashes bindings) (distinctAreas bindings)
+
+// The clashes of one area's bindings, in first-occurrence order.
+areaClashes : List Binding -> String -> List String
+let areaClashes bindings area = clashProblems (declaredNames (List.filter (ofArea area) bindings))
+
+// Whether a binding belongs to the allowlist `area`.
+ofArea : String -> Binding -> Bool
+let ofArea area binding = binding.area = area
+
+// The areas of `bindings`, each once, in first-occurrence order.
+distinctAreas : List Binding -> List String
+let distinctAreas bindings = List.reverse (collectedAreas bindings [])
+
+// The areas walked so far, collected in reverse.
+collectedAreas : List Binding -> List String -> List String
+let collectedAreas bindings acc =
+  match bindings with
+  | [] -> acc
+  | binding :: rest ->
+    if List.member binding.area acc then
+      collectedAreas rest acc
+    else
+      collectedAreas rest (binding.area :: acc)
+
+// One name an area's module would declare, with the function it comes from.
+type Declared = { function : String, name : String }
+
+// The names one area's bindings would declare, in order: every binding's
+// method name, then its raw foreign's name.
+declaredNames : List Binding -> List Declared
+let declaredNames bindings = List.concatMap (declaredOf bindings) bindings
+
+// The two names one binding declares: its method name, then its raw
+// foreign's.
+declaredOf : List Binding -> Binding -> List Declared
+let declaredOf bindings binding = [
+  { function = binding.function, name = methodName binding },
+  { function = binding.function, name = rawOf bindings binding }
+]
+
+// The problems of the declared names: one per name two different functions
+// share, in first-occurrence order, naming the first function and the next.
+clashProblems : List Declared -> List String
+let clashProblems declared = clashWalk declared [] [] []
+
+// The walk over the declared names: `firsts` holds every name seen once with
+// the first function declaring it, `reported` the names already complained
+// about, so a third sharer stays silent.
+clashWalk : List Declared -> List (String * String) -> List String -> List String -> List String
+let clashWalk declared firsts reported problems =
+  match declared with
+  | [] -> problems
+  | head :: rest -> clashStep head rest firsts reported problems
+
+// The walk after one declared name: a reported name is passed over, a name
+// seen once reports its problem, a fresh name is remembered.
+clashStep : Declared -> List Declared -> List (String * String) -> List String -> List String -> List String
+let clashStep head rest firsts reported problems =
+  if List.member head.name reported then
+    clashWalk rest firsts reported problems
+  else if Option.isSome (firstOfName firsts head.name) then
+    clashWalk rest (unNamed firsts head.name) (List.append reported [
+      head.name
+    ]) (List.append problems [
+      clashMessage (Option.withDefault "" (firstOfName firsts head.name)) head
+    ])
+  else
+    clashWalk rest (List.append firsts [(head.name, head.function)]) reported problems
+
+// The problem for a name declared again: the first and the next function.
+clashMessage : String -> Declared -> String
+let clashMessage first head =
+  "the functions " ++ first ++ " and " ++ head.function ++ " would both be named " ++ head.name
+
+// The first function that declared `name`, `None` when it is fresh.
+firstOfName : List (String * String) -> String -> Option String
+let firstOfName firsts name = Option.map secondOf (List.find (namedPair name) firsts)
+
+// Whether a pair's name part is `name`.
+namedPair : String -> String * String -> Bool
+let namedPair name pair = firstOf pair = name
+
+// The pairs without the one named `name`.
+unNamed : List (String * String) -> String -> List (String * String)
+let unNamed firsts name = List.filter (fun pair -> not (firstOf pair = name)) firsts
+
+/// The Fai name of a binding's raw foreign among its area's `bindings` (the
+/// subject binding last): its method name with `Raw`, or with `Foreign` when
+/// another binding of the area is named that already. A binding never counts
+/// as taking its own name.
+public rawOf : List Binding -> Binding -> String
+let rawOf bindings binding =
+  if takesItsRawName bindings binding then
+    Naming.lowerCamel binding.function ++ "Foreign"
+  else
+    Naming.lowerCamel binding.function ++ "Raw"
+
+// Whether another binding of `bindings` has the subject binding's raw name as
+// its method name.
+takesItsRawName : List Binding -> Binding -> Bool
+let takesItsRawName bindings binding =
+  List.member (rawCandidate binding) (List.map methodName (List.filter (otherFunction binding) bindings))
+
+// The raw name a binding would take when no other binding has it: its method
+// name with `Raw`.
+rawCandidate : Binding -> String
+let rawCandidate binding = methodName binding ++ "Raw"
+
+// A binding's method name: its function in lower camel case.
+methodName : Binding -> String
+let methodName binding = Naming.lowerCamel binding.function
+
+// Whether `other` is not the subject binding's own function.
+otherFunction : Binding -> Binding -> Bool
+let otherFunction binding other = not (other.function = binding.function)
 
 // The problems of `records`, `[]` when it succeeded.
 recordProblems : Result (List Records.Record) (List String) -> List String
@@ -109,7 +231,7 @@ paramText : ParamPlan -> String
 let paramText plan =
   match plan with
   | BoolParam name -> name ++ ":Bool"
-  | ColorParam _ -> "rgba:Color"
+  | ColorParam name -> name ++ ":Color"
   | DroppedParam dropped -> "-(" ++ dropped.pointer ++ "," ++ dropped.count ++ ")"
   | EnumParam enum -> enum.cName ++ ":" ++ enum.table.faiModule
   | FlagsParam flags -> flags.cName ++ ":" ++ flags.table.faiModule ++ ".Flags"
