@@ -47,7 +47,8 @@ Verified with the installed `fai 0.1.0` on the reference machine:
 
 ### 2.2 Not built
 
-Every other raylib function, every other target, and the generator.
+Every other raylib function, every other target, and the generator. Section 12
+is the plan: each phase lists what it delivers and how it is verified.
 
 ## 3. Environment
 
@@ -63,11 +64,13 @@ the target), Visual Studio 2026 Community with MSVC toolsets 14.52 and 14.53.
 | `git` | only when the package is consumed as a Git dependency |
 
 Not needed: CMake, a raylib source checkout, a C package manager, or any scripting
-runtime other than PowerShell (which every `tools\*.ps1` uses, including the
-wrapper generator).
+runtime. No Python.
 
-All tooling is PowerShell, written and verified with PowerShell 7 on Windows.
-It uses only built-in cmdlets, so no module has to be installed.
+**Decision: tooling is Fai, so it runs wherever `fai` does.** `tools/rltool`
+(section 9) is a Fai package. It generates the binding and is taking over the
+native build steps (`fetch`, `build`, `exe`) from the PowerShell scripts. A
+PowerShell script stays only until its Fai replacement is verified on Windows,
+and uses built-in cmdlets only, under PowerShell 7.
 
 On this machine `cl.exe` for ARM64 is installed but not on `PATH`:
 `tools\vsenv.ps1` runs commands inside the Visual Studio environment
@@ -123,7 +126,8 @@ Source: `docs/PACKAGES.md`.
 
 ### 4.3 raylib 6.2
 
-1. 567 exported functions, 35 struct types and 6 callback types (Appendix A).
+1. 619 exported functions, 35 struct types, 21 enumerations and 6 callback types
+   (Appendix A; counted from the header on 2026-12-11).
 2. Official packages exist per target. `raylib-6.2_winarm64_msvc16.zip` holds
    `include/raylib.h`, `raymath.h`, `rlgl.h`, a static `raylib.lib`, and
    `raylib.dll` with `raylibdll.lib`. **The static library is built against the
@@ -254,18 +258,28 @@ record from the getters.
 
 ### 6.5 Enumerations
 
-**Decision: an enumeration used in a bound signature becomes a Fai union with a
-`toInt` function**, named after raylib's type (`KeyboardKey` → module `Key`,
-constructors `KeyEscape`, `KeySpace`, ...; `MouseButton`; `GamepadButton`;
-`TraceLogLevel` → `LogType`; `BlendMode`; `MouseCursor`; `PixelFormat`;
-`TextureFilter`; `TextureWrap`). The shim takes and returns `int64_t`; the Fai
-wrapper converts with `toInt` or a `match`. A function returning an enumeration
-(`GetKeyPressed`, `GetGamepadButtonPressed`) returns the union built from the
-integer, with the unknown value mapped to raylib's `_NONE`/`0` member.
+**Decision: an enumeration used in a bound signature becomes a Fai union**,
+generated from the header (section 9) in a module named for raylib's type:
+`KeyboardKey` → `Key`, `TraceLogLevel` → `LogType`, `MouseButton` as itself.
+The constructors are the member names without the enumeration's prefix, so a
+program writes `Key.Escape`, `MouseButton.Left` and `BlendMode.Alpha`. A
+constructor that would collide with a prelude name or with its own module keeps
+the full member name (`LOG_NONE` → `LogType.LogNone`).
 
-Flag masks (`ConfigFlags`, `Gesture`) are sets of bits and stay `Int`, with named
-constants in their module (`Config.resizable`, `Config.fullscreen`), combined
-with the bitwise `Int` intrinsics.
+Every union has `toInt : Key -> Int`, which is total, and
+`fromInt : Int -> Option Key`, which is `None` outside the enumeration. Each
+carries an `example` per member and a `forall` round trip, so `fai check` and
+`fai test` pin every value without the header.
+
+The shim takes and returns `int64_t`; the Fai wrapper converts with `toInt`. A
+function that returns an enumeration with `0` for "none" (`GetKeyPressed`,
+`GetGamepadButtonPressed`) returns `Option Key`: `None` for `0`, so no sentinel
+reaches a program. `GetCharPressed` likewise returns `Option Char`.
+
+**Decision: a flag mask is an opaque set, not a bare `Int`.** `ConfigFlags` is
+`Config.Flags`, opaque over the mask: `Config.windowResizable` is one flag,
+`Config.combine` unions two, `Config.all` unions a list, `Config.contains`
+tests membership and `Config.toInt` is the mask. `Gesture` follows in P2.
 
 ### 6.6 Not mapped
 
@@ -328,20 +342,22 @@ Always build through `tools\build-exe.ps1`.
 
 ### 7.1 Module layout
 
-Now: `Color.fai` and `Raylib.fai` (interface, foreigns and instance together).
-
-Target, as the API grows:
+The hand-written modules are `Raylib.fai` (the interface and the instance) and
+the type modules. Everything else is generated (section 9).
 
 | Module | Holds |
 |---|---|
-| `Color`, `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `Font`, `RenderTexture` | the types, as records or opaque types, with their helper functions and contracts |
-| `Key`, `MouseButton`, `GamepadButton`, `LogType`, `BlendMode`, `MouseCursor`, `Config`, ... | enumeration unions with `toInt`, and flag constants |
-| `Window`, `Drawing`, `Input`, `Shapes`, `Text`, `Textures` | per area: private `foreign` declarations and `internal` functions over Fai types |
-| `Raylib` | the public `Graphics` interface and the public instance `native`, composed from the `internal` functions |
+| `Color`, `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `Font`, `RenderTexture`, `NPatchInfo` | hand-written: the record types and the resource records, with their helper functions and contracts |
+| `Key`, `MouseButton`, `GamepadButton`, `GamepadAxis`, `LogType`, `BlendMode`, `MouseCursor`, `PixelFormat`, `TextureFilter`, `TextureWrap`, `NPatchLayout` | generated enumeration unions with `toInt` and `fromInt` |
+| `Config` | the generated `ConfigFlags` set |
+| `Window`, `Drawing`, `Timing`, `Input`, `Shapes`, `Textures`, `Text` | generated, one per area: the private `foreign` declarations and the `internal` wrappers over Fai types |
+| `Raylib` | the public `Graphics` interface and the public instance `native`, with generated members between marker comments |
 
-Sibling modules of one package see each other without imports, and `internal`
-functions are visible across the package but not to consumers. The `foreign`
-declarations stay private to the file that uses them.
+A sibling module is reachable by its qualified name (`Color.rgba`) without an
+import, and nothing from another module is in scope unqualified: constructors
+are module-scoped, so `Key.Escape` and `MouseButton.Left` cannot collide.
+`internal` functions are visible across the package but not to consumers. The
+`foreign` declarations stay private to the file that uses them.
 
 ### 7.2 Naming
 
@@ -349,14 +365,17 @@ declarations stay private to the file that uses them.
 |---|---|---|---|
 | `InitWindow` | `fai_rl_init_window` | `initWindowRaw` | `initWindow` |
 | `SetTargetFPS` | `fai_rl_set_target_fps` | `setTargetFpsRaw` | `setTargetFps` |
-| `KEY_ESCAPE` (`KeyboardKey`) | `256` | — | `Key.escape : Key.Key` |
-| `FLAG_WINDOW_RESIZABLE` | `4` | — | `Config.resizable : Int` |
-| `LOG_WARNING` | `4` | — | `LogType.warning` |
+| `GetMonitorPosition` | `fai_rl_get_monitor_position`, `fai_rl_last_vector2_x`, ... | `getMonitorPositionRaw`, `lastVector2XRaw`, ... | `getMonitorPosition` |
+| `KEY_ESCAPE` (`KeyboardKey`) | `256` | — | `Key.Escape : Key.Key` |
+| `FLAG_WINDOW_RESIZABLE` | `4` | — | `Config.windowResizable : Config.Flags` |
+| `LOG_WARNING` | `4` | — | `LogType.Warning` |
 | `RAYWHITE` | `0xF5F5F5FF` | — | `Color.raywhite` |
 | `Texture2D` | `struct Texture` | — | `Texture.Texture` |
 
-Acronyms are lower-cased (`setTargetFps`, `getFps`, `drawTextCodepoints`).
-Interface members are listed alphabetically, as the standard library does.
+The name rules are in 9.3. In short: the shim name is the function in snake
+case with every acronym spelled out (`fai_rl_get_fps`), the Fai name lower-cases
+an acronym instead (`getFps`, `getTouchPointId`, `drawTextCodepoints`), and
+interface members are listed in the order of `compare` on the method name.
 
 ### 7.3 Types
 
@@ -367,12 +386,20 @@ Interface members are listed alphabetically, as the standard library does.
   the GPU; port their formulas from raylib's `src/rtextures.c`, where all of
   them live, and cover each with an `example`. Compute in `Float`; a last-digit difference
   from raylib's `float` arithmetic is acceptable and documented.
-- `Vector2`, `Rectangle` and `Camera2D` are transparent record aliases:
+- `Vector2`, `Rectangle` and `Camera2d` (raylib's `Camera2D`) are transparent
+  record aliases:
   `{ x : Float, y : Float }`, `{ x : Float, y : Float, width : Float, height : Float }`,
   `{ offset : Vector2, target : Vector2, rotation : Float, zoom : Float }`.
 - Resource types are records with raylib's fields (6.4), named as raylib names
   the underlying struct: `Texture` (not `Texture2D`), `RenderTexture`, `Image`,
-  `Font`. Each gets an `isValid` function mirroring raylib's `IsTextureValid`.
+  `Font`. A record's field order is the header's; `fai fmt` displays it
+  alphabetically, and the generator accesses fields by name, never by position.
+- Each resource type has a pure `isValid` that states the conditions of
+  raylib's check, read from the raylib source:
+  - `Texture.isValid`: `id > 0 && width > 0 && height > 0 && format > 0 && mipmaps > 0`
+  - `Image.isValid`: the same with `data` in place of `id`
+  - `RenderTexture.isValid`: `id > 0 && isValid texture && isValid depth`
+  - `Font.isValid`: `baseSize > 0 && glyphCount > 0 && recs <> 0 && glyphs <> 0`
 
 ### 7.4 The capability interface
 
@@ -422,13 +449,30 @@ Each of these cost a debugging round; all are verified.
   reaches does not lower.
 - **Unlabeled `example`s are listed under the nearest preceding declaration's
   name**, so two examples in a row both print as that binding. Cosmetic; ignore.
+- **A type annotation goes on its own line above the binding.** `let p : T = …`
+  inside a body is not a pattern (`FAI1020`); write `name : T` above `let name`.
+- **A named suite's effect row lists what its tests use.** A test that reads a
+  file makes the suite `Test.Suite Test.Context { FileSystem }`, and a test
+  worker's working directory is the directory given to `fai test`, so a test
+  that reads a repository file runs from the repository root.
+- **The formatter never wraps a line.** It sorts record fields, puts one
+  constructor or match arm per line, and joins a short pipeline onto one line.
+  Generated code is written in that shape, so `fai fmt --check` holds.
 - Run `fai fmt` after edits; the formatter owns the layout.
+- **Verify with the compiler, not by reading.** `fai query api <Module>` lists a
+  project or dependency module with signatures and contracts;
+  `fai query type <Module.function>` gives one signature, for the standard
+  library too; `query refs` and `query callers` find the uses of a symbol;
+  `fai check --message-format=json` reports with codes and spans.
 
 ## 8. Scope and priorities
 
 ### 8.1 Tiers
 
-**P1: the core loop, about 150 functions.** What a 2D game needs.
+**P1: the core loop, about 185 functions.** What a 2D game needs. The sections
+below hold 220 functions; 17 of them belong with P2 or P3 (monitor information,
+the shapes texture, the 3D and shader modes, the cubemap loader) and 18 more
+are blocked by the FFI (8.3).
 
 | Area | Sections in `raylib.h` | Notes |
 |---|---|---|
@@ -465,54 +509,258 @@ stereo; automation-event recording.
 
 ## 9. Generator
 
-**Decision: generate the regular shapes, hand-write the exceptions.** Each
-regular function costs one line of C, one `foreign`, one interface member and
-one instance member; 150 of them by hand is error-prone and the interface must
-stay alphabetized.
+**Decision: the generator is a Fai program, and it generates the enumerations
+as well as the regular functions.** Each regular function costs one C export,
+one `foreign`, one `internal` wrapper, one interface member and one instance
+member, and the interface must stay ordered. Generated enumerations take their
+values from `raylib.h` itself, so no table is copied by hand. What the header
+cannot express is declared by hand in `tools/overrides.txt`.
 
-`tools/gen-wrappers.ps1` (PowerShell, built-in cmdlets only):
+`tools/rltool` is a Fai package and a workspace member; from the repository
+root, `fai run -p rltool -- <command>` runs it. It depends on `errorhandling`
+only, and the binding package stays dependency-free.
 
-1. Parse every `RLAPI` declaration in `native/<target>/raylib/include/raylib.h`:
-  return type, name, parameter list, and the section heading above it.
-2. Read `tools/allowlist.txt`: one raylib function per line, `#` comments allowed.
-3. For each allowed function, classify it with the table in 6.2 and emit:
-   - C into `shim/generated/raylib_fai_shim_gen.c`;
-   - a module with private `foreign` declarations and `internal` functions;
-   - the interface members and instance members, merged into `Raylib.fai`
-     between marker comments.
-4. Stop with an error on anything it cannot classify, so a new shape is a
-  deliberate decision rather than a wrong wrapper.
+Its core is pure. Parsing, planning and emitting are functions from text to
+`Result` and `Validation`, covered by contracts and named suites. Fallible steps
+compose with the `errorhandling` combinators (`Results.bind`, `Traverse`,
+`Validation`), never as nested `match` expressions. Only the commands touch the
+host, through a `Host 'e` capability record that tests back with a fake.
 
-`tools/overrides.txt` maps a function to hand-written code when the regular
-rule is wrong for it.
+Fai programs cannot set an exit code, so every command ends its output with one
+line, `ok` or `failed`, and reports problems as `error: …` lines on stderr. A
+script gates on that last line.
 
-Generated files are committed. Regenerate with `tools\gen-wrappers.ps1`, run
-`fai fmt`, and review the diff.
+| Command | Does |
+|---|---|
+| `help`, `version` | usage; the tool's version |
+| `header` | what the parser found: counts, and the bound enumerations and structs |
+| `gen` | rewrites every generated file and region |
+| `gen --check` | writes nothing; fails if any generated file or region differs |
+| `fetch`, `build`, `exe` | the native build steps (phase P7) |
 
-Acceptance for the generator: regenerating the 14 existing functions must
-reproduce the hand-written shim and Fai code (modulo formatting) before it is
-trusted for new functions.
+### 9.1 Inputs
+
+| File | Content |
+|---|---|
+| `third-party/raylib/raylib.h` | the vendored header, zlib-licensed and committed. It is the contract the generator reads, so generation needs no native artifact and runs in CI. `rltool fetch` checks that a downloaded package carries the same header. |
+| `tools/allowlist.txt` | the raylib functions bound through the shim, one per line, grouped by area |
+| `tools/overrides.txt` | the declarations the header cannot express |
+
+**Allowlist.** Blank lines and `#` comments are ignored. A line `[area]` opens a
+section, and the functions under it become that area's module:
+
+| Area | Module | Holds |
+|---|---|---|
+| `window` | `Window` | window-related functions |
+| `drawing` | `Drawing` | drawing-related functions |
+| `timing` | `Timing` | timing and random values |
+| `input` | `Input` | keyboard, gamepad, mouse, touch and cursor |
+| `shapes` | `Shapes` | shape drawing and collision |
+| `textures` | `Textures` | image, texture and render-texture loading, configuration and drawing |
+| `text` | `Text` | font loading and text drawing |
+
+The area list is fixed in the tool; `models`, `shaders` and `audio` join with
+P3. A name must be an `RLAPI` function in the header and may occur once.
+
+**Overrides.** One directive per line:
+
+| Directive | Meaning |
+|---|---|
+| `param <function> <parameter> <enum>` | the `int` parameter is that enumeration, or that flag set, in Fai |
+| `field <struct> <field> <enum>` | the `int` field of a mapped struct is that enumeration |
+| `result <function> Option <enum>` | the `int` result is that enumeration, `0` meaning none |
+| `result <function> Option Char` | the `int` result is a codepoint, `0` meaning none |
+| `drop <function> <pointer> <count>` | the pointer parameter is always passed `NULL` and the `int` after it `0`; neither is in the Fai signature |
+
+The header erases enumerations to `int`, which is why their types live here.
+Every directive is checked against the header and the allowlist: a stale or
+misspelled one is an error.
+
+### 9.2 Outputs
+
+| File | Content |
+|---|---|
+| `src/<Enum>.fai` | one module per bound enumeration (9.3): the union, `toInt`, `fromInt`, an `example` per member and a `forall` round trip |
+| `src/Config.fai` | the `ConfigFlags` set: opaque `Flags`, one value per flag, `none`, `combine`, `all`, `contains`, `toInt` |
+| `src/<Area>.fai` | per area with functions: the private `foreign` declarations and the `internal` wrappers |
+| `shim/raylib_fai_shim_gen.c` | result slots and getters, struct builders, one export per function |
+| `src/Raylib.fai` | interface and instance members, and `version`, between `// <generated: …>` marker comments |
+| `src/Color.fai` | the named colors between marker comments |
+
+A generated file is rewritten whole and starts with a "do not edit" line. A
+region is the text between its two marker lines, which stay. `fai fmt` is run
+after a regeneration; the emitter writes the shape it keeps. The hand-written
+`shim/raylib_fai_shim.h` holds the export macro and the text and color helpers.
+
+### 9.3 Rules
+
+**Names.** A C identifier splits into words at these boundaries: a word starts
+at the first character, after a lower-case letter or a digit, and at an
+upper-case letter that is followed by a lower-case one. `DrawTextureNPatch`
+splits as `Draw`, `Texture`, `N`, `Patch`.
+
+- The shim name is the function's words in lower case joined by `_`, after
+  `fai_rl_`: `GetFPS` → `fai_rl_get_fps`, `DrawTextureNPatch` →
+  `fai_rl_draw_texture_n_patch`.
+- The Fai name lower-cases the first word and capitalizes the rest:
+  `GetFPS` → `getFps`, `OpenURL` → `openUrl`, `GetTouchPointId` →
+  `getTouchPointId`, `DrawTextureNPatch` → `drawTextureNPatch`.
+- A raw foreign is the Fai name with `Raw`. A parameter keeps its raylib name.
+- A C parameter is the raylib name in snake case; a string adds `<name>_len`.
+
+**Enumerations.** The tool carries this table and generates a module for each
+row; an enumeration outside it is reported as unbound.
+
+| raylib type | Module | Kind | Needed from |
+|---|---|---|---|
+| `KeyboardKey` | `Key` | union | P1 |
+| `MouseButton` | `MouseButton` | union | P1 |
+| `GamepadButton` | `GamepadButton` | union | P1 |
+| `GamepadAxis` | `GamepadAxis` | union | P1 |
+| `TraceLogLevel` | `LogType` | union | P1 |
+| `BlendMode` | `BlendMode` | union | P1 |
+| `MouseCursor` | `MouseCursor` | union | P1 |
+| `PixelFormat` | `PixelFormat` | union | P1 |
+| `TextureFilter` | `TextureFilter` | union | P1 |
+| `TextureWrap` | `TextureWrap` | union | P1 |
+| `NPatchLayout` | `NPatchLayout` | union | P1 |
+| `ConfigFlags` | `Config` | flags | P1 |
+| `Gesture` | `Gesture` | flags | P2 |
+| `FontType` | `FontType` | union | P2 |
+| `CameraMode`, `CameraProjection`, `CubemapLayout` | same | union | P3 |
+| `ShaderLocationIndex`, `ShaderUniformDataType`, `ShaderAttributeDataType` | `ShaderLocation`, `ShaderUniformType`, `ShaderAttributeType` | union | P3 |
+| `MaterialMapIndex` | `MaterialMap` | union | P3 |
+
+A constructor is the member name without the enumeration's prefix: the longest
+common prefix of the members, cut back to end at `_`. Each `_`-separated part
+is capitalized and digits are kept: `KEY_LEFT_SHIFT` → `LeftShift`,
+`KEY_KP_0` → `Kp0`, `MOUSE_BUTTON_LEFT` → `Left`. If that would give `Some`,
+`None`, `Ok` or `Err`, the module's own name, or a second member's name, the
+member keeps its full name instead: `LOG_NONE` → `LogType.LogNone`.
+
+A flag value is the member name without the prefix, in lower camel case:
+`FLAG_WINDOW_RESIZABLE` → `windowResizable`, `FLAG_MSAA_4X_HINT` → `msaa4xHint`.
+
+**Mapped structs.** The tool carries this table; a signature naming any other
+struct is an error.
+
+| C type | Fai type | Fields, in header order |
+|---|---|---|
+| `Vector2` | `Vector2.Vector2` | x, y |
+| `Color` | `Color.Color` | packed into one `int64_t`, `0xRRGGBBAA` |
+| `Rectangle` | `Rectangle.Rectangle` | x, y, width, height |
+| `Image` | `Image.Image` | data, width, height, mipmaps, format |
+| `Texture` (`Texture2D`) | `Texture.Texture` | id, width, height, mipmaps, format |
+| `RenderTexture` (`RenderTexture2D`) | `RenderTexture.RenderTexture` | id, texture, depth |
+| `NPatchInfo` | `NPatchInfo.NPatchInfo` | source, left, top, right, bottom, layout |
+| `Font` | `Font.Font` | baseSize, glyphCount, glyphPadding, texture, recs, glyphs |
+| `Camera2D` | `Camera2d.Camera2d` | offset, target, rotation, zoom |
+
+A leaf field is a `float` (crossing as a `Float`), an `int` (as an `Int`), a
+`Color` (as its packed `Int`), an enumeration with a `field` directive (as its
+union), or a pointer (as an `Int` holding the address). A nested struct is
+flattened into its leaves, and the generator reaches a field by name.
+
+**Parameters.**
+
+| C parameter | Fai method | Raw foreign, and C |
+|---|---|---|
+| `int`, `unsigned int` | `Int` | `Int`, `int64_t` |
+| `int` with a `param` directive | the union, or `Config.Flags` | `Int`; C casts to the raylib enumeration type |
+| `bool` | `Bool` | `Bool`, `int64_t` |
+| `float`, `double` | `Float` | `Float`, `double`, cast to `float` at the call |
+| `const char *` | `String` | `String`; a `fai_rl_text` copy, as today |
+| `Color` | `Color.Color` | `Int`, unpacked by `Color.rgba` |
+| a mapped struct by value | its record | one scalar per leaf field, in header order, rebuilt by a struct builder |
+| a pointer to a mapped struct, when the result is `void` and there is no other pointer | its record; the Fai result is the record as raylib left it | the leaf fields; the shim passes a local's address and stores the result in the slot |
+| anything else | error | |
+
+**Results.**
+
+| C result | Fai method | Shim |
+|---|---|---|
+| `void` | `Unit` | `void` |
+| `int`, `unsigned int` | `Int` | `int64_t` |
+| `int` with a `result` directive | `Option Key.Key`, `Option Char` | `int64_t`; the wrapper turns `0` into `None` |
+| `bool` | `Bool` | `int64_t`, `0` or `1` |
+| `float`, `double` | `Float` | `double` |
+| `const char *` | `String` | `const char *` and a trailing `int64_t *out_len`; `("", 0)` for `NULL`. Fai copies at once, so nothing is freed |
+| a mapped struct | its record | `void`; the struct goes to its slot and field getters return it |
+
+**Struct results.** One slot per mapped struct, `static Vector2
+fai_rl_last_Vector2`, and one getter per leaf field, also through nested
+structs: `fai_rl_last_vector2_x`, `fai_rl_last_render_texture_texture_id`. A
+getter returns `double` for a `float` and `int64_t` for anything else. The
+Fai wrapper calls the function and reads every field before doing anything
+else. The slot is per struct type, so two functions that return a `Vector2`
+share it; that is safe only because of that rule.
+
+```c
+static Vector2 fai_rl_last_Vector2;
+FAI_RL_EXPORT void fai_rl_get_monitor_position(int64_t monitor) { fai_rl_last_Vector2 = GetMonitorPosition((int)monitor); }
+FAI_RL_EXPORT double fai_rl_last_vector2_x(void) { return (double)fai_rl_last_Vector2.x; }
+FAI_RL_EXPORT double fai_rl_last_vector2_y(void) { return (double)fai_rl_last_Vector2.y; }
+```
+
+```fai
+foreign "fai_rl_get_monitor_position" getMonitorPositionRaw : Int -> Unit / { Graphics }
+foreign "fai_rl_last_vector2_x" lastVector2XRaw : Unit -> Float / { Graphics }
+foreign "fai_rl_last_vector2_y" lastVector2YRaw : Unit -> Float / { Graphics }
+
+internal getMonitorPosition : Int -> Vector2.Vector2 / { Graphics }
+let getMonitorPosition monitor =
+  let _ = getMonitorPositionRaw monitor
+  { x = lastVector2XRaw (), y = lastVector2YRaw () }
+```
+
+**The call.** An `int` is passed as `(int)`, a `float` as `(float)`, a typed
+parameter as its raylib enumeration type (`(KeyboardKey)key`,
+`(ConfigFlags)flags`), and a string as `t.text ? t.text : ""`.
+
+**Errors.** One run reports every problem it can find: a name missing from the
+header, an unknown area, a stale override, a signature that cannot be mapped.
+Nothing is written unless the whole plan is clean.
+
+### 9.4 Acceptance
+
+1. With the 14 existing functions in the allowlist, the generated C matches
+   the hand-written shim: 13 bodies character for character, and
+   `fai_rl_set_trace_log_level` differing only by casting to `TraceLogLevel`
+   instead of `int`.
+2. Every shape is proven by one function through both run paths before it is
+   used in bulk: a narrow return (`getFps`), a `float` (`getFrameTime`), a
+   string result (`getGamepadName`), a struct parameter (`beginMode2D`), a
+   struct result (`getMousePosition`), a struct written through a pointer
+   (`genTextureMipmaps`), an enumeration parameter (`isKeyPressed`) and result
+   (`getKeyPressed`), and a struct with a pointer field (`loadImage`,
+   `isImageValid`, `unloadImage`).
+3. `fai fmt --check` and `rltool gen --check` both hold after a regeneration.
 
 ## 10. Verification
 
-Per batch of functions:
+Per batch of functions, from the repository root:
 
-1. `fai check -C . --no-daemon` is clean.
-2. `fai fmt -C . --no-daemon` changes nothing.
+1. `fai fmt --check -C . --no-daemon` is clean.
+2. `fai check -C . --no-daemon` is clean, for the binding and for `tools/rltool`.
 3. `fai test -C . --no-daemon` passes: contracts beside pure helpers, named
-   suites for `toInt` tables, color math and record helpers.
-4. An example calls every new function at least once, draws a fixed number of
-   frames and exits by itself.
-5. `fai run -C . --no-daemon` shows the window and exits 0.
-6. `tools\build-shim.ps1`, then `tools\build-exe.ps1 -Bin <example>`, then run
-   the executable beside the DLL: exit 0.
+   suites for the enumeration tables, color math and record helpers, and the
+   tool's own suites.
+4. `fai run -C . -p rltool --no-daemon -- gen --check` ends with `ok`: the
+   generated files match the header, the allowlist and the overrides.
+5. An example calls every new function at least once, checks what it can of
+   each result, draws a fixed number of frames and exits by itself.
+6. `fai run -C . --no-daemon --bin <example>` shows the window and exits 0.
+7. `tools\build-shim.ps1`, then `tools\build-exe.ps1 -Bin <example>`, then run
+   the executable beside the DLL: exit 0. (P7 replaces both scripts with
+   `rltool build` and `rltool exe`.)
 
 Example rules: self-terminating (a frame count, or `windowShouldClose`), no
 reliance on focus or timing, one summary line on the console at most, no
-per-frame console output.
+per-frame console output. A check that fails is reported in that summary line,
+because a Fai program cannot set an exit code.
 
-CI can run `check`, `fmt` and `test` only: they need no native artifacts, and
-no runner has a display. The run and build steps are manual.
+CI can run steps 1 to 4 only: they need no native artifacts, and no runner has
+a display. The run and build steps are manual.
 
 Known limits to respect:
 
@@ -540,8 +788,12 @@ replace = { git = "<this repository>" }
 with = { path = "../raylib-fai" }
 ```
 
+- The repository is a Fai workspace whose root is the package, with
+  `tools/rltool` as its only member. The binding has no dependencies of its
+  own; `errorhandling` belongs to the tool.
 - Version `0.x` until the P1 surface is stable; a minor per raylib minor it is
-  verified against. `RAYLIB_VERSION` is exposed as `Raylib.version : String`.
+  verified against. `RAYLIB_VERSION` is exposed as `Raylib.version : String`,
+  generated.
 - Native artifacts are never committed. `fetch-raylib.ps1` pins the version and
   the SHA-256 of each verified archive.
 - `fai.toml` gains a `[[platform]]` block per verified target. Windows ARM64 is
@@ -551,26 +803,43 @@ with = { path = "../raylib-fai" }
 
 ## 12. Work breakdown
 
-Tasks are ordered; each is small enough to verify on its own.
+The work is a sequence of phases. Each ends with a commit, made only after its
+gate has passed, and nothing is pushed. Section 10 is the gate unless a phase
+names more. The first plan split the work as T1 to T10; the last column says
+which phases took each task.
 
-| Id | Task | Done when |
-|---|---|---|
-| T1 | **Types.** Add `Vector2`, `Rectangle`, `Camera2d` records; `Key`, `MouseButton`, `GamepadButton`, `LogType`, `BlendMode`, `MouseCursor` unions with `toInt`; `Config` flag constants; `Texture`, `Image`, `Font`, `RenderTexture` records with `isValid`. | Each `toInt` table and helper has a named test; values match `raylib.h`; `fai check`, `fai fmt`, `fai test` clean. |
-| T2 | **Generator.** `tools/gen-wrappers.ps1`, `tools/allowlist.txt`, `tools/overrides.txt` per section 9. | Regenerating the existing 14 functions reproduces the hand-written code; a second regular function of each shape (string, narrow return, `float`, struct parameter, struct result, enum) is generated and verified through both run paths. |
-| T3 | **P1 scope.** Fill the allowlist with the P1 sections; hand-write the exceptions; grow `examples/` to cover them. | Every P1 function is bound; the gallery example calls each one and passes the six steps in section 10; P1 functions blocked or variant are listed in `README.md`. |
-| T4 | **Port color math to Fai** per 7.3, and remove any bound copies. | One `example` per function with values taken from raylib. |
-| T5 | **P2 scope.** Image functions, monitor and icon calls, fixed-size array variants. | As T3. |
-| T6 | **x64 Windows.** `[[platform]]` block for `windows/x86_64`; pin the `win64_msvc16.zip` hash. | The hello example runs through both paths on an x64 Windows machine. |
-| T7 | **macOS and Linux.** Shim build with clang; `library-dirs` naming (`libraylib_fai_shim.dylib`/`.so`); platform blocks; pin hashes. | Both paths verified on each system. |
-| T8 | **Single-file AOT (optional).** Build raylib from source with `/MT` and link it statically. | One `fai build` executable runs with no DLL beside it. |
-| T9 | **raygui.** Evaluate `raygui` (immediate-mode GUI over raylib's shape and text calls) as a second package over this shim. | A decision note with the list of raylib functions raygui needs and which are bound. |
-| T10 | **Release hygiene.** License, `changelog.md`, CI for `check`/`fmt`/`test`, tag. | Tag `v0.1.0` installs as a Git dependency in a fresh application package. |
+| Id | Phase | Done when | Covers |
+|---|---|---|---|
+| P0 | **Repository.** `git init`, `.gitattributes` with LF for every text file, the verified slice as the first commit. | The tree is clean, and `fai fmt --check`, `fai check` and `fai test` pass. | — |
+| P1 | **Plan.** This section and the decisions it stands on: Fai tooling (3, 9), enumerations (6.5), names (7.2, 9.3), module layout (7.1). | The spec says what each phase builds. | — |
+| P2 | **Tool skeleton.** The workspace root manifest; `tools/rltool` with `Main`, `Cli`, `Host` and `Commands`; `help`, `version`, and a `gen` that says it is not implemented yet. | `fai check` and `fai test` pass for the binding and the tool; `fai run -p rltool -- help` prints the usage and ends with `ok`; `Cli` has named tests. | T2 |
+| P3 | **Header parser.** The vendored `raylib.h`; `Model`, `Text`, `Naming` and `Header`: structs with their fields, enumerations with their values, the named colors, the version and every `RLAPI` declaration; the `header` command. | A contract for each shape on a snippet; a named suite on the vendored header finds 619 functions, 35 structs, 21 enumerations and 26 colors; the name rules hold for every example in 9.3. | T2 |
+| P4 | **Enumerations.** The P1 rows of the enumeration table, `Config`, the named colors and `version`, as generated files and regions; `isKeyPressed`, `setExitKey` and `setTraceLogLevel` take their types. | Every generated module's contracts pass; `gen --check` ends with `ok`; `fai fmt --check` holds; the example runs and exits 0. | T1 |
+| P5 | **Records.** `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `Font`, `RenderTexture` and `NPatchInfo`, each with its contracts; `isValid` for the four resource records. | A contract for every `isValid` condition and for each record's construction; `fai fmt --check`, `fai check` and `fai test` pass. | T1 |
+| P6 | **Function generator**, in four steps: the allowlist and the overrides, with their errors (a); the plan and the C export (b); the Fai modules and the regions of `Raylib.fai` (c); the nine proofs of 9.4 (d). `build-shim.ps1` compiles the generated file. | (a) to (c): the golden tests hold for the 14, `gen --check` ends with `ok`, and the example runs through both paths. (d): each proof function runs through both paths and the example checks its result. | T2 |
+| P7 | **Native tooling.** `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1`; `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1`. | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
+| P8 | **P1 scope**, in six batches that each end with a commit: window and timing; drawing; input; shapes; text; textures. The gallery example grows with each. | Every P1 function is bound, or listed in `README.md` as blocked; the gallery example calls each one; section 10 passes for each batch. | T3 |
+| P9 | **Color math** in Fai. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law. | T4 |
+| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants. | As P8. | T5 |
+| P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. | Written and reviewed. Each is verified by the owner on that system, because none can run here. | T6, T7 |
+| P12 | **Release hygiene.** License, `changelog.md`, CI for steps 1 to 4 of section 10, `README.md`. | CI is green on a fresh checkout. The tag `v0.1.0` is left to the owner. | T10 |
+| P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each. | T8, T9 |
+
+A phase is implemented by one subagent from a brief that names its files, its
+design and its gate. The brief has no open questions: what it does not settle
+is settled here. The gate reviews the diff and runs section 10 before the
+commit.
 
 ## 13. Open questions and risks
 
 - **Splitting the interface.** Whether a second interface (audio, 3D) can have
   methods whose effect is `Graphics` is unverified. If not, everything stays in
   `Graphics`.
+- **Pointer fields as `Int`.** Section 6.4 is a decision until phase P6(d)
+  proves `loadImage`, `isImageValid` and `unloadImage` through both run paths.
+  If it fails, a pointer stays in the shim behind a small handle instead.
+- **No exit code.** A Fai program cannot set one, so a tool and an example
+  report failure in their last output line and a script checks that line.
 - **Performance.** The per-call cost of the foreign path is not measured beyond
   the example (120 frames in about 2 s at a 60 FPS target). A batch of draw
   calls per frame is the workload to measure first.
@@ -586,17 +855,22 @@ Tasks are ordered; each is small enough to verify on its own.
 
 ## Appendix A. raylib 6.2 surface
 
-From `src/raylib.h` at tag `6.2`: 567 `RLAPI` functions.
+From `src/raylib.h` at tag `6.2`: 619 `RLAPI` functions.
 
 | Module | Functions | Callable from Fai with no shim |
 |---|---|---|
-| core (window, drawing, timing, input, files) | 187 | 46 |
-| textures and images | 122 | 0 |
+| core (window, drawing, timing, input, files) | 211 | 46 |
+| textures and images | 125 | 0 |
 | shapes | 75 | 0 |
-| models (3D) | 71 | 0 |
-| audio | 65 | 3 |
-| text and fonts | 37 | 2 |
+| models (3D) | 73 | 0 |
+| audio | 66 | 3 |
+| text and fonts | 59 | 2 |
 | gestures, camera | 10 | 1 |
+
+The first version of this table came to 567: it left out 52 functions, among
+them the shader management, screen-space and text utility sections. The
+"callable" column and the two tables below were taken with that list and are
+approximate. `rltool header` prints counts from the header and supersedes them.
 
 Every function by what its shim must do (a function counts once, under its
 hardest requirement):
