@@ -241,7 +241,9 @@ let case007 _ =
       "-framework",
       "CoreVideo",
       "-framework",
-      "CoreAudio"
+      "CoreAudio",
+      "-framework",
+      "QuartzCore"
     ] (Native.shimArguments apple),
     Expect.equal showLines [
       "-O2",
@@ -316,7 +318,13 @@ let case010 _ =
       "native",
       "x86_64-unknown-linux-gnu",
       "proofs"
-    ] ++ " (it needs libraylib_fai_shim.so beside it at run time)")) (Ok (Native.builtExe linux "proofs"))
+    ] ++ " (run it with LD_LIBRARY_PATH=" ++ linux.native ++ ", where libraylib_fai_shim.so is)")) (Ok (Native.builtExe linux "proofs")),
+    Expect.equal showText (Ok ("built " ++ Native.join [
+      "root",
+      "native",
+      "aarch64-apple-darwin",
+      "proofs"
+    ] ++ " (it loads libraylib_fai_shim.dylib from " ++ apple.native ++ ", where rltool built it; DYLD_LIBRARY_PATH moves it)")) (Ok (Native.builtExe apple "proofs"))
   ]
 
 // The place of the Windows target under `root`.
@@ -378,7 +386,12 @@ let case014 _ = Expect.all [
   Expect.equal showText (Ok "raylib-6.2_linux_amd64.tar.gz") (Ok (Native.archiveName "6.2" "linux_amd64.tar.gz")),
   Expect.equal showText (Ok "https://github.com/raysan5/raylib/releases/download/6.2/raylib-6.2_winarm64_msvc16.zip") (Ok (Native.urlOf "6.2" "winarm64_msvc16.zip")),
   Expect.equal showOption (Some "027454A16018793C173FE20005100487C246235E61D2A096EC2E31357BAD4AC6") (Native.pinned "raylib-6.2_winarm64_msvc16.zip"),
-  Expect.equal showOption None (Native.pinned "raylib-6.2_linux_amd64.tar.gz"),
+  Expect.equal showOption (Some "8467B5DD6DB4D7AB942F3148A3D30D93BE6ED9B2FAB88069D177E59604268EBD") (Native.pinned "raylib-6.2_win64_msvc16.zip"),
+  Expect.equal showOption (Some "D5F1084AB81DA3A9BAA91EB3BF8F772FAF96F8B0446A6BA994E297A3939CF485") (Native.pinned "raylib-6.2_win32_msvc16.zip"),
+  Expect.equal showOption (Some "100437734A44D56ED9D2A1C4B249DBFC6D6CC3477A45E306F9F56FE5F1E2B4EF") (Native.pinned "raylib-6.2_macos.tar.gz"),
+  Expect.equal showOption (Some "281F3456C9E11C090442F5C1CA923C2C272C8FE53E6693FCD22F07C52F76DA5A") (Native.pinned "raylib-6.2_linux_arm64.tar.gz"),
+  Expect.equal showOption (Some "586BBC32F3596D439382B1C5DBC6C1C573EB7E1D00FE92BE7D4DEB116883720D") (Native.pinned "raylib-6.2_linux_amd64.tar.gz"),
+  Expect.equal showOption None (Native.pinned "raylib-6.0_winarm64_msvc16.zip"),
   Expect.equal showText (Ok ".raylib-version") (Ok Native.stampName)
 ]
 
@@ -444,7 +457,58 @@ let case018 _ =
     Expect.equal showBool true (String.contains text "if %ERRORLEVEL% NEQ 0 exit /b 93")
   ]
 
-tests : Test.Suite Test.Context { }
+// The manifest text, read from the repository root, where the test worker runs.
+manifestText : Test.Context -> Result String String / { FileSystem }
+let manifestText ctx =
+  Path.fromString "fai.toml" |> Results.mapError Path.errorToString |> Results.bind (fun location ->
+    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile location))
+
+// How many times `piece` occurs in `text`: the pieces `split` leaves, one
+// fewer than their number.
+countIn : String -> String -> Int
+let countIn piece text = List.length (String.split piece text) - 1
+
+// Whether `systemOf` maps `target` to a system.
+mappedOf : String -> Bool
+let mappedOf target = Results.either (fun _ -> true) (fun _ -> false) (Native.systemOf target)
+
+// The manifest's declaration of the six targets: one `[[platform]]` block and
+// one shim library line each, the target mapped to a system and an archive,
+// and its directory and system named once.
+manifestChecks : String -> Test.Check
+let manifestChecks text = Expect.all [
+  Expect.equal Int.toString 6 (countIn "[[platform]]" text),
+  Expect.equal Int.toString 6 (countIn "libraries = [\"raylib_fai_shim\"]" text),
+  Expect.equal showBool true (mappedOf "aarch64-pc-windows-msvc"),
+  Expect.equal showText (Ok "winarm64_msvc16.zip") (Native.assetOf "aarch64-pc-windows-msvc"),
+  Expect.equal Int.toString 1 (countIn "library-dirs = [\"native/aarch64-pc-windows-msvc\"]" text),
+  Expect.equal Int.toString 1 (countIn "when = { os = \"windows\", arch = \"aarch64\" }" text),
+  Expect.equal showBool true (mappedOf "x86_64-pc-windows-msvc"),
+  Expect.equal showText (Ok "win64_msvc16.zip") (Native.assetOf "x86_64-pc-windows-msvc"),
+  Expect.equal Int.toString 1 (countIn "library-dirs = [\"native/x86_64-pc-windows-msvc\"]" text),
+  Expect.equal Int.toString 1 (countIn "when = { os = \"windows\", arch = \"x86_64\" }" text),
+  Expect.equal showBool true (mappedOf "aarch64-apple-darwin"),
+  Expect.equal showText (Ok "macos.tar.gz") (Native.assetOf "aarch64-apple-darwin"),
+  Expect.equal Int.toString 1 (countIn "library-dirs = [\"native/aarch64-apple-darwin\"]" text),
+  Expect.equal Int.toString 1 (countIn "when = { os = \"macos\", arch = \"aarch64\" }" text),
+  Expect.equal showBool true (mappedOf "x86_64-apple-darwin"),
+  Expect.equal showText (Ok "macos.tar.gz") (Native.assetOf "x86_64-apple-darwin"),
+  Expect.equal Int.toString 1 (countIn "library-dirs = [\"native/x86_64-apple-darwin\"]" text),
+  Expect.equal Int.toString 1 (countIn "when = { os = \"macos\", arch = \"x86_64\" }" text),
+  Expect.equal showBool true (mappedOf "aarch64-unknown-linux-gnu"),
+  Expect.equal showText (Ok "linux_arm64.tar.gz") (Native.assetOf "aarch64-unknown-linux-gnu"),
+  Expect.equal Int.toString 1 (countIn "library-dirs = [\"native/aarch64-unknown-linux-gnu\"]" text),
+  Expect.equal Int.toString 1 (countIn "when = { os = \"linux\", arch = \"aarch64\" }" text),
+  Expect.equal showBool true (mappedOf "x86_64-unknown-linux-gnu"),
+  Expect.equal showText (Ok "linux_amd64.tar.gz") (Native.assetOf "x86_64-unknown-linux-gnu"),
+  Expect.equal Int.toString 1 (countIn "library-dirs = [\"native/x86_64-unknown-linux-gnu\"]" text),
+  Expect.equal Int.toString 1 (countIn "when = { os = \"linux\", arch = \"x86_64\" }" text)
+]
+
+// The manifest declares the six targets the tool maps.
+let case019 ctx = manifestText ctx |> Expect.ok (fun message -> message) manifestChecks
+
+tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "native" [
   Test.test "targetOf reads the quoted target of fai build-info's line" case001,
   Test.test "systemOf names the systems of the five targets and refuses the rest" case002,
@@ -463,5 +527,6 @@ let tests = Test.describe "native" [
   Test.test "plainVersion, sameHeader and the two argument lists of fetch" case015,
   Test.test "extractor, unprefixed and defaultSystemRoot name the extractor and its paths" case016,
   Test.test "scoped shows the body's problem or the scope's own" case017,
-  Test.test "the MSVC batch stops on every nonzero exit code" case018
+  Test.test "the MSVC batch stops on every nonzero exit code" case018,
+  Test.test "the manifest declares the six targets the tool maps" case019
 ]

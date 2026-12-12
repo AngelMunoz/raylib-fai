@@ -203,6 +203,28 @@ let linuxFiles = [
   (Native.join [linuxRoot, "include", "raylib.h"], headerText)
 ]
 
+// The archive of a 6.0 Linux fetch under the Linux target's staging directory:
+// the staged file is named for the asset alone, so its path is the 6.2 one's.
+oldLinuxArchive : String
+let oldLinuxArchive = linuxArchive
+
+// The single top-level directory of an extracted 6.0 Linux package.
+oldLinuxRoot : String
+let oldLinuxRoot = Native.join [linuxExtract, "raylib-6.0_linux_amd64"]
+
+// The curl request of a 6.0 Linux fetch: the URL names the version, the staged
+// file does not.
+oldLinuxCurlRequest : Host.Request
+let oldLinuxCurlRequest =
+  Host.request "curl" (Native.curlArguments (Native.urlOf "6.0" linuxAsset) oldLinuxArchive)
+
+// The paths of a 6.0 Linux fetch: the header read from the 6.0 package root.
+oldLinuxFiles : FakeHost.Files
+let oldLinuxFiles = [
+  (Cli.defaultHeader, headerText),
+  (Native.join [oldLinuxRoot, "include", "raylib.h"], headerText)
+]
+
 // `fetch` of the Windows package over `files`.
 windowsFetch : FakeHost.Files -> Result String (List String)
 let windowsFetch files = Fetch.fetch (windowsHost files) (Some "6.2")
@@ -254,16 +276,18 @@ let case007 _ =
     (curlRequest, ran "" 0)
   ] |> FakeHost.withDigests [(archive, otherDigest)]) (Some "6.2"))
 
-// `fetch` of an unpinned archive on a Linux target warns and installs, with
+// `fetch` of an archive without a pin on a Linux target warns and installs, with
 // the tar.gz extraction arguments.
 let case008 _ =
-  Expect.equal showOutcome (Ok ("raylib 6.2 installed under " ++ linuxDest)) (Fetch.fetch (FakeHost.fake linuxFiles |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+  Expect.equal showOutcome (Ok ("raylib 6.0 installed under " ++ linuxDest)) (Fetch.fetch (FakeHost.fake oldLinuxFiles |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
     linuxInfo,
-    (linuxCurlRequest, ran "" 0),
+    (oldLinuxCurlRequest, ran "" 0),
     (linuxExtractRequest, ran "" 0)
   ] |> FakeHost.withDigests [
-    (linuxArchive, otherDigest)
-  ] |> FakeHost.withListings [(linuxExtract, [(linuxRoot, true)])] |> FakeHost.moving) (Some "6.2"))
+    (oldLinuxArchive, otherDigest)
+  ] |> FakeHost.withListings [
+    (linuxExtract, [(oldLinuxRoot, true)])
+  ] |> FakeHost.moving) (Some "6.0"))
 
 // `fetch` without include/raylib.h in the package stops there.
 let case009 _ =
@@ -354,7 +378,7 @@ let tests = Test.describe "fetch" [
   Test.test "fetch with the stamp naming another version installs again" case005,
   Test.test "fetch of a flat archive renames the extraction directory itself" case006,
   Test.test "fetch whose digest misses the pin reports the archive, pin and digest" case007,
-  Test.test "fetch of an unpinned archive on a Linux target installs with the tar.gz arguments" case008,
+  Test.test "fetch of an archive without a pin on a Linux target warns and installs with the tar.gz arguments" case008,
   Test.test "fetch without include/raylib.h in the package stops there" case009,
   Test.test "fetch whose package header differs stops before any rename" case010,
   Test.test "fetch for an unmapped target names the target" case011,

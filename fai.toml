@@ -24,14 +24,50 @@ path = "examples/Proofs.fai"
 name = "gallery"
 path = "examples/Gallery.fai"
 
-# Native artifacts live under native/<target>/ and are not committed:
-# fetch and build with rltool (`fai run -C . -p rltool --no-daemon -- fetch`,
-# then `-- build`). The shim DLL has raylib
-# linked into it statically: `fai run` loads it and `fai build` links its import
-# library, so a built executable needs the DLL beside it at run time.
+# One block per target of fai 0.1.0. Native artifacts live under
+# native/<target> and are not committed: `rltool fetch` installs raylib
+# there and `rltool build` compiles the shim, for the machine's own target
+# (SPEC.md, 6.7). The shim has raylib linked into it statically: `fai run`
+# loads it and `fai build` links it, so a built executable needs it at run
+# time.
 [[platform]]
 when = { os = "windows", arch = "aarch64" }
 
 [platform.native]
 library-dirs = ["native/aarch64-pc-windows-msvc"]
+libraries = ["raylib_fai_shim"]
+
+[[platform]]
+when = { os = "windows", arch = "x86_64" }
+
+[platform.native]
+library-dirs = ["native/x86_64-pc-windows-msvc"]
+libraries = ["raylib_fai_shim"]
+
+[[platform]]
+when = { os = "macos", arch = "aarch64" }
+
+[platform.native]
+library-dirs = ["native/aarch64-apple-darwin"]
+libraries = ["raylib_fai_shim"]
+
+[[platform]]
+when = { os = "macos", arch = "x86_64" }
+
+[platform.native]
+library-dirs = ["native/x86_64-apple-darwin"]
+libraries = ["raylib_fai_shim"]
+
+[[platform]]
+when = { os = "linux", arch = "aarch64" }
+
+[platform.native]
+library-dirs = ["native/aarch64-unknown-linux-gnu"]
+libraries = ["raylib_fai_shim"]
+
+[[platform]]
+when = { os = "linux", arch = "x86_64" }
+
+[platform.native]
+library-dirs = ["native/x86_64-unknown-linux-gnu"]
 libraries = ["raylib_fai_shim"]

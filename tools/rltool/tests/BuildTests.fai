@@ -269,7 +269,11 @@ let case013 _ = Expect.all [
 // the executable without `.exe`.
 let case014 _ =
   let exe = Native.join ["root", "native", "x86_64-unknown-linux-gnu", "proofs"]
-  Expect.equal showOutcome (Ok ("built " ++ exe ++ " (it needs libraylib_fai_shim.so beside it at run time)")) (Build.exe (FakeHost.fake [
+  Expect.equal showOutcome (Ok ("built " ++ exe ++ " (run it with LD_LIBRARY_PATH=" ++ Native.join [
+    "root",
+    "native",
+    "x86_64-unknown-linux-gnu"
+  ] ++ ", where libraylib_fai_shim.so is)")) (Build.exe (FakeHost.fake [
     entry linuxShim
   ] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
     (Host.request "fai" ["build-info"], ran linuxInfoLine 0),
