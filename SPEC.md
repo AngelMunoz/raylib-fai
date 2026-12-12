@@ -1007,7 +1007,8 @@ record.
 | `src/Raylib.fai` | generated whole: `version`, the `Graphics` interface and the instance `native` |
 | `src/Color.fai` | the named colors, the one region left, between marker comments |
 
-A generated file is rewritten whole and starts with a "do not edit" line. A
+A generated file is rewritten whole and carries a two-line "do not edit"
+comment: under the `module` line of a Fai file, first in the C file. A
 region is the text between its two marker lines, which stay. Its body is its
 lines each with their line end, so a body ending in `\n` adds no empty line of
 its own; the emitters end a body with one empty line because that is the shape
