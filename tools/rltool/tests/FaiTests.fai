@@ -3,13 +3,13 @@ module FaiTests
 import errorhandling.Results as Results
 
 // The Fai emitter against the vendored header: the whole `src/Window.fai` for
-// the committed inputs, five wrappers of the committed inputs, the whole
-// `Raylib` module and the empty shapes, every other binding planned from one
-// appended declaration, the slot blocks of the mapped records, and the
-// parameter-name rules. Area modules and the slots module name the capability
-// qualified (`Raylib.Graphics`): a foreign's effect row must name a capability
-// in scope, and theirs is declared in `src/Raylib.fai`. The test worker runs
-// from the repository root.
+// the former inputs, five wrappers of the former inputs, the whole `Raylib`
+// module and the empty shapes, every other binding planned from one appended
+// declaration, the slot blocks of the mapped records, and the parameter-name
+// rules. Area modules and the slots module name the capability qualified
+// (`Raylib.Graphics`): a foreign's effect row must name a capability in scope,
+// and theirs is declared in `src/Raylib.fai`. The test worker runs from the
+// repository root.
 // The vendored header's text, read from the repository root.
 readHeaderText : Test.Context -> Result String String / { FileSystem }
 let readHeaderText ctx =
@@ -27,30 +27,32 @@ let parsedHeader ctx =
 problemText : Model.ParseError -> String
 let problemText problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message
 
-// The text of a repository file, read from the worker's root.
-readText : Test.Context -> String -> Result String String / { FileSystem }
-let readText ctx path =
-  Path.fromString path |> Results.mapError Path.errorToString |> Results.bind (fun location ->
-    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile location))
+// The former committed inputs, as constants: the committed files grew in phase
+// 6d, and these texts pin the 14 bindings the goldens describe. The header is
+// still read from the vendored file.
+formerAllowlist : String
+let formerAllowlist =
+  "[window]\nInitWindow\nCloseWindow\nWindowShouldClose\nSetTraceLogLevel\n\n[drawing]\nBeginDrawing\nEndDrawing\nClearBackground\n\n[timing]\nSetTargetFPS\nGetFPS\nGetFrameTime\n\n[input]\nIsKeyPressed\nSetExitKey\n\n[shapes]\nDrawRectangle\n\n[text]\nDrawText\n"
 
-// The committed allowlist, parsed; its problems joined into one text.
-parsedAllowlist : Test.Context -> Result (List Allowlist.Entry) String / { FileSystem }
-let parsedAllowlist ctx =
-  readText ctx "tools/allowlist.txt" |> Results.bind (fun text ->
-    Allowlist.parse text |> Results.mapError (String.join "; "))
+// The former committed overrides, as a constant.
+formerOverrides : String
+let formerOverrides =
+  "param IsKeyPressed key KeyboardKey\nparam SetExitKey key KeyboardKey\nparam SetTraceLogLevel logLevel TraceLogLevel\n"
 
-// The committed overrides, parsed; their problems joined into one text.
-parsedOverrides : Test.Context -> Result (List Overrides.Directive) String / { FileSystem }
-let parsedOverrides ctx =
-  readText ctx "tools/overrides.txt" |> Results.bind (fun text ->
-    Overrides.parse text |> Results.mapError (String.join "; "))
+// The former allowlist, parsed; its problems joined into one text.
+parsedAllowlist : Result (List Allowlist.Entry) String
+let parsedAllowlist = Allowlist.parse formerAllowlist |> Results.mapError (String.join "; ")
 
-// The 14 bindings of the committed inputs, in allowlist order.
+// The former overrides, parsed; their problems joined into one text.
+parsedOverrides : Result (List Overrides.Directive) String
+let parsedOverrides = Overrides.parse formerOverrides |> Results.mapError (String.join "; ")
+
+// The 14 bindings of the former inputs, in allowlist order.
 committedBindings : Test.Context -> Result (List Plan.Binding) String / { FileSystem }
 let committedBindings ctx =
   parsedHeader ctx |> Results.bind (fun header ->
-    parsedAllowlist ctx |> Results.bind (fun entries ->
-      parsedOverrides ctx |> Results.bind (fun directives ->
+    parsedAllowlist |> Results.bind (fun entries ->
+      parsedOverrides |> Results.bind (fun directives ->
         Results.mapError (String.join "; ") (Plan.plan header entries directives))))
 
 // The bindings of the area whose section is `area`, in plan order.
@@ -145,7 +147,7 @@ let shownShown planned =
 golden : List String -> String
 let golden lines = String.join "\n" lines
 
-// The whole `src/Window.fai` for the committed inputs.
+// The whole `src/Window.fai` for the former inputs.
 windowGolden : String
 let windowGolden =
   golden [
@@ -178,7 +180,7 @@ let windowGolden =
     "let setTraceLogLevel logLevel = setTraceLogLevelRaw (LogType.toInt logLevel)"
   ] ++ "\n"
 
-// The whole `Raylib` module for the committed 14 bindings.
+// The whole `Raylib` module for the 14 bindings of the former inputs.
 raylibGolden : String
 let raylibGolden =
   golden [
@@ -340,7 +342,7 @@ let renderTextureSlotGolden = golden [
 
 let case001 ctx = committedBindings ctx |> Expect.ok (fun message -> message) checkWindow
 
-// The whole Window module of the committed inputs, character for character.
+// The whole Window module of the former inputs, character for character.
 checkWindow : List Plan.Binding -> Test.Check
 let checkWindow bindings =
   Expect.equal (fun rendered ->
@@ -348,7 +350,7 @@ let checkWindow bindings =
 
 let case002 ctx = committedBindings ctx |> Expect.ok (fun message -> message) checkWrappers
 
-// Five wrappers of the committed inputs, each as it stands in its area module.
+// Five wrappers of the former inputs, each as it stands in its area module.
 checkWrappers : List Plan.Binding -> Test.Check
 let checkWrappers bindings = Expect.all [
   Expect.equal (fun rendered ->
@@ -469,9 +471,28 @@ let shownText result =
   | Ok text -> "ok " ++ text
   | Err problems -> "failed " ++ problems
 
+// The whole `Slots` module for two records: the comment block glued to the
+// first getter foreign, one blank line between the two record parts.
+joinedSlotsGolden : String
+let joinedSlotsGolden =
+  String.join "\n" [
+    "module Slots",
+    "",
+    "// Generated by rltool from raylib.h 6.2 (result slots). Do not edit.",
+    "// Regenerate with: fai run -p rltool -- gen",
+    "// A function that returns a struct, or writes one through a pointer parameter,",
+    "// stores it in the slot of that struct type; these readers return every leaf",
+    "// at once. The slot is shared by every function of that struct type, which is",
+    "// safe only because a wrapper reads every field before its next call.",
+    vector2SlotGolden,
+    "",
+    textureSlotGolden
+  ] ++ "\n"
+
 let case005 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkSlots
 
-// The slot blocks of the vendored header's records.
+// The slot blocks of the vendored header's records, and the whole `Slots`
+// module joined from two of them.
 checkSlots : Model.Header -> Test.Check
 let checkSlots header = Expect.all [
   Expect.equal (fun rendered ->
@@ -479,7 +500,12 @@ let checkSlots header = Expect.all [
   Expect.equal (fun rendered ->
     rendered) textureSlotGolden (Fai.slotBlock (recordNamed header "Texture")),
   Expect.equal (fun rendered ->
-    rendered) renderTextureSlotGolden (Fai.slotBlock (recordNamed header "RenderTexture"))
+    rendered) renderTextureSlotGolden (Fai.slotBlock (recordNamed header "RenderTexture")),
+  Expect.equal (fun rendered ->
+    rendered) joinedSlotsGolden (Fai.slotsModule "6.2" [
+    recordNamed header "Vector2",
+    recordNamed header "Texture"
+  ])
 ]
 
 let case006 _ = Expect.all [
@@ -592,10 +618,10 @@ let noRecord = { faiModule = "", leaves = [], name = "" }
 
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "fai" [
-  Test.test "the Window module of the committed inputs is exact" case001,
-  Test.test "five wrappers of the committed inputs are exact" case002,
+  Test.test "the Window module of the former inputs is exact" case001,
+  Test.test "five wrappers of the former inputs are exact" case002,
   Test.test "the Raylib module and the empty shapes are exact" case003,
   Test.test "every other shape of binding emits its golden" case004,
-  Test.test "the slot blocks of the mapped records are exact" case005,
+  Test.test "the slot blocks and the joined Slots module are exact" case005,
   Test.test "the parameter-name rules hold and the refusal names the parameter" case006
 ]

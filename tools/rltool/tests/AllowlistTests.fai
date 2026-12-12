@@ -52,31 +52,47 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 14 entries, in order.
+// The committed allowlist's 28 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
   "CloseWindow window",
   "WindowShouldClose window",
   "SetTraceLogLevel window",
+  "GetMonitorName window",
+  "GetMonitorPosition window",
   "BeginDrawing drawing",
   "EndDrawing drawing",
   "ClearBackground drawing",
+  "BeginMode2D drawing",
+  "EndMode2D drawing",
   "SetTargetFPS timing",
   "GetFPS timing",
   "GetFrameTime timing",
   "IsKeyPressed input",
   "SetExitKey input",
+  "GetGamepadName input",
+  "GetKeyPressed input",
+  "GetCharPressed input",
+  "GetMousePosition input",
   "DrawRectangle shapes",
-  "DrawText text"
+  "DrawText text",
+  "GenImageColor textures",
+  "IsImageValid textures",
+  "UnloadImage textures",
+  "LoadTextureFromImage textures",
+  "GenTextureMipmaps textures",
+  "UnloadTexture textures"
 ]
 
-// The committed overrides' three directives, in order.
+// The committed overrides' five directives, in order.
 expectedOverrides : List String
 let expectedOverrides = [
   "param IsKeyPressed key KeyboardKey",
   "param SetExitKey key KeyboardKey",
-  "param SetTraceLogLevel logLevel TraceLogLevel"
+  "param SetTraceLogLevel logLevel TraceLogLevel",
+  "result GetKeyPressed Option KeyboardKey",
+  "result GetCharPressed Option Char"
 ]
 
 let case001 ctx =
@@ -142,6 +158,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the four directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 14 entries in order" case004,
-  Test.test "the committed overrides parse to their three directives in order" case005
+  Test.test "the committed allowlist parses to its 28 entries in order" case004,
+  Test.test "the committed overrides parse to their five directives in order" case005
 ]

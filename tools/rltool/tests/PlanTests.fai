@@ -3,7 +3,7 @@ module PlanTests
 import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the eight mapped
-// structs with their leaves, the 14 bindings of the committed inputs, every
+// structs with their leaves, the 28 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, and every problem
 // the plan reports. The test worker runs from the repository root.
 // The vendored header's text, read from the repository root.
@@ -61,23 +61,37 @@ let expectedRecords = [
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
 
-// The 14 bindings of the committed inputs, in allowlist order.
+// The committed inputs' 28 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
   "CloseWindow[window] -> Unit",
   "WindowShouldClose[window] -> Bool",
   "SetTraceLogLevel[window] log_level:LogType -> Unit",
+  "GetMonitorName[window] monitor:Int -> String",
+  "GetMonitorPosition[window] monitor:Int -> Vector2",
   "BeginDrawing[drawing] -> Unit",
   "EndDrawing[drawing] -> Unit",
   "ClearBackground[drawing] rgba:Color -> Unit",
+  "BeginMode2D[drawing] camera:Camera2D -> Unit",
+  "EndMode2D[drawing] -> Unit",
   "SetTargetFPS[timing] fps:Int -> Unit",
   "GetFPS[timing] -> Int",
   "GetFrameTime[timing] -> Float",
   "IsKeyPressed[input] key:Key -> Bool",
   "SetExitKey[input] key:Key -> Unit",
+  "GetGamepadName[input] gamepad:Int -> String",
+  "GetKeyPressed[input] -> Option Key",
+  "GetCharPressed[input] -> Option Char",
+  "GetMousePosition[input] -> Vector2",
   "DrawRectangle[shapes] pos_x:Int pos_y:Int width:Int height:Int rgba:Color -> Unit",
-  "DrawText[text] text:String pos_x:Int pos_y:Int font_size:Int rgba:Color -> Unit"
+  "DrawText[text] text:String pos_x:Int pos_y:Int font_size:Int rgba:Color -> Unit",
+  "GenImageColor[textures] width:Int height:Int rgba:Color -> Image",
+  "IsImageValid[textures] image:Image -> Bool",
+  "UnloadImage[textures] image:Image -> Unit",
+  "LoadTextureFromImage[textures] image:Image -> Texture",
+  "GenTextureMipmaps[textures] &texture:Texture -> Texture",
+  "UnloadTexture[textures] texture:Texture -> Unit"
 ]
 
 // The committed allowlist, parsed; its problems joined into one text.
@@ -474,7 +488,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the eight mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 14 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 28 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,

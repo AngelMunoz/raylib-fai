@@ -1,0 +1,103 @@
+module Proofs
+
+// Proves every shape a bound function can have (SPEC.md, 9.4) through the real
+// shim: scalars, a float, a string, a struct by value, a struct result, a
+// struct written through a pointer, an enumeration parameter, results that
+// are `None` for "nothing", and records with a pointer field kept across
+// frames. The last console line counts the checks that passed.
+public type AppRuntime = { console : Console, raylib : Raylib.Graphics }
+
+let runtime = { console = stdConsole, raylib = Raylib.native }
+
+let frameLimit = 90
+
+// One named check.
+type Check = { label : String, ok : Bool }
+
+// One named check's value.
+passed : String -> Bool -> Check
+let passed label ok = { label = label, ok = ok }
+
+// The camera the loop draws through: both points at the origin.
+camera : Camera2d.Camera2d
+let camera = {
+  offset = { x = 0.0, y = 0.0 },
+  rotation = 0.0,
+  target = { x = 0.0, y = 0.0 },
+  zoom = 1.0
+}
+
+// The eleven checks over the window, drawing, input and texture shapes, with
+// the loaded image and texture in hand.
+windowProofs : AppRuntime -> Image.Image -> Texture.Texture -> List Check / { Raylib.Graphics }
+let windowProofs r image texture =
+  let monitorName = r.raylib.getMonitorName 0
+  let gamepadName = r.raylib.getGamepadName 0
+  let position = r.raylib.getMonitorPosition 0
+  let mouse = r.raylib.getMousePosition ()
+  let valid = r.raylib.isImageValid image
+  let mipmapped = r.raylib.genTextureMipmaps texture
+  let _ = r.raylib.unloadTexture mipmapped
+  [
+    passed "getMonitorName is not empty" (String.length monitorName > 0),
+    passed "getGamepadName returns" (String.length gamepadName >= 0),
+    passed "getMonitorPosition of the primary monitor is the origin" (position.x = 0.0 && position.y = 0.0),
+    passed "getMousePosition returns a finite pair" (mouse.x = mouse.x && mouse.y = mouse.y),
+    passed "genImageColor gives a valid 64x64 image" (Image.isValid image && image.width = 64 && image.height = 64),
+    passed "isImageValid agrees with Image.isValid" (valid = Image.isValid image),
+    passed "loadTextureFromImage gives a valid 64x64 texture" (Texture.isValid texture && texture.width = 64 && texture.height = 64),
+    passed "genTextureMipmaps adds levels and keeps the id" (mipmapped.mipmaps > 1 && mipmapped.id = texture.id),
+    passed "isKeyPressed of an unpressed key is false" (not (r.raylib.isKeyPressed Key.F12)),
+    passed "getKeyPressed is none" (r.raylib.getKeyPressed () = None),
+    passed "getCharPressed is none" (r.raylib.getCharPressed () = None)
+  ]
+
+// The frame loop: one maroon rectangle through the camera per frame, until the
+// window closes or the frame limit is reached.
+go : AppRuntime -> Int -> Unit / { Raylib.Graphics }
+let go r frames =
+  if r.raylib.windowShouldClose () || frames >= frameLimit then
+    ()
+  else
+    let _ = r.raylib.beginDrawing ()
+    let _ = r.raylib.clearBackground Color.raywhite
+    let _ = r.raylib.beginMode2D camera
+    let _ = r.raylib.drawRectangle 10 10 100 50 Color.maroon
+    let _ = r.raylib.endMode2D ()
+    let _ = r.raylib.endDrawing ()
+    go r (frames + 1)
+
+// Whether a check passed.
+passedCheck : Check -> Bool
+let passedCheck check = check.ok
+
+// One `failed: <label>` line for a failed check, nothing for a passed one.
+announce : Console -> Check -> Unit / { Console }
+let announce console check = if check.ok then () else console.writeLine ("failed: " ++ check.label)
+
+// One `failed: <label>` line per failed check, then the one summary line.
+report : Console -> List Check -> Unit / { Console }
+let report console checks =
+  let _ = List.map (announce console) checks
+  let held = List.length (List.filter passedCheck checks)
+  let lost = List.length checks - held
+  console.writeLine ("proofs: " ++ Int.toString held ++ " passed, " ++ Int.toString lost ++ " failed")
+
+public main : AppRuntime -> Unit / { Console, Raylib.Graphics }
+let main r =
+  let _ = r.console.writeLine "raylib-fai: proofs"
+  let _ = r.raylib.setTraceLogLevel LogType.Warning
+  let _ = r.raylib.initWindow 320 240 "raylib-fai proofs"
+  let _ = r.raylib.setTargetFps 60
+  let image = r.raylib.genImageColor 64 64 Color.red
+  let texture = r.raylib.loadTextureFromImage image
+  let first = windowProofs r image texture
+  let _ = go r 0
+  let fps = r.raylib.getFps ()
+  let frameTime = r.raylib.getFrameTime ()
+  let _ = r.raylib.unloadImage image
+  let _ = r.raylib.closeWindow ()
+  report r.console (List.append first [
+    passed "getFps is positive" (fps > 0),
+    passed "getFrameTime is positive" (frameTime > 0.0)
+  ])

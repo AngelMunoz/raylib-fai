@@ -13,35 +13,63 @@ let version = "6.2"
 /// `main` task move between threads.
 public interface Graphics =
   beginDrawing : Unit -> Unit / { Graphics }
+  beginMode2D : Camera2d.Camera2d -> Unit / { Graphics }
   clearBackground : Color.Color -> Unit / { Graphics }
   closeWindow : Unit -> Unit / { Graphics }
   drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
   drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
   endDrawing : Unit -> Unit / { Graphics }
+  endMode2D : Unit -> Unit / { Graphics }
+  genImageColor : Int -> Int -> Color.Color -> Image.Image / { Graphics }
+  genTextureMipmaps : Texture.Texture -> Texture.Texture / { Graphics }
+  getCharPressed : Unit -> Option Char / { Graphics }
   getFps : Unit -> Int / { Graphics }
   getFrameTime : Unit -> Float / { Graphics }
+  getGamepadName : Int -> String / { Graphics }
+  getKeyPressed : Unit -> Option Key.Key / { Graphics }
+  getMonitorName : Int -> String / { Graphics }
+  getMonitorPosition : Int -> Vector2.Vector2 / { Graphics }
+  getMousePosition : Unit -> Vector2.Vector2 / { Graphics }
   initWindow : Int -> Int -> String -> Unit / { Graphics }
+  isImageValid : Image.Image -> Bool / { Graphics }
   isKeyPressed : Key.Key -> Bool / { Graphics }
+  loadTextureFromImage : Image.Image -> Texture.Texture / { Graphics }
   setExitKey : Key.Key -> Unit / { Graphics }
   setTargetFps : Int -> Unit / { Graphics }
   setTraceLogLevel : LogType.LogType -> Unit / { Graphics }
+  unloadImage : Image.Image -> Unit / { Graphics }
+  unloadTexture : Texture.Texture -> Unit / { Graphics }
   windowShouldClose : Unit -> Bool / { Graphics }
 
 /// The capability instance over the native shim.
 public native : Graphics
 let native = { Graphics with
   beginDrawing u = Drawing.beginDrawing u,
+  beginMode2D camera = Drawing.beginMode2D camera,
   clearBackground color = Drawing.clearBackground color,
   closeWindow u = Window.closeWindow u,
   drawRectangle posX posY width height color = Shapes.drawRectangle posX posY width height color,
   drawText text posX posY fontSize color = Text.drawText text posX posY fontSize color,
   endDrawing u = Drawing.endDrawing u,
+  endMode2D u = Drawing.endMode2D u,
+  genImageColor width height color = Textures.genImageColor width height color,
+  genTextureMipmaps texture = Textures.genTextureMipmaps texture,
+  getCharPressed u = Input.getCharPressed u,
   getFps u = Timing.getFps u,
   getFrameTime u = Timing.getFrameTime u,
+  getGamepadName gamepad = Input.getGamepadName gamepad,
+  getKeyPressed u = Input.getKeyPressed u,
+  getMonitorName monitor = Window.getMonitorName monitor,
+  getMonitorPosition monitor = Window.getMonitorPosition monitor,
+  getMousePosition u = Input.getMousePosition u,
   initWindow width height title = Window.initWindow width height title,
+  isImageValid image = Textures.isImageValid image,
   isKeyPressed key = Input.isKeyPressed key,
+  loadTextureFromImage image = Textures.loadTextureFromImage image,
   setExitKey key = Input.setExitKey key,
   setTargetFps fps = Timing.setTargetFps fps,
   setTraceLogLevel logLevel = Window.setTraceLogLevel logLevel,
+  unloadImage image = Textures.unloadImage image,
+  unloadTexture texture = Textures.unloadTexture texture,
   windowShouldClose u = Window.windowShouldClose u
 }

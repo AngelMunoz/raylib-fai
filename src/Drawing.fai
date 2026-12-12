@@ -19,3 +19,16 @@ foreign "fai_rl_clear_background" clearBackgroundRaw : Int -> Unit / { Raylib.Gr
 /// raylib's `ClearBackground`: Clear background (framebuffer) to color.
 internal clearBackground : Color.Color -> Unit / { Raylib.Graphics }
 let clearBackground color = clearBackgroundRaw (Color.rgba color)
+
+foreign "fai_rl_begin_mode2_d" beginMode2DRaw : Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `BeginMode2D`: Begin 2D mode with custom camera (2D).
+internal beginMode2D : Camera2d.Camera2d -> Unit / { Raylib.Graphics }
+let beginMode2D camera =
+  beginMode2DRaw camera.offset.x camera.offset.y camera.target.x camera.target.y camera.rotation camera.zoom
+
+foreign "fai_rl_end_mode2_d" endMode2DRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `EndMode2D`: End 2D mode with custom camera.
+internal endMode2D : Unit -> Unit / { Raylib.Graphics }
+let endMode2D u = endMode2DRaw u

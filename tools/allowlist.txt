@@ -8,11 +8,15 @@ InitWindow
 CloseWindow
 WindowShouldClose
 SetTraceLogLevel
+GetMonitorName
+GetMonitorPosition
 
 [drawing]
 BeginDrawing
 EndDrawing
 ClearBackground
+BeginMode2D
+EndMode2D
 
 [timing]
 SetTargetFPS
@@ -22,9 +26,21 @@ GetFrameTime
 [input]
 IsKeyPressed
 SetExitKey
+GetGamepadName
+GetKeyPressed
+GetCharPressed
+GetMousePosition
 
 [shapes]
 DrawRectangle
 
 [text]
 DrawText
+
+[textures]
+GenImageColor
+IsImageValid
+UnloadImage
+LoadTextureFromImage
+GenTextureMipmaps
+UnloadTexture

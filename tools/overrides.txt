@@ -15,3 +15,5 @@
 param IsKeyPressed key KeyboardKey
 param SetExitKey key KeyboardKey
 param SetTraceLogLevel logLevel TraceLogLevel
+result GetKeyPressed Option KeyboardKey
+result GetCharPressed Option Char

@@ -8,6 +8,73 @@
 
 #include "raylib_fai_shim.h"
 
+// --- Struct builders ----------------------------------------------------
+
+//
+// The leaf fields of a struct parameter, in header order, put back into
+// raylib's struct.
+
+static Camera2D fai_rl_camera2_d(double offset_x, double offset_y, double target_x, double target_y, double rotation, double zoom) {
+  Camera2D v;
+  v.offset.x = (float)offset_x;
+  v.offset.y = (float)offset_y;
+  v.target.x = (float)target_x;
+  v.target.y = (float)target_y;
+  v.rotation = (float)rotation;
+  v.zoom = (float)zoom;
+  return v;
+}
+
+static Image fai_rl_image(int64_t data, int64_t width, int64_t height, int64_t mipmaps, int64_t format) {
+  Image v;
+  v.data = (void *)(uintptr_t)data;
+  v.width = (int)width;
+  v.height = (int)height;
+  v.mipmaps = (int)mipmaps;
+  v.format = (int)format;
+  return v;
+}
+
+static Texture fai_rl_texture(int64_t id, int64_t width, int64_t height, int64_t mipmaps, int64_t format) {
+  Texture v;
+  v.id = (unsigned int)id;
+  v.width = (int)width;
+  v.height = (int)height;
+  v.mipmaps = (int)mipmaps;
+  v.format = (int)format;
+  return v;
+}
+
+// --- Result slots -------------------------------------------------------
+
+//
+// A function that returns a struct, or writes one through a pointer
+// parameter, stores it in the slot of that struct type; its field getters
+// return the leaves. The slot is shared by every function of that struct
+// type, which is safe only because a Fai wrapper reads every field before
+// its next call.
+
+static Vector2 fai_rl_last_Vector2;
+
+FAI_RL_EXPORT double fai_rl_last_vector2_x(void) { return (double)fai_rl_last_Vector2.x; }
+FAI_RL_EXPORT double fai_rl_last_vector2_y(void) { return (double)fai_rl_last_Vector2.y; }
+
+static Image fai_rl_last_Image;
+
+FAI_RL_EXPORT int64_t fai_rl_last_image_data(void) { return (int64_t)(uintptr_t)fai_rl_last_Image.data; }
+FAI_RL_EXPORT int64_t fai_rl_last_image_width(void) { return (int64_t)fai_rl_last_Image.width; }
+FAI_RL_EXPORT int64_t fai_rl_last_image_height(void) { return (int64_t)fai_rl_last_Image.height; }
+FAI_RL_EXPORT int64_t fai_rl_last_image_mipmaps(void) { return (int64_t)fai_rl_last_Image.mipmaps; }
+FAI_RL_EXPORT int64_t fai_rl_last_image_format(void) { return (int64_t)fai_rl_last_Image.format; }
+
+static Texture fai_rl_last_Texture;
+
+FAI_RL_EXPORT int64_t fai_rl_last_texture_id(void) { return (int64_t)fai_rl_last_Texture.id; }
+FAI_RL_EXPORT int64_t fai_rl_last_texture_width(void) { return (int64_t)fai_rl_last_Texture.width; }
+FAI_RL_EXPORT int64_t fai_rl_last_texture_height(void) { return (int64_t)fai_rl_last_Texture.height; }
+FAI_RL_EXPORT int64_t fai_rl_last_texture_mipmaps(void) { return (int64_t)fai_rl_last_Texture.mipmaps; }
+FAI_RL_EXPORT int64_t fai_rl_last_texture_format(void) { return (int64_t)fai_rl_last_Texture.format; }
+
 // --- window -------------------------------------------------------------
 
 FAI_RL_EXPORT void fai_rl_init_window(int64_t width, int64_t height, const char *title, int64_t title_len) {
@@ -23,6 +90,15 @@ FAI_RL_EXPORT int64_t fai_rl_window_should_close(void) { return WindowShouldClos
 
 FAI_RL_EXPORT void fai_rl_set_trace_log_level(int64_t log_level) { SetTraceLogLevel((TraceLogLevel)log_level); }
 
+FAI_RL_EXPORT const char *fai_rl_get_monitor_name(int64_t monitor, int64_t *out_len) {
+  const char *result = GetMonitorName((int)monitor);
+  if (!result) { result = ""; }
+  *out_len = (int64_t)strlen(result);
+  return result;
+}
+
+FAI_RL_EXPORT void fai_rl_get_monitor_position(int64_t monitor) { fai_rl_last_Vector2 = GetMonitorPosition((int)monitor); }
+
 // --- drawing ------------------------------------------------------------
 
 FAI_RL_EXPORT void fai_rl_begin_drawing(void) { BeginDrawing(); }
@@ -30,6 +106,12 @@ FAI_RL_EXPORT void fai_rl_begin_drawing(void) { BeginDrawing(); }
 FAI_RL_EXPORT void fai_rl_end_drawing(void) { EndDrawing(); }
 
 FAI_RL_EXPORT void fai_rl_clear_background(int64_t rgba) { ClearBackground(fai_rl_color(rgba)); }
+
+FAI_RL_EXPORT void fai_rl_begin_mode2_d(double camera_offset_x, double camera_offset_y, double camera_target_x, double camera_target_y, double camera_rotation, double camera_zoom) {
+  BeginMode2D(fai_rl_camera2_d(camera_offset_x, camera_offset_y, camera_target_x, camera_target_y, camera_rotation, camera_zoom));
+}
+
+FAI_RL_EXPORT void fai_rl_end_mode2_d(void) { EndMode2D(); }
 
 // --- timing -------------------------------------------------------------
 
@@ -45,10 +127,49 @@ FAI_RL_EXPORT int64_t fai_rl_is_key_pressed(int64_t key) { return IsKeyPressed((
 
 FAI_RL_EXPORT void fai_rl_set_exit_key(int64_t key) { SetExitKey((KeyboardKey)key); }
 
+FAI_RL_EXPORT const char *fai_rl_get_gamepad_name(int64_t gamepad, int64_t *out_len) {
+  const char *result = GetGamepadName((int)gamepad);
+  if (!result) { result = ""; }
+  *out_len = (int64_t)strlen(result);
+  return result;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_get_key_pressed(void) { return (int64_t)GetKeyPressed(); }
+
+FAI_RL_EXPORT int64_t fai_rl_get_char_pressed(void) { return (int64_t)GetCharPressed(); }
+
+FAI_RL_EXPORT void fai_rl_get_mouse_position(void) { fai_rl_last_Vector2 = GetMousePosition(); }
+
 // --- shapes -------------------------------------------------------------
 
 FAI_RL_EXPORT void fai_rl_draw_rectangle(int64_t pos_x, int64_t pos_y, int64_t width, int64_t height, int64_t rgba) {
   DrawRectangle((int)pos_x, (int)pos_y, (int)width, (int)height, fai_rl_color(rgba));
+}
+
+// --- textures -----------------------------------------------------------
+
+FAI_RL_EXPORT void fai_rl_gen_image_color(int64_t width, int64_t height, int64_t rgba) { fai_rl_last_Image = GenImageColor((int)width, (int)height, fai_rl_color(rgba)); }
+
+FAI_RL_EXPORT int64_t fai_rl_is_image_valid(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  return IsImageValid(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_unload_image(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  UnloadImage(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format));
+}
+
+FAI_RL_EXPORT void fai_rl_load_texture_from_image(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format) {
+  fai_rl_last_Texture = LoadTextureFromImage(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format));
+}
+
+FAI_RL_EXPORT void fai_rl_gen_texture_mipmaps(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format) {
+  Texture texture = fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format);
+  GenTextureMipmaps(&texture);
+  fai_rl_last_Texture = texture;
+}
+
+FAI_RL_EXPORT void fai_rl_unload_texture(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format) {
+  UnloadTexture(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format));
 }
 
 // --- text ---------------------------------------------------------------

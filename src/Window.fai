@@ -25,3 +25,17 @@ foreign "fai_rl_set_trace_log_level" setTraceLogLevelRaw : Int -> Unit / { Rayli
 /// raylib's `SetTraceLogLevel`: Set the current threshold (minimum) log level.
 internal setTraceLogLevel : LogType.LogType -> Unit / { Raylib.Graphics }
 let setTraceLogLevel logLevel = setTraceLogLevelRaw (LogType.toInt logLevel)
+
+foreign "fai_rl_get_monitor_name" getMonitorNameRaw : Int -> String / { Raylib.Graphics }
+
+/// raylib's `GetMonitorName`: Get the human-readable, UTF-8 encoded name of the specified monitor.
+internal getMonitorName : Int -> String / { Raylib.Graphics }
+let getMonitorName monitor = getMonitorNameRaw monitor
+
+foreign "fai_rl_get_monitor_position" getMonitorPositionRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetMonitorPosition`: Get specified monitor position.
+internal getMonitorPosition : Int -> Vector2.Vector2 / { Raylib.Graphics }
+let getMonitorPosition monitor =
+  let _ = getMonitorPositionRaw monitor
+  Slots.readVector2 ()

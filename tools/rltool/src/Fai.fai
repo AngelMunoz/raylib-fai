@@ -141,10 +141,8 @@ let recordParts records =
 // One record's lines, with a blank line before the rest when there is one.
 spacedRecord : Records.Record -> List String -> List String
 let spacedRecord record rest =
-  if List.isEmpty rest then
-    slotLines record
-  else
-    List.append (List.append [""] (slotLines record)) rest
+  let part = slotLines record
+  if List.isEmpty rest then part else List.append (List.append part [""]) rest
 
 // One record's part: one getter `foreign` per leaf, each with its blank line,
 // then the reader.

@@ -2,7 +2,7 @@ module CTests
 
 import errorhandling.Results as Results
 
-// The generated C against the vendored header: the 14 exports of the committed
+// The generated C against the vendored header: the 14 exports of the former
 // inputs character for character, the whole shim file for the 14, the builders
 // and getters of the mapped records, every other shape on one appended
 // declaration, and the section ruler. The test worker runs from the repository
@@ -24,30 +24,32 @@ let parsedHeader ctx =
 problemText : Model.ParseError -> String
 let problemText problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message
 
-// The text of a repository file, read from the worker's root.
-readText : Test.Context -> String -> Result String String / { FileSystem }
-let readText ctx path =
-  Path.fromString path |> Results.mapError Path.errorToString |> Results.bind (fun location ->
-    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile location))
+// The former committed inputs, as constants: the committed files grew in phase
+// 6d, and these texts pin the 14 bindings the goldens describe. The header is
+// still read from the vendored file.
+formerAllowlist : String
+let formerAllowlist =
+  "[window]\nInitWindow\nCloseWindow\nWindowShouldClose\nSetTraceLogLevel\n\n[drawing]\nBeginDrawing\nEndDrawing\nClearBackground\n\n[timing]\nSetTargetFPS\nGetFPS\nGetFrameTime\n\n[input]\nIsKeyPressed\nSetExitKey\n\n[shapes]\nDrawRectangle\n\n[text]\nDrawText\n"
 
-// The committed allowlist, parsed; its problems joined into one text.
-parsedAllowlist : Test.Context -> Result (List Allowlist.Entry) String / { FileSystem }
-let parsedAllowlist ctx =
-  readText ctx "tools/allowlist.txt" |> Results.bind (fun text ->
-    Allowlist.parse text |> Results.mapError (String.join "; "))
+// The former committed overrides, as a constant.
+formerOverrides : String
+let formerOverrides =
+  "param IsKeyPressed key KeyboardKey\nparam SetExitKey key KeyboardKey\nparam SetTraceLogLevel logLevel TraceLogLevel\n"
 
-// The committed overrides, parsed; their problems joined into one text.
-parsedOverrides : Test.Context -> Result (List Overrides.Directive) String / { FileSystem }
-let parsedOverrides ctx =
-  readText ctx "tools/overrides.txt" |> Results.bind (fun text ->
-    Overrides.parse text |> Results.mapError (String.join "; "))
+// The former allowlist, parsed; its problems joined into one text.
+parsedAllowlist : Result (List Allowlist.Entry) String
+let parsedAllowlist = Allowlist.parse formerAllowlist |> Results.mapError (String.join "; ")
 
-// The 14 bindings of the committed inputs, in allowlist order.
+// The former overrides, parsed; their problems joined into one text.
+parsedOverrides : Result (List Overrides.Directive) String
+let parsedOverrides = Overrides.parse formerOverrides |> Results.mapError (String.join "; ")
+
+// The 14 bindings of the former inputs, in allowlist order.
 committedBindings : Test.Context -> Result (List Plan.Binding) String / { FileSystem }
 let committedBindings ctx =
   parsedHeader ctx |> Results.bind (fun header ->
-    parsedAllowlist ctx |> Results.bind (fun entries ->
-      parsedOverrides ctx |> Results.bind (fun directives ->
+    parsedAllowlist |> Results.bind (fun entries ->
+      parsedOverrides |> Results.bind (fun directives ->
         Results.mapError (String.join "; ") (Plan.plan header entries directives))))
 
 // The text itself, so text results compare with `Expect.equal`.
