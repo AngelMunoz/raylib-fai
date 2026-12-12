@@ -369,6 +369,17 @@ let case017 _ =
     (archive, digest)
   ] |> FakeHost.withListings [rootListing]) (Some "6.2"))
 
+// `fetch` on a fresh checkout makes the target's own native directory before
+// any other: a fresh clone has no `native/<target>`, and the host does not
+// make the parent of a temporary directory.
+let case018 _ =
+  Expect.equal showOutcome (Err [
+    "made " ++ nativeDir
+  ]) (Fetch.fetch (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
+    info,
+    (curlRequest, ran "" 0)
+  ] |> FakeHost.withDigests [(archive, digest)] |> FakeHost.reportingDirectories) (Some "6.2"))
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "fetch" [
   Test.test "fetch installs the package from the single top-level directory" case001,
@@ -387,5 +398,6 @@ let tests = Test.describe "fetch" [
   Test.test "fetch refuses a version with other characters" case014,
   Test.test "fetch whose extractor exits 1 reports the code, directory and output" case015,
   Test.test "fetch takes the extractor from SystemRoot when the host sets it" case016,
-  Test.test "a fetch that reaches a rename fails unless the fake allows one" case017
+  Test.test "a fetch that reaches a rename fails unless the fake allows one" case017,
+  Test.test "fetch makes the target's directory before any other" case018
 ]

@@ -46,23 +46,30 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `tests/ColorSpec.fai` | fifteen named cases: packing, and each color function with a value raylib returns, seen through `rgba` |
 | `tests/GeneratedSpec.fai` | fifteen named cases, one per generated module and region |
 | `tests/RecordSpec.fai` | ten named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (22), `c` (10), `fai` (10), `native` (19), `build` (16) and `fetch` (17) |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (22), `c` (10), `fai` (10), `native` (19), `build` (16) and `fetch` (18) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 14 named suites and 656 contracts, 826 tests, pass (2026-12-12;
+  for the tool: 14 named suites and 656 contracts, 827 tests, pass (2026-12-12;
   the 33 `forall`s of `src/Color.fai` also pass on ten runs at the default
   seed, on seven other seeds at 5,000 trials each, and at 20,000 trials).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
   reports a hand-made change as `error: drift: <path>`.
 - `rltool fetch` with the package in place answers `raylib 6.2 is already
   present under <dest>` in under a second; after the package is deleted it
-  downloads, verifies and installs in about 1.5 s. `fetch 6.0`, which has no
+  downloads, verifies and installs in about 1.5 s; on a fresh clone, which
+  has no `native/` directory, it makes the directory and installs too
+  (2026-12-12). `fetch 6.0`, which has no
   pinned hash, warns with the archive's SHA-256 and stops on `the package's
   include/raylib.h differs from third-party/raylib/raylib.h`, leaving the
   installed 6.2 untouched. No temporary directory is left behind.
+- A fresh clone goes end to end (2026-12-12, `git clone` of the repository,
+  with `--locked` on every command): `rltool fetch` downloads the pinned
+  archive and installs it, `rltool build` compiles the shim, section 10's
+  steps 1 to 4 pass (827 tests), and `proofs` passes on both run paths. The
+  tool's own dependency resolves there with a cold cache.
 - `rltool build` compiles and links the shim in about 3 s and prints
   `built <native>\raylib_fai_shim.{dll,lib}`; `rltool exe proofs` builds the
   executable beside the DLL in about 3.5 s. Neither leaves its batch file
@@ -478,10 +485,13 @@ P7b; what it does, all **verified**:
 3. When the destination's stamp `.raylib-version` names the version, the
    command answers `raylib <version> is already present under <dest>` and does
    nothing else.
-4. In a temporary directory under `native/<target>`, on the same volume,
-   `curl --fail --location --silent --show-error --max-time 300` downloads the
-   archive. HTTPS goes through `curl` because the client of `fai 0.1.0` does
-   not connect on Windows (section 13).
+4. A fresh checkout has no `native/<target>`: `fetch` makes it before its
+   temporary directory (**verified**, 2026-12-12, on a fresh clone; until
+   then the command failed there with `createTemporary …: The system cannot
+   find the path specified`). In a temporary directory under `native/<target>`,
+   on the same volume, `curl --fail --location --silent --show-error
+   --max-time 300` downloads the archive. HTTPS goes through `curl` because
+   the client of `fai 0.1.0` does not connect on Windows (section 13).
 5. Its SHA-256 must equal the pinned one, in upper case
    (`Native.checksums`: every archive of the 6.2 release a target is mapped
    for, the table below), else `checksum mismatch for <archive>: expected

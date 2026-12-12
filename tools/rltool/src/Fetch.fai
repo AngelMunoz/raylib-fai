@@ -87,14 +87,19 @@ let stampVersion plan text =
   if trimmed = plan.version then Some trimmed else None
 
 // The install once the stamp is known: already present, or the temporary work.
+// A fresh checkout has no `native/<target>`, and the host does not make the
+// parent of a temporary directory, so the branch makes the target's directory
+// itself before asking for the temporary one.
 present : Host.Host 'e -> Plan -> Option String -> Result String (List String) / 'e
 let present host plan stamp =
   match stamp with
   | Some _ -> Ok ("raylib " ++ plan.version ++ " is already present under " ++ plan.dest)
   | None ->
-    host.withTemporaryDirectory plan.directory (workIn host plan) |> Results.mapError (fun problem -> [
-      problem
-    ])
+    Host.attempt (fun _ ->
+      host.makeDirectories plan.directory) |> Results.bind (fun _ ->
+      host.withTemporaryDirectory plan.directory (workIn host plan) |> Results.mapError (fun problem -> [
+        problem
+      ]))
 
 // The work inside the temporary directory: the stages as the scope's one
 // problem, theirs shown joined.

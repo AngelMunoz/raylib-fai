@@ -75,6 +75,11 @@ let withListings listings host = { host with entries = listingOfScript listings 
 public reportingRemoves : Host.Host 'e -> Host.Host 'e
 let reportingRemoves host = { host with removeFile = fun path -> Err ("removed " ++ path) }
 
+/// A host whose `makeDirectories` fails with `made <path>`, so a test sees
+/// the first directory a command makes.
+public reportingDirectories : Host.Host 'e -> Host.Host 'e
+let reportingDirectories host = { host with makeDirectories = fun path -> Err ("made " ++ path) }
+
 /// A host whose `rename` succeeds and is forgotten, for the commands that move
 /// a file on their way.
 public moving : Host.Host 'e -> Host.Host 'e
