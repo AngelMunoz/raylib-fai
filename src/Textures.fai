@@ -47,3 +47,172 @@ foreign "fai_rl_unload_texture" unloadTextureRaw : Int -> Int -> Int -> Int -> I
 internal unloadTexture : Texture.Texture -> Unit / { Raylib.Graphics }
 let unloadTexture texture =
   unloadTextureRaw texture.id texture.width texture.height texture.mipmaps texture.format
+
+foreign "fai_rl_load_image" loadImageForeign : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadImage`: Load image from file into CPU memory (RAM).
+internal loadImage : String -> Image.Image / { Raylib.Graphics }
+let loadImage fileName =
+  let _ = loadImageForeign fileName
+  Slots.readImage ()
+
+foreign "fai_rl_load_image_raw" loadImageRawRaw : String -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadImageRaw`: Load image from RAW file data.
+internal loadImageRaw : String -> Int -> Int -> PixelFormat.PixelFormat -> Int -> Image.Image / { Raylib.Graphics }
+let loadImageRaw fileName width height format headerSize =
+  let _ = loadImageRawRaw fileName width height (PixelFormat.toInt format) headerSize
+  Slots.readImage ()
+
+foreign "fai_rl_load_image_from_texture" loadImageFromTextureRaw : Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadImageFromTexture`: Load image from GPU texture data.
+internal loadImageFromTexture : Texture.Texture -> Image.Image / { Raylib.Graphics }
+let loadImageFromTexture texture =
+  let _ =
+    loadImageFromTextureRaw texture.id texture.width texture.height texture.mipmaps texture.format
+  Slots.readImage ()
+
+foreign "fai_rl_load_image_from_screen" loadImageFromScreenRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadImageFromScreen`: Load image from screen buffer (screenshot).
+internal loadImageFromScreen : Unit -> Image.Image / { Raylib.Graphics }
+let loadImageFromScreen u =
+  let _ = loadImageFromScreenRaw u
+  Slots.readImage ()
+
+foreign "fai_rl_export_image" exportImageRaw : Int -> Int -> Int -> Int -> Int -> String -> Bool / { Raylib.Graphics }
+
+/// raylib's `ExportImage`: Export image data to file, returns true on success.
+internal exportImage : Image.Image -> String -> Bool / { Raylib.Graphics }
+let exportImage image fileName =
+  exportImageRaw image.data image.width image.height image.mipmaps image.format fileName
+
+foreign "fai_rl_export_image_as_code" exportImageAsCodeRaw : Int -> Int -> Int -> Int -> Int -> String -> Bool / { Raylib.Graphics }
+
+/// raylib's `ExportImageAsCode`: Export image as code file defining an array of bytes, returns true on success.
+internal exportImageAsCode : Image.Image -> String -> Bool / { Raylib.Graphics }
+let exportImageAsCode image fileName =
+  exportImageAsCodeRaw image.data image.width image.height image.mipmaps image.format fileName
+
+foreign "fai_rl_get_clipboard_image" getClipboardImageRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetClipboardImage`: Get clipboard image content.
+internal getClipboardImage : Unit -> Image.Image / { Raylib.Graphics }
+let getClipboardImage u =
+  let _ = getClipboardImageRaw u
+  Slots.readImage ()
+
+foreign "fai_rl_load_texture" loadTextureRaw : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadTexture`: Load texture from file into GPU memory (VRAM).
+internal loadTexture : String -> Texture.Texture / { Raylib.Graphics }
+let loadTexture fileName =
+  let _ = loadTextureRaw fileName
+  Slots.readTexture ()
+
+foreign "fai_rl_load_render_texture" loadRenderTextureRaw : Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadRenderTexture`: Load texture for rendering (framebuffer).
+internal loadRenderTexture : Int -> Int -> RenderTexture.RenderTexture / { Raylib.Graphics }
+let loadRenderTexture width height =
+  let _ = loadRenderTextureRaw width height
+  Slots.readRenderTexture ()
+
+foreign "fai_rl_load_render_texture_ex" loadRenderTextureExRaw : Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadRenderTextureEx`: Load texture for rendering (framebuffer), with specific format.
+internal loadRenderTextureEx : Int -> Int -> PixelFormat.PixelFormat -> RenderTexture.RenderTexture / { Raylib.Graphics }
+let loadRenderTextureEx width height format =
+  let _ = loadRenderTextureExRaw width height (PixelFormat.toInt format)
+  Slots.readRenderTexture ()
+
+foreign "fai_rl_is_texture_valid" isTextureValidRaw : Int -> Int -> Int -> Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsTextureValid`: Check if texture is valid (loaded in GPU).
+internal isTextureValid : Texture.Texture -> Bool / { Raylib.Graphics }
+let isTextureValid texture =
+  isTextureValidRaw texture.id texture.width texture.height texture.mipmaps texture.format
+
+foreign "fai_rl_is_render_texture_valid" isRenderTextureValidRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsRenderTextureValid`: Check if render texture is valid (loaded in GPU).
+internal isRenderTextureValid : RenderTexture.RenderTexture -> Bool / { Raylib.Graphics }
+let isRenderTextureValid target =
+  isRenderTextureValidRaw target.id target.texture.id target.texture.width target.texture.height target.texture.mipmaps target.texture.format target.depth.id target.depth.width target.depth.height target.depth.mipmaps target.depth.format
+
+foreign "fai_rl_unload_render_texture" unloadRenderTextureRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `UnloadRenderTexture`: Unload render texture from GPU memory (VRAM).
+internal unloadRenderTexture : RenderTexture.RenderTexture -> Unit / { Raylib.Graphics }
+let unloadRenderTexture target =
+  unloadRenderTextureRaw target.id target.texture.id target.texture.width target.texture.height target.texture.mipmaps target.texture.format target.depth.id target.depth.width target.depth.height target.depth.mipmaps target.depth.format
+
+foreign "fai_rl_set_texture_filter" setTextureFilterRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetTextureFilter`: Set texture scaling filter mode.
+internal setTextureFilter : Texture.Texture -> TextureFilter.TextureFilter -> Unit / { Raylib.Graphics }
+let setTextureFilter texture filter =
+  setTextureFilterRaw texture.id texture.width texture.height texture.mipmaps texture.format (TextureFilter.toInt filter)
+
+foreign "fai_rl_set_texture_wrap" setTextureWrapRaw : Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetTextureWrap`: Set texture wrapping mode.
+internal setTextureWrap : Texture.Texture -> TextureWrap.TextureWrap -> Unit / { Raylib.Graphics }
+let setTextureWrap texture wrap =
+  setTextureWrapRaw texture.id texture.width texture.height texture.mipmaps texture.format (TextureWrap.toInt wrap)
+
+foreign "fai_rl_draw_texture" drawTextureRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTexture`: Draw a Texture2D.
+internal drawTexture : Texture.Texture -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTexture texture posX posY tint =
+  drawTextureRaw texture.id texture.width texture.height texture.mipmaps texture.format posX posY (Color.rgba tint)
+
+foreign "fai_rl_draw_texture_v" drawTextureVRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTextureV`: Draw a Texture2D with position defined as Vector2.
+internal drawTextureV : Texture.Texture -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTextureV texture position tint =
+  drawTextureVRaw texture.id texture.width texture.height texture.mipmaps texture.format position.x position.y (Color.rgba tint)
+
+foreign "fai_rl_draw_texture_ex" drawTextureExRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTextureEx`: Draw a Texture2D with rotation and scale.
+internal drawTextureEx : Texture.Texture -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTextureEx texture position rotation scale tint =
+  drawTextureExRaw texture.id texture.width texture.height texture.mipmaps texture.format position.x position.y rotation scale (Color.rgba tint)
+
+foreign "fai_rl_draw_texture_rec" drawTextureRecRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTextureRec`: Draw a part of a texture defined by a rectangle.
+internal drawTextureRec : Texture.Texture -> Rectangle.Rectangle -> Vector2.Vector2 -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTextureRec texture rec position tint =
+  drawTextureRecRaw texture.id texture.width texture.height texture.mipmaps texture.format rec.x rec.y rec.width rec.height position.x position.y (Color.rgba tint)
+
+foreign "fai_rl_draw_texture_pro" drawTextureProRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTexturePro`: Draw a part of a texture defined by a source rectangle to destination rectangle, with scaling and rotation.
+internal drawTexturePro : Texture.Texture -> Rectangle.Rectangle -> Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTexturePro texture srcrec dstrec origin rotation tint =
+  drawTextureProRaw texture.id texture.width texture.height texture.mipmaps texture.format srcrec.x srcrec.y srcrec.width srcrec.height dstrec.x dstrec.y dstrec.width dstrec.height origin.x origin.y rotation (Color.rgba tint)
+
+foreign "fai_rl_draw_texture_n_patch" drawTextureNPatchRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTextureNPatch`: Draw a texture (or part of it) that stretches or shrinks nicely.
+internal drawTextureNPatch : Texture.Texture -> NPatchInfo.NPatchInfo -> Rectangle.Rectangle -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTextureNPatch texture nPatchInfo dstrec origin rotation tint =
+  drawTextureNPatchRaw texture.id texture.width texture.height texture.mipmaps texture.format nPatchInfo.source.x nPatchInfo.source.y nPatchInfo.source.width nPatchInfo.source.height nPatchInfo.left nPatchInfo.top nPatchInfo.right nPatchInfo.bottom nPatchInfo.layout dstrec.x dstrec.y dstrec.width dstrec.height origin.x origin.y rotation (Color.rgba tint)
+
+foreign "fai_rl_get_pixel_data_size" getPixelDataSizeRaw : Int -> Int -> Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetPixelDataSize`: Get pixel data size in bytes for certain format.
+internal getPixelDataSize : Int -> Int -> PixelFormat.PixelFormat -> Int / { Raylib.Graphics }
+let getPixelDataSize width height format =
+  getPixelDataSizeRaw width height (PixelFormat.toInt format)
+
+foreign "fai_rl_take_screenshot" takeScreenshotRaw : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `TakeScreenshot`: Takes a screenshot of current screen (filename extension defines format).
+internal takeScreenshot : String -> Unit / { Raylib.Graphics }
+let takeScreenshot fileName = takeScreenshotRaw fileName

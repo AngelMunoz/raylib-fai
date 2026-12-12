@@ -20,3 +20,8 @@ param IsWindowState flag ConfigFlags
 param SetWindowState flags ConfigFlags
 param ClearWindowState flags ConfigFlags
 param SetConfigFlags flags ConfigFlags
+param LoadImageRaw format PixelFormat
+param LoadRenderTextureEx format PixelFormat
+param SetTextureFilter filter TextureFilter
+param SetTextureWrap wrap TextureWrap
+param GetPixelDataSize format PixelFormat

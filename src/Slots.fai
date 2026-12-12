@@ -53,3 +53,44 @@ let readTexture u = {
   mipmaps = lastTextureMipmapsRaw u,
   width = lastTextureWidthRaw u
 }
+
+foreign "fai_rl_last_render_texture_id" lastRenderTextureIdRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_texture_id" lastRenderTextureTextureIdRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_texture_width" lastRenderTextureTextureWidthRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_texture_height" lastRenderTextureTextureHeightRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_texture_mipmaps" lastRenderTextureTextureMipmapsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_texture_format" lastRenderTextureTextureFormatRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_depth_id" lastRenderTextureDepthIdRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_depth_width" lastRenderTextureDepthWidthRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_depth_height" lastRenderTextureDepthHeightRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_depth_mipmaps" lastRenderTextureDepthMipmapsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_render_texture_depth_format" lastRenderTextureDepthFormatRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `RenderTexture` in its slot, every leaf read at once.
+internal readRenderTexture : Unit -> RenderTexture.RenderTexture / { Raylib.Graphics }
+let readRenderTexture u =
+  let depth = {
+    format = lastRenderTextureDepthFormatRaw u,
+    height = lastRenderTextureDepthHeightRaw u,
+    id = lastRenderTextureDepthIdRaw u,
+    mipmaps = lastRenderTextureDepthMipmapsRaw u,
+    width = lastRenderTextureDepthWidthRaw u
+  }
+  let texture = {
+    format = lastRenderTextureTextureFormatRaw u,
+    height = lastRenderTextureTextureHeightRaw u,
+    id = lastRenderTextureTextureIdRaw u,
+    mipmaps = lastRenderTextureTextureMipmapsRaw u,
+    width = lastRenderTextureTextureWidthRaw u
+  }
+  { depth = depth, id = lastRenderTextureIdRaw u, texture = texture }

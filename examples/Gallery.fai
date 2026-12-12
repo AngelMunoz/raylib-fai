@@ -3,9 +3,9 @@ module Gallery
 // Calls every bound function that an unattended run can call (SPEC.md, section
 // 10) and checks what is deterministic in each result; README.md lists the
 // functions that need their owner. The last console line counts the checks.
-public type AppRuntime = { console : Console, raylib : Raylib.Graphics }
+public type AppRuntime = { console : Console, fs : FileSystem, raylib : Raylib.Graphics }
 
-let runtime = { console = stdConsole, raylib = Raylib.native }
+let runtime = { console = stdConsole, fs = stdFs, raylib = Raylib.native }
 
 // The window the gallery opens, and how many frames it draws.
 let windowWidth = 640
@@ -93,25 +93,106 @@ let timingScene r =
     passed "setRandomSeed makes the sequence repeat" (again = firstDie)
   ]
 
-// One frame of the drawing scene.
-draw : AppRuntime -> Unit / { Raylib.Graphics }
-let draw r =
+// The texture and image calls outside a frame, and their checks.
+textureScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
+let textureScene r =
+  let made = r.raylib.genImageColor 8 8 Color.red
+  let exported = r.raylib.exportImage made "gallery-export.png"
+  let coded = r.raylib.exportImageAsCode made "gallery-export.h"
+  let _ = write r "gallery-raw.raw" (String.padStart 64 "A" "")
+  let raw = r.raylib.loadImageRaw "gallery-raw.raw" 4 4 PixelFormat.UncompressedR8g8b8a8 0
+  let loaded = r.raylib.loadImage "gallery-export.png"
+  let texture = r.raylib.loadTexture "gallery-export.png"
+  let back = r.raylib.loadImageFromTexture texture
+  let target = r.raylib.loadRenderTexture 32 16
+  let exact = r.raylib.loadRenderTextureEx 16 16 PixelFormat.UncompressedR8g8b8a8
+  let validTexture = r.raylib.isTextureValid texture
+  let noTexture = r.raylib.isTextureValid { texture with id = 0 }
+  let validTarget = r.raylib.isRenderTextureValid target
+  let noTarget = r.raylib.isRenderTextureValid { target with id = 0 }
+  let _ = r.raylib.setTextureFilter texture TextureFilter.Bilinear
+  let _ = r.raylib.setTextureWrap texture TextureWrap.Clamp
+  let clipboard = r.raylib.getClipboardImage ()
+  let clipboardValid = r.raylib.isImageValid clipboard
+  let _ = unloadIf r clipboard
+  let _ = r.raylib.unloadRenderTexture exact
+  let _ = r.raylib.unloadRenderTexture target
+  let _ = r.raylib.unloadTexture texture
+  let _ = r.raylib.unloadImage back
+  let _ = r.raylib.unloadImage loaded
+  let _ = r.raylib.unloadImage raw
+  let _ = r.raylib.unloadImage made
+  [
+    passed "exportImage writes its file" (exported && present r "gallery-export.png"),
+    passed "exportImageAsCode writes its file" (coded && present r "gallery-export.h"),
+    passed "loadImageRaw reads 4x4" (Image.isValid raw && raw.width = 4 && raw.height = 4),
+    passed "loadImage reads back the 8x8 export" (Image.isValid loaded && loaded.width = 8 && loaded.height = 8),
+    passed "loadTexture loads the 8x8 export" (Texture.isValid texture && texture.width = 8 && texture.height = 8),
+    passed "loadImageFromTexture gives the texture's size" (Image.isValid back && back.width = 8 && back.height = 8),
+    passed "loadRenderTexture gives 32x16" (RenderTexture.isValid target && target.texture.width = 32 && target.texture.height = 16),
+    passed "loadRenderTextureEx takes the format" (RenderTexture.isValid exact && exact.texture.width = 16 && exact.texture.format = PixelFormat.toInt PixelFormat.UncompressedR8g8b8a8),
+    passed "isTextureValid tells a texture from an id of zero" (validTexture && not noTexture),
+    passed "isRenderTextureValid tells a target from an id of zero" (validTarget && not noTarget),
+    passed "getPixelDataSize counts 4x4 RGBA as 64 bytes" (r.raylib.getPixelDataSize 4 4 PixelFormat.UncompressedR8g8b8a8 = 64)
+  ]
+
+// One frame that draws the texture calls. It takes the texture to draw with.
+draw : AppRuntime -> Texture.Texture -> Unit / { Raylib.Graphics }
+let draw r texture =
   let _ = r.raylib.beginDrawing ()
   let _ = r.raylib.clearBackground Color.raywhite
   let _ = r.raylib.drawRectangle 12 48 320 16 Color.maroon
   let _ = r.raylib.drawText "raylib-fai gallery" 12 12 20 Color.black
+  let _ = drawTextures r texture
   let _ = r.raylib.endDrawing ()
+  ()
+
+// The texture draws of one frame, at the right of the shapes.
+drawTextures : AppRuntime -> Texture.Texture -> Unit / { Raylib.Graphics }
+let drawTextures r texture =
+  let patch = {
+    bottom = 6,
+    layout = NPatchLayout.toInt NPatchLayout.NinePatch,
+    left = 2,
+    right = 6,
+    source = { height = 8.0, width = 8.0, x = 0.0, y = 0.0 },
+    top = 2
+  }
+  let _ = r.raylib.drawTexture texture 340 100 Color.white
+  let _ = r.raylib.drawTextureV texture { x = 360.0, y = 100.0 } Color.white
+  let _ = r.raylib.drawTextureEx texture { x = 380.0, y = 100.0 } 0.5 2.0 Color.white
+  let _ =
+    r.raylib.drawTextureRec texture {
+      height = 4.0,
+      width = 4.0,
+      x = 0.0,
+      y = 0.0
+    } { x = 410.0, y = 100.0 } Color.white
+  let _ =
+    r.raylib.drawTexturePro texture {
+      height = 8.0,
+      width = 8.0,
+      x = 0.0,
+      y = 0.0
+    } { height = 32.0, width = 32.0, x = 440.0, y = 100.0 } { x = 0.0, y = 0.0 } 0.0 Color.white
+  let _ =
+    r.raylib.drawTextureNPatch texture patch {
+      height = 40.0,
+      width = 60.0,
+      x = 490.0,
+      y = 100.0
+    } { x = 0.0, y = 0.0 } 0.0 Color.white
   ()
 
 // The frame loop: the drawing scene once per frame, until the window closes or
 // the frame limit is reached.
-go : AppRuntime -> Int -> Unit / { Raylib.Graphics }
-let go r frames =
+go : AppRuntime -> Texture.Texture -> Int -> Unit / { Raylib.Graphics }
+let go r texture frames =
   if r.raylib.windowShouldClose () || frames >= frameLimit then
     ()
   else
-    let _ = draw r
-    go r (frames + 1)
+    let _ = draw r texture
+    go r texture (frames + 1)
 
 // `frames` empty frames, so the window settles after a state change.
 settle : AppRuntime -> Int -> Unit / { Raylib.Graphics }
@@ -124,6 +205,22 @@ let settle r frames =
     let _ = r.raylib.endDrawing ()
     settle r (frames - 1)
 
+// One frame with the calls that only make sense inside it: the screen read
+// and the screenshot.
+frameScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
+let frameScene r =
+  let _ = r.raylib.beginDrawing ()
+  let _ = r.raylib.clearBackground Color.maroon
+  let screen = r.raylib.loadImageFromScreen ()
+  let _ = r.raylib.takeScreenshot "gallery-shot.png"
+  let _ = r.raylib.endDrawing ()
+  let valid = r.raylib.isImageValid screen
+  let _ = r.raylib.unloadImage screen
+  [
+    passed "loadImageFromScreen gives the render size" (valid && screen.width = windowWidth && screen.height = windowHeight),
+    passed "takeScreenshot writes its file" (present r "gallery-shot.png")
+  ]
+
 // The checks that need frames behind them.
 lateScene : AppRuntime -> List Check / { Raylib.Graphics }
 let lateScene r =
@@ -135,6 +232,24 @@ let lateScene r =
     passed "getScreenHeight is the window's height" (height = windowHeight),
     passed "getClipboardText returns" (String.length clip >= 0)
   ]
+
+// The files the gallery wrote, removed.
+cleanup : AppRuntime -> Unit / { FileSystem }
+let cleanup r =
+  let _ = remove r "gallery-export.png"
+  let _ = remove r "gallery-export.h"
+  let _ = remove r "gallery-raw.raw"
+  remove r "gallery-shot.png"
+
+// The frame loop's texture in use: the frames drawn, then the frame with
+// checks, then the texture released.
+drawn : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
+let drawn r =
+  let texture = r.raylib.loadTexture "gallery-export.png"
+  let _ = go r texture 0
+  let inside = frameScene r
+  let _ = r.raylib.unloadTexture texture
+  inside
 
 // Whether a check passed.
 passedCheck : Check -> Bool
@@ -152,7 +267,7 @@ let report console checks =
   let lost = List.length checks - held
   console.writeLine ("gallery: " ++ Int.toString held ++ " passed, " ++ Int.toString lost ++ " failed")
 
-public main : AppRuntime -> Unit / { Console, Raylib.Graphics }
+public main : AppRuntime -> Unit / { Console, FileSystem, Raylib.Graphics }
 let main r =
   let _ = r.console.writeLine "raylib-fai: gallery"
   let _ = r.raylib.setTraceLogLevel LogType.Warning
@@ -161,7 +276,55 @@ let main r =
   let _ = r.raylib.setTargetFps 60
   let first = windowScene r
   let second = timingScene r
-  let _ = go r 0
-  let third = lateScene r
+  let third = textureScene r
+  let fourth = drawn r
+  let fifth = lateScene r
+  let _ = cleanup r
   let _ = r.raylib.closeWindow ()
-  report r.console (List.concat [first, second, third])
+  report r.console (List.concat [first, second, third, fourth, fifth])
+
+// Unload `image` when it holds data.
+unloadIf : AppRuntime -> Image.Image -> Unit / { Raylib.Graphics }
+let unloadIf r image = if Image.isValid image then r.raylib.unloadImage image else ()
+
+// Write `text` to the file `path`.
+write : { fs : FileSystem | _ } -> String -> String -> Unit / { FileSystem }
+let write runtime path text =
+  match Path.fromString path with
+  | Ok location -> written runtime location text
+  | Err _ -> ()
+
+// The write of `text` once `location` is known.
+written : { fs : FileSystem | _ } -> Path.Path -> String -> Unit / { FileSystem }
+let written runtime location text =
+  match runtime.fs.writeFile location text with
+  | Ok () -> ()
+  | Err _ -> ()
+
+// Whether the file `path` is there; a path that cannot be asked counts as absent.
+present : { fs : FileSystem | _ } -> String -> Bool / { FileSystem }
+let present runtime path =
+  match Path.fromString path with
+  | Ok location -> found runtime location
+  | Err _ -> false
+
+// Whether `location` is there, a failed question counting as absent.
+found : { fs : FileSystem | _ } -> Path.Path -> Bool / { FileSystem }
+let found runtime location =
+  match FileSystem.exists runtime.fs location with
+  | Ok there -> there
+  | Err _ -> false
+
+// Remove the file `path`.
+remove : { fs : FileSystem | _ } -> String -> Unit / { FileSystem }
+let remove runtime path =
+  match Path.fromString path with
+  | Ok location -> removed runtime location
+  | Err _ -> ()
+
+// The removal of `location`.
+removed : { fs : FileSystem | _ } -> Path.Path -> Unit / { FileSystem }
+let removed runtime location =
+  match runtime.fs.removeFile location with
+  | Ok () -> ()
+  | Err _ -> ()

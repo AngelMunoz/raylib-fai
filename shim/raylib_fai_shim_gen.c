@@ -45,6 +45,52 @@ static Texture fai_rl_texture(int64_t id, int64_t width, int64_t height, int64_t
   return v;
 }
 
+static RenderTexture fai_rl_render_texture(int64_t id, int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, int64_t depth_id, int64_t depth_width, int64_t depth_height, int64_t depth_mipmaps, int64_t depth_format) {
+  RenderTexture v;
+  v.id = (unsigned int)id;
+  v.texture.id = (unsigned int)texture_id;
+  v.texture.width = (int)texture_width;
+  v.texture.height = (int)texture_height;
+  v.texture.mipmaps = (int)texture_mipmaps;
+  v.texture.format = (int)texture_format;
+  v.depth.id = (unsigned int)depth_id;
+  v.depth.width = (int)depth_width;
+  v.depth.height = (int)depth_height;
+  v.depth.mipmaps = (int)depth_mipmaps;
+  v.depth.format = (int)depth_format;
+  return v;
+}
+
+static Vector2 fai_rl_vector2(double x, double y) {
+  Vector2 v;
+  v.x = (float)x;
+  v.y = (float)y;
+  return v;
+}
+
+static Rectangle fai_rl_rectangle(double x, double y, double width, double height) {
+  Rectangle v;
+  v.x = (float)x;
+  v.y = (float)y;
+  v.width = (float)width;
+  v.height = (float)height;
+  return v;
+}
+
+static NPatchInfo fai_rl_n_patch_info(double source_x, double source_y, double source_width, double source_height, int64_t left, int64_t top, int64_t right, int64_t bottom, int64_t layout) {
+  NPatchInfo v;
+  v.source.x = (float)source_x;
+  v.source.y = (float)source_y;
+  v.source.width = (float)source_width;
+  v.source.height = (float)source_height;
+  v.left = (int)left;
+  v.top = (int)top;
+  v.right = (int)right;
+  v.bottom = (int)bottom;
+  v.layout = (int)layout;
+  return v;
+}
+
 // --- Result slots -------------------------------------------------------
 
 //
@@ -74,6 +120,20 @@ FAI_RL_EXPORT int64_t fai_rl_last_texture_width(void) { return (int64_t)fai_rl_l
 FAI_RL_EXPORT int64_t fai_rl_last_texture_height(void) { return (int64_t)fai_rl_last_Texture.height; }
 FAI_RL_EXPORT int64_t fai_rl_last_texture_mipmaps(void) { return (int64_t)fai_rl_last_Texture.mipmaps; }
 FAI_RL_EXPORT int64_t fai_rl_last_texture_format(void) { return (int64_t)fai_rl_last_Texture.format; }
+
+static RenderTexture fai_rl_last_RenderTexture;
+
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_id(void) { return (int64_t)fai_rl_last_RenderTexture.id; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_texture_id(void) { return (int64_t)fai_rl_last_RenderTexture.texture.id; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_texture_width(void) { return (int64_t)fai_rl_last_RenderTexture.texture.width; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_texture_height(void) { return (int64_t)fai_rl_last_RenderTexture.texture.height; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_texture_mipmaps(void) { return (int64_t)fai_rl_last_RenderTexture.texture.mipmaps; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_texture_format(void) { return (int64_t)fai_rl_last_RenderTexture.texture.format; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_id(void) { return (int64_t)fai_rl_last_RenderTexture.depth.id; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_width(void) { return (int64_t)fai_rl_last_RenderTexture.depth.width; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_height(void) { return (int64_t)fai_rl_last_RenderTexture.depth.height; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_mipmaps(void) { return (int64_t)fai_rl_last_RenderTexture.depth.mipmaps; }
+FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_format(void) { return (int64_t)fai_rl_last_RenderTexture.depth.format; }
 
 // --- window -------------------------------------------------------------
 
@@ -276,6 +336,106 @@ FAI_RL_EXPORT void fai_rl_gen_texture_mipmaps(int64_t texture_id, int64_t textur
 
 FAI_RL_EXPORT void fai_rl_unload_texture(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format) {
   UnloadTexture(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format));
+}
+
+FAI_RL_EXPORT void fai_rl_load_image(const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Image = LoadImage(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_load_image_raw(const char *file_name, int64_t file_name_len, int64_t width, int64_t height, int64_t format, int64_t header_size) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Image = LoadImageRaw(t.text ? t.text : "", (int)width, (int)height, (PixelFormat)format, (int)header_size);
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_load_image_from_texture(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format) {
+  fai_rl_last_Image = LoadImageFromTexture(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format));
+}
+
+FAI_RL_EXPORT void fai_rl_load_image_from_screen(void) { fai_rl_last_Image = LoadImageFromScreen(); }
+
+FAI_RL_EXPORT int64_t fai_rl_export_image(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  return ExportImage(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), t.text ? t.text : "") ? 1 : 0;
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_export_image_as_code(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  return ExportImageAsCode(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), t.text ? t.text : "") ? 1 : 0;
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_get_clipboard_image(void) { fai_rl_last_Image = GetClipboardImage(); }
+
+FAI_RL_EXPORT void fai_rl_load_texture(const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Texture = LoadTexture(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_load_render_texture(int64_t width, int64_t height) { fai_rl_last_RenderTexture = LoadRenderTexture((int)width, (int)height); }
+
+FAI_RL_EXPORT void fai_rl_load_render_texture_ex(int64_t width, int64_t height, int64_t format) { fai_rl_last_RenderTexture = LoadRenderTextureEx((int)width, (int)height, (PixelFormat)format); }
+
+FAI_RL_EXPORT int64_t fai_rl_is_texture_valid(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format) {
+  return IsTextureValid(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_render_texture_valid(int64_t target_id, int64_t target_texture_id, int64_t target_texture_width, int64_t target_texture_height, int64_t target_texture_mipmaps, int64_t target_texture_format, int64_t target_depth_id, int64_t target_depth_width, int64_t target_depth_height, int64_t target_depth_mipmaps, int64_t target_depth_format) {
+  return IsRenderTextureValid(fai_rl_render_texture(target_id, target_texture_id, target_texture_width, target_texture_height, target_texture_mipmaps, target_texture_format, target_depth_id, target_depth_width, target_depth_height, target_depth_mipmaps, target_depth_format)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_unload_render_texture(int64_t target_id, int64_t target_texture_id, int64_t target_texture_width, int64_t target_texture_height, int64_t target_texture_mipmaps, int64_t target_texture_format, int64_t target_depth_id, int64_t target_depth_width, int64_t target_depth_height, int64_t target_depth_mipmaps, int64_t target_depth_format) {
+  UnloadRenderTexture(fai_rl_render_texture(target_id, target_texture_id, target_texture_width, target_texture_height, target_texture_mipmaps, target_texture_format, target_depth_id, target_depth_width, target_depth_height, target_depth_mipmaps, target_depth_format));
+}
+
+FAI_RL_EXPORT void fai_rl_set_texture_filter(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, int64_t filter) {
+  SetTextureFilter(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), (TextureFilter)filter);
+}
+
+FAI_RL_EXPORT void fai_rl_set_texture_wrap(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, int64_t wrap) {
+  SetTextureWrap(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), (TextureWrap)wrap);
+}
+
+FAI_RL_EXPORT void fai_rl_draw_texture(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, int64_t pos_x, int64_t pos_y, int64_t tint) {
+  DrawTexture(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), (int)pos_x, (int)pos_y, fai_rl_color(tint));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_texture_v(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, double position_x, double position_y, int64_t tint) {
+  DrawTextureV(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), fai_rl_vector2(position_x, position_y), fai_rl_color(tint));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_texture_ex(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, double position_x, double position_y, double rotation, double scale, int64_t tint) {
+  DrawTextureEx(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), fai_rl_vector2(position_x, position_y), (float)rotation, (float)scale, fai_rl_color(tint));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_texture_rec(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, double rec_x, double rec_y, double rec_width, double rec_height, double position_x, double position_y, int64_t tint) {
+  DrawTextureRec(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), fai_rl_rectangle(rec_x, rec_y, rec_width, rec_height), fai_rl_vector2(position_x, position_y), fai_rl_color(tint));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_texture_pro(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, double srcrec_x, double srcrec_y, double srcrec_width, double srcrec_height, double dstrec_x, double dstrec_y, double dstrec_width, double dstrec_height, double origin_x, double origin_y, double rotation, int64_t tint) {
+  DrawTexturePro(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), fai_rl_rectangle(srcrec_x, srcrec_y, srcrec_width, srcrec_height), fai_rl_rectangle(dstrec_x, dstrec_y, dstrec_width, dstrec_height), fai_rl_vector2(origin_x, origin_y), (float)rotation, fai_rl_color(tint));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_texture_n_patch(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, double n_patch_info_source_x, double n_patch_info_source_y, double n_patch_info_source_width, double n_patch_info_source_height, int64_t n_patch_info_left, int64_t n_patch_info_top, int64_t n_patch_info_right, int64_t n_patch_info_bottom, int64_t n_patch_info_layout, double dstrec_x, double dstrec_y, double dstrec_width, double dstrec_height, double origin_x, double origin_y, double rotation, int64_t tint) {
+  DrawTextureNPatch(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), fai_rl_n_patch_info(n_patch_info_source_x, n_patch_info_source_y, n_patch_info_source_width, n_patch_info_source_height, n_patch_info_left, n_patch_info_top, n_patch_info_right, n_patch_info_bottom, n_patch_info_layout), fai_rl_rectangle(dstrec_x, dstrec_y, dstrec_width, dstrec_height), fai_rl_vector2(origin_x, origin_y), (float)rotation, fai_rl_color(tint));
+}
+
+FAI_RL_EXPORT int64_t fai_rl_get_pixel_data_size(int64_t width, int64_t height, int64_t format) { return (int64_t)GetPixelDataSize((int)width, (int)height, (PixelFormat)format); }
+
+FAI_RL_EXPORT void fai_rl_take_screenshot(const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  TakeScreenshot(t.text ? t.text : "");
+  fai_rl_text_free(&t);
 }
 
 // --- text ---------------------------------------------------------------

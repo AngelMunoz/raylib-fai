@@ -3,7 +3,7 @@ module PlanTests
 import errorhandling.Results as Results
 
 // The records and the plan against the vendored header: the eight mapped
-// structs with their leaves, the 70 bindings of the committed inputs, every
+// structs with their leaves, the 93 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, and every problem
 // the plan reports. The test worker runs from the repository root.
 // The vendored header's text, read from the repository root.
@@ -61,7 +61,7 @@ let expectedRecords = [
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
 ]
 
-// The committed inputs' 70 bindings, in allowlist order.
+// The committed inputs' 93 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
@@ -133,7 +133,30 @@ let expectedBindings = [
   "UnloadImage[textures] image:Image -> Unit",
   "LoadTextureFromImage[textures] image:Image -> Texture",
   "GenTextureMipmaps[textures] &texture:Texture -> Texture",
-  "UnloadTexture[textures] texture:Texture -> Unit"
+  "UnloadTexture[textures] texture:Texture -> Unit",
+  "LoadImage[textures] file_name:String -> Image",
+  "LoadImageRaw[textures] file_name:String width:Int height:Int format:PixelFormat header_size:Int -> Image",
+  "LoadImageFromTexture[textures] texture:Texture -> Image",
+  "LoadImageFromScreen[textures] -> Image",
+  "ExportImage[textures] image:Image file_name:String -> Bool",
+  "ExportImageAsCode[textures] image:Image file_name:String -> Bool",
+  "GetClipboardImage[textures] -> Image",
+  "LoadTexture[textures] file_name:String -> Texture",
+  "LoadRenderTexture[textures] width:Int height:Int -> RenderTexture",
+  "LoadRenderTextureEx[textures] width:Int height:Int format:PixelFormat -> RenderTexture",
+  "IsTextureValid[textures] texture:Texture -> Bool",
+  "IsRenderTextureValid[textures] target:RenderTexture -> Bool",
+  "UnloadRenderTexture[textures] target:RenderTexture -> Unit",
+  "SetTextureFilter[textures] texture:Texture filter:TextureFilter -> Unit",
+  "SetTextureWrap[textures] texture:Texture wrap:TextureWrap -> Unit",
+  "DrawTexture[textures] texture:Texture pos_x:Int pos_y:Int tint:Color -> Unit",
+  "DrawTextureV[textures] texture:Texture position:Vector2 tint:Color -> Unit",
+  "DrawTextureEx[textures] texture:Texture position:Vector2 rotation:Float scale:Float tint:Color -> Unit",
+  "DrawTextureRec[textures] texture:Texture rec:Rectangle position:Vector2 tint:Color -> Unit",
+  "DrawTexturePro[textures] texture:Texture srcrec:Rectangle dstrec:Rectangle origin:Vector2 rotation:Float tint:Color -> Unit",
+  "DrawTextureNPatch[textures] texture:Texture n_patch_info:NPatchInfo dstrec:Rectangle origin:Vector2 rotation:Float tint:Color -> Unit",
+  "GetPixelDataSize[textures] width:Int height:Int format:PixelFormat -> Int",
+  "TakeScreenshot[textures] file_name:String -> Unit"
 ]
 
 // The committed allowlist, parsed; its problems joined into one text.
@@ -582,7 +605,7 @@ tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
   Test.test "records gives the eight mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 70 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 93 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,
