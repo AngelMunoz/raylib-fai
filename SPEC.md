@@ -224,7 +224,12 @@ registry.** raylib's `Texture`, `Image`, `Font`, `RenderTexture`, `Shader` and
 each as a record with raylib's fields; a pointer field (`Image.data`,
 `Font.recs`, `Font.glyphs`, `Shader.locs`) is an `Int` holding the address.
 The shim reassembles the C struct from the fields at each call. Unloading stays
-explicit (`unloadTexture`); Fai has no finalizers.
+explicit (`unloadTexture`); Fai has no finalizers. Verified on 2026-12-11 on
+both run paths with a scratch shim against `raylib.lib`: an `Image` returned by
+`GenImageColor` crossed as a record whose `data` held the heap address, that
+record went back into `IsImageValid`, `ExportImage` and `UnloadImage`, and
+`LoadImage` on the exported file did the same. A 63-bit `Int`, a `String` result
+and a `Float` result arrived intact.
 
 **Struct results.** Fai can return one scalar from a foreign. A shim function
 that returns a struct stores it in a static slot for that struct type, returns
@@ -455,15 +460,22 @@ Each of these cost a debugging round; all are verified.
   file makes the suite `Test.Suite Test.Context { FileSystem }`, and a test
   worker's working directory is the directory given to `fai test`, so a test
   that reads a repository file runs from the repository root.
-- **The formatter never wraps a line.** It sorts record fields, puts one
-  constructor or match arm per line, and joins a short pipeline onto one line.
-  Generated code is written in that shape, so `fai fmt --check` holds.
+- **The formatter wraps two things and nothing else.** It sorts record fields
+  and puts one constructor, match arm or list element per line when the line
+  would pass 100 columns. Beyond that: a `let` line over 100 columns puts its
+  right-hand side on the next line, two more spaces in; a record literal over
+  100 columns puts one field per line; a signature, a `foreign`, an instance
+  member or an `example` is never wrapped. Contracts sit directly under their
+  binding with no blank line, and a `//` block directly above a `///` doc
+  comment stays glued to it. The generator writes that shape (9.3), so
+  `fai fmt --check` holds after a regeneration.
 - Run `fai fmt` after edits; the formatter owns the layout.
 - **Verify with the compiler, not by reading.** `fai query api <Module>` lists a
   project or dependency module with signatures and contracts;
   `fai query type <Module.function>` gives one signature, for the standard
   library too; `query refs` and `query callers` find the uses of a symbol;
-  `fai check --message-format=json` reports with codes and spans.
+  `fai check --message-format=json` reports with codes and spans. The `E:\fai`
+  checkout can be newer than the installed `fai 0.1.0`: trust the query.
 
 ## 8. Scope and priorities
 
@@ -536,7 +548,7 @@ script gates on that last line.
 | `header` | what the parser found: counts, and the bound enumerations and structs |
 | `gen` | rewrites every generated file and region |
 | `gen --check` | writes nothing; fails if any generated file or region differs |
-| `fetch`, `build`, `exe` | the native build steps (phase P7) |
+| `fetch`, `build`, `exe` | the native build steps (phase P7). `fetch` downloads with `curl` through the process capability, because the HTTPS client of `fai 0.1.0` fails to connect on Windows |
 
 ### 9.1 Inputs
 
@@ -583,6 +595,7 @@ misspelled one is an error.
 | `src/<Enum>.fai` | one module per bound enumeration (9.3): the union, `toInt`, `fromInt`, an `example` per member and a `forall` round trip |
 | `src/Config.fai` | the `ConfigFlags` set: opaque `Flags`, one value per flag, `none`, `combine`, `all`, `contains`, `toInt` |
 | `src/<Area>.fai` | per area with functions: the private `foreign` declarations and the `internal` wrappers |
+| `src/Slots.fai` | per mapped struct that some function returns or rewrites: the private `foreign` getters, and one `internal` function that reads every field at once |
 | `shim/raylib_fai_shim_gen.c` | result slots and getters, struct builders, one export per function |
 | `src/Raylib.fai` | interface and instance members, and `version`, between `// <generated: …>` marker comments |
 | `src/Color.fai` | the named colors between marker comments |
@@ -595,9 +608,9 @@ after a regeneration; the emitter writes the shape it keeps. The hand-written
 ### 9.3 Rules
 
 **Names.** A C identifier splits into words at these boundaries: a word starts
-at the first character, after a lower-case letter or a digit, and at an
-upper-case letter that is followed by a lower-case one. `DrawTextureNPatch`
-splits as `Draw`, `Texture`, `N`, `Patch`.
+at the first character, before an upper-case letter that follows a lower-case
+letter or a digit, and before an upper-case letter that is followed by a
+lower-case one. `DrawTextureNPatch` splits as `Draw`, `Texture`, `N`, `Patch`.
 
 - The shim name is the function's words in lower case joined by `_`, after
   `fai_rl_`: `GetFPS` → `fai_rl_get_fps`, `DrawTextureNPatch` →
@@ -606,7 +619,8 @@ splits as `Draw`, `Texture`, `N`, `Patch`.
   `GetFPS` → `getFps`, `OpenURL` → `openUrl`, `GetTouchPointId` →
   `getTouchPointId`, `DrawTextureNPatch` → `drawTextureNPatch`.
 - A raw foreign is the Fai name with `Raw`. A parameter keeps its raylib name.
-- A C parameter is the raylib name in snake case; a string adds `<name>_len`.
+- A C parameter is the raylib name in snake case. A `Color` parameter is named
+  `rgba`. A string's length parameter is `<name>_len`.
 
 **Enumerations.** The tool carries this table and generates a module for each
 row; an enumeration outside it is reported as unbound.
@@ -640,6 +654,41 @@ member keeps its full name instead: `LOG_NONE` → `LogType.LogNone`.
 
 A flag value is the member name without the prefix, in lower camel case:
 `FLAG_WINDOW_RESIZABLE` → `windowResizable`, `FLAG_MSAA_4X_HINT` → `msaa4xHint`.
+
+**Generated modules.** A generated file starts with its `module` line, a blank
+line, and two comment lines glued to the first doc comment below them:
+
+```fai
+module BlendMode
+
+// Generated by rltool from raylib.h 6.2 (BlendMode). Do not edit.
+// Regenerate with: fai run -p rltool -- gen
+/// raylib's `BlendMode` enumeration.
+public type BlendMode =
+  | Alpha
+```
+
+A union module holds, in this order: the union; `toInt : BlendMode -> Int`
+with `example: toInt <Constructor> = <value>` under it for every member; and
+`fromInt : Int -> Option BlendMode`, whose match lists each value once (the
+first member wins when two share one), followed by `example: fromInt (-1) = None`
+and `forall mode: fromInt (toInt mode) = Some mode`. The parameter of both
+functions is the module name in lower camel case.
+
+A flags module holds: `public opaque type Flags = | Flags Int`; `none`; one
+value per flag in header order, each with a doc comment naming the raylib
+member; then, for each flag in the same order, `example: toInt <flag> = <value>`
+with the value as eight hexadecimal digits; then `combine`, `all`, `contains`
+and `toInt`:
+
+```fai
+let combine a b = Flags (Int.or (toInt a) (toInt b))
+let all flags = List.foldl combine none flags
+let contains flags flag = Int.and (toInt flags) (toInt flag) = toInt flag
+```
+
+and under `toInt` the laws `forall a b: toInt (combine a b) = Int.or (toInt a) (toInt b)`
+and `forall f: contains (combine f f) f = true`.
 
 **Mapped structs.** The tool carries this table; a signature naming any other
 struct is an error.
@@ -724,9 +773,10 @@ Nothing is written unless the whole plan is clean.
 ### 9.4 Acceptance
 
 1. With the 14 existing functions in the allowlist, the generated C matches
-   the hand-written shim: 13 bodies character for character, and
-   `fai_rl_set_trace_log_level` differing only by casting to `TraceLogLevel`
-   instead of `int`.
+   the hand-written shim: 12 bodies character for character;
+   `fai_rl_draw_text` differing only in two parameter names (`text_len` for
+   `len`, `font_size` for `size`); and `fai_rl_set_trace_log_level` only by
+   casting to `TraceLogLevel` instead of `int`.
 2. Every shape is proven by one function through both run paths before it is
    used in bulk: a narrow return (`getFps`), a `float` (`getFrameTime`), a
    string result (`getGamepadName`), a struct parameter (`beginMode2D`), a
@@ -835,9 +885,13 @@ commit.
 - **Splitting the interface.** Whether a second interface (audio, 3D) can have
   methods whose effect is `Graphics` is unverified. If not, everything stays in
   `Graphics`.
-- **Pointer fields as `Int`.** Section 6.4 is a decision until phase P6(d)
-  proves `loadImage`, `isImageValid` and `unloadImage` through both run paths.
-  If it fails, a pointer stays in the shim behind a small handle instead.
+- **Pointer fields as `Int`** are verified on both run paths (6.4). The
+  generator's own output repeats the proof in phase P6(d).
+- **HTTPS in Fai 0.1.0 does not connect on Windows.** `fai-runtime`'s
+  `finish_connect` takes a finished `peer_addr` for a finished handshake, and
+  the call fails with socket error 10057; the `fanvm` application works around
+  it with `curl`. `fetch` downloads the same way until a compiler release
+  fixes it.
 - **No exit code.** A Fai program cannot set one, so a tool and an example
   report failure in their last output line and a script checks that line.
 - **Performance.** The per-call cost of the foreign path is not measured beyond
