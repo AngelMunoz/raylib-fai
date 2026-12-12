@@ -473,12 +473,12 @@ Each of these cost a debugging round; all are verified.
   file makes the suite `Test.Suite Test.Context { FileSystem }`, and a test
   worker's working directory is the directory given to `fai test`, so a test
   that reads a repository file runs from the repository root.
-- **A fake `Host` lives in `src`, never in a test module.** A `Host`-typed
-  binding defined in a test file and used by more than one test (or twice in
-  one) crashes `fai test` with `Fixpoint iteration doesn't support accumulated
-  values`, and `fai check` does not type-check test modules, so nothing else is
-  reported. The same binding in a `src` module (rltool's `FakeHost`) is used
-  freely by tests.
+- **When `fai test` panics with `Fixpoint iteration doesn't support
+  accumulated values`, a test module does not compile.** `fai check` reports a
+  test module's parse errors but does not type-check it. Two causes are known:
+  a `Host`-typed binding defined in a test file and used by more than one test
+  (or twice in one), and a parse error in a test body. A fake `Host` therefore
+  lives in `src` (rltool's `FakeHost`), where tests use it freely.
 - **The formatter wraps two things and nothing else.** It sorts record fields
   and puts one constructor, match arm or list element per line when the line
   would pass 100 columns. Beyond that: a `let` line over 100 columns puts its
