@@ -1586,7 +1586,8 @@ with = { path = "../raylib-fai" }
   checked and pinned, and their builds await the owner (6.7).
 - Before the first release: choose a license for the shim and Fai sources
   (raylib itself is zlib-licensed), add `changelog.md`, and tag `v0.1.0`.
-  `changelog.md` is there. The license and the tag are left to the owner.
+  `changelog.md` is there. The license and the tag are left to the owner; the
+  README's "License" section says that no license is chosen yet.
 
 ## 12. Work breakdown
 

@@ -202,6 +202,13 @@ line, `ok` or `failed`.
 | `native/` | fetched and built artifacts; not committed |
 | `SPEC.md` | the implementation specification |
 
+## License
+
+`third-party/raylib/` holds raylib 6.2's header under the zlib License, with
+its license file beside it (`third-party/raylib/LICENSE`). The license of this
+package's own sources, the generated binding and the C shim is not chosen yet:
+until a `LICENSE` file is added here, none is granted for them.
+
 ## Using it from another package
 
 This repository is a Fai package. Depend on it by Git URL and tag, then build a
