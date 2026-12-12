@@ -48,6 +48,8 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `tests/RecordSpec.fai` | ten named cases: construction, nesting, and each validity condition |
 | `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (22), `c` (10), `fai` (10), `native` (19), `build` (16) and `fetch` (18) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
+| `changelog.md` | one `Unreleased` section: everything below is the first release, not tagged yet |
+| `.github/workflows/ci.yml` | on every push to `main` and on every pull request: format, check and generate (required), then fetch, build and test on Linux, Windows and macOS (experimental lanes) (section 10) |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
@@ -1531,6 +1533,19 @@ errors, `FAI6010: could not load native library raylib_fai_shim.dll`
 `rltool fetch` and `rltool build`: they need no display, and the examples are
 run by hand.
 
+`.github/workflows/ci.yml` has two jobs, and every command in it takes
+`--locked`. `generate`, the required one, runs on `ubuntu-latest` the steps
+that need no native artifact: format, both checks and `gen --check`. `native`
+runs `fetch`, `build` and `fai test` on a matrix of `ubuntu-latest`,
+`windows-latest` and `macos-latest`; each lane is experimental
+(`continue-on-error`) until it has passed once, because none ran from the
+reference machine. Its Linux lane installs `libx11-dev` and
+`libgl1-mesa-dev`, which the shim links there. The installer lines follow the
+convention of the owner's own `fai-projects` workflow. A Fai program cannot
+set an exit code, so the workflow reads `rltool`'s last line. The same
+commands, with `--locked`, were run by hand on a fresh clone (2.1); the
+workflow itself has not run on a hosted runner.
+
 Known limits to respect:
 
 - A supervised run is killed at `FAI_RUN_TIMEOUT_MS`, 300 s by default
@@ -1571,6 +1586,7 @@ with = { path = "../raylib-fai" }
   checked and pinned, and their builds await the owner (6.7).
 - Before the first release: choose a license for the shim and Fai sources
   (raylib itself is zlib-licensed), add `changelog.md`, and tag `v0.1.0`.
+  `changelog.md` is there. The license and the tag are left to the owner.
 
 ## 12. Work breakdown
 
@@ -1593,7 +1609,7 @@ which phases took each task.
 | P9 | **Color math** in Fai, done: thirteen functions in `src/Color.fai` (7.3) with 38 `example`s that hold raylib's values and 32 `forall`s, fifteen named cases in `tests/ColorSpec.fai`, and ten checks and two swatches in the gallery. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law: `gallery: 89 passed, 0 failed` on both run paths, and the port compared with raylib's own functions on 55,018 calls. | T4 |
 | P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in seven steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`): done, with goldens for both and no binding using them until step 4. (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions: done, with 32 checks in the gallery. (5) An image a function rewrites is copied first, so the `Image *` functions stay pure and the image given keeps its data (6.4): done, with a golden for the export and its file and a rehearsal through the real shim; no binding uses it until step 6. (6) The 66 image functions: done, with 75 checks in the gallery, most reading a pixel back through `getImageColor`; one base image is given to every function that changes an image, read again after the last call and unloaded last. (7) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons, in two commits: the generator's `variant` directive is done, with a named case in each of the `plan`, `c` and `fai` suites (a plan per size, the export and the wrapper as goldens) and a dry run of all the intended directives through the real shim; then the bindings: thirteen functions as 69 methods, rehearsed through the real shim before they were applied, with 31 checks in the gallery (6 polygons that hold the origin and not a point at twice their radius, one pentagon whose notch is outside, 19 first pixels of the strips, fans and triangle strips drawn into an image, 4 that tell one triangle from the whole square, and the image drawn on unchanged). | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. Done: six blocks, one per target of `fai 0.1.0`; six pins, each computed from the download and equal to the release's digest; `QuartzCore` on the macOS line, which raylib's own link line names; the run-time hint of `exe` per system; and a named case that ties the manifest to the tool. The packages were checked from the reference machine (digest, layout, header). | Written and reviewed; 826 tests. Each build is verified by the owner on that system, because none can run here. | T6, T7 |
-| P12 | **Release hygiene.** License, `changelog.md`, CI for steps 1 to 4 of section 10, `README.md`. | CI is green on a fresh checkout. The tag `v0.1.0` is left to the owner. | T10 |
+| P12 | **Release hygiene.** `changelog.md`, CI for steps 1 to 4 of section 10 and `README.md`, done; on the way, a rehearsal of a fresh clone found that `fai test` loads the shim and that `fetch` could not make `native/<target>` (both fixed and recorded in 6.7 and section 10). Left to the owner: the license of the shim and the Fai sources, and the tag `v0.1.0`. | CI is green on a fresh checkout: the workflow's commands were run by hand on a fresh clone, with `--locked`; the workflow itself has not run on a hosted runner, and its native lanes start experimental. | T10 |
 | P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each. | T8, T9 |
 
 A phase is implemented by one subagent from a brief that names its files, its
@@ -1631,6 +1647,11 @@ commit.
   differs per platform, in a build with `SUPPORT_RPRAND_GENERATOR` off. The
   gallery checks each against a second draw from the same seed, never against
   a value.
+- **The workflow has not run on a hosted runner.** Its commands were run by
+  hand on a fresh clone of the reference machine, with `--locked`. The
+  installer lines, the Linux packages (`libx11-dev`, `libgl1-mesa-dev`) and
+  the three native lanes are unverified until the first push; each lane is
+  `continue-on-error` until it has passed once.
 - **An array crosses a size at a time, never as a list.** A function that
   takes a pointer array has one method per size (9.3): the thirteen bound
   functions are 69 methods, a list of points cannot be given to one, and a

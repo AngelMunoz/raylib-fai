@@ -194,6 +194,8 @@ line, `ok` or `failed`.
 | `shim/raylib_fai_shim.h` | the hand-written half of the C shim: the export macro and the string and color helpers |
 | `shim/raylib_fai_shim_gen.c` | the generated half: one export per binding, the struct builders, the copy of a rewritten image and the result slots |
 | `tools/` | `allowlist.txt` and `overrides.txt` |
+| `changelog.md` | what changed; everything in it is the first release, not tagged yet |
+| `.github/workflows/ci.yml` | on every push: format, check and generate (required), then fetch, build and test on Linux, Windows and macOS, each lane experimental until it has passed once |
 | `tools/rltool/` | the generator and the three native commands, a Fai workspace member |
 | `examples/` | package executables (declared in `fai.toml`): `hello-world`, `proofs` and the `gallery` that calls every bound function it can; `resources/` holds the example font, Anonymous Pro Bold, under the SIL Open Font License kept beside it, and a two-frame GIF the image checks load |
 | `tests/` | named test suites for the pure Fai side |

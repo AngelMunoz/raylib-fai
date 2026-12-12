@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# SPEC.md, section 10, on a fresh checkout. The first job needs no native
+# artifact and is required. The second builds the shim on each target of
+# fai 0.1.0 and runs the tests, which load it: no example runs here, because
+# no runner has a display. Only Windows on ARM64 was verified when this was
+# written, and no runner is that machine, so every native lane starts as
+# experimental: it reports its result without failing the run. Set
+# `experimental` to false for a lane once it has passed once.
+jobs:
+  generate:
+    name: Format, check and generate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install the Fai toolchain
+        shell: bash
+        run: |
+          FAI_VERSION=$(awk -F'"' '/^fai-version *= *"/ { sub(/^\^/, "", $2); print $2; exit }' fai.toml)
+          if [ -z "$FAI_VERSION" ]; then
+            echo "Could not determine the Fai toolchain version from fai.toml"
+            exit 1
+          fi
+          curl -fsSL "https://github.com/Krzysztof-Cieslak/fai/releases/download/v${FAI_VERSION}/install.sh" -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version "${FAI_VERSION}" --home "$HOME/.fai" --no-modify-path
+          echo "$HOME/.fai/bin" >> "$GITHUB_PATH"
+
+      - name: Check formatting
+        run: fai fmt --check -C . --locked --no-daemon
+
+      - name: Check the binding and the tool
+        run: |
+          fai check -C . --locked --no-daemon
+          fai check -C tools/rltool --locked --no-daemon
+
+      # A Fai program cannot set an exit code: rltool ends with `ok` or `failed`.
+      - name: The generated files are up to date
+        shell: bash
+        run: |
+          out=$(fai run -C . -p rltool --locked --no-daemon -- gen --check)
+          echo "$out"
+          printf '%s\n' "$out" | tail -n 1 | grep -qx 'ok'
+
+  native:
+    name: Fetch, build and test on ${{ matrix.name }}
+    needs: generate
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+            experimental: true
+          - name: Windows
+            os: windows-latest
+            experimental: true
+          - name: macOS
+            os: macos-latest
+            experimental: true
+    steps:
+      - uses: actions/checkout@v6
+
+      # The shim links raylib's static library, which needs X11 and OpenGL.
+      - name: The link libraries of the shim
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libgl1-mesa-dev
+
+      - name: Install the Fai toolchain on Linux and macOS
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          FAI_VERSION=$(awk -F'"' '/^fai-version *= *"/ { sub(/^\^/, "", $2); print $2; exit }' fai.toml)
+          curl -fsSL "https://github.com/Krzysztof-Cieslak/fai/releases/download/v${FAI_VERSION}/install.sh" -o "$RUNNER_TEMP/install.sh"
+          sh "$RUNNER_TEMP/install.sh" --version "${FAI_VERSION}" --home "$HOME/.fai" --no-modify-path
+          echo "$HOME/.fai/bin" >> "$GITHUB_PATH"
+
+      - name: Install the Fai toolchain on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path fai.toml -Pattern '^fai-version *= *"([\^0-9.]+)"').Matches[0].Groups[1].Value.TrimStart('^')
+          Invoke-WebRequest "https://github.com/Krzysztof-Cieslak/fai/releases/download/v$version/install.ps1" -OutFile "$env:RUNNER_TEMP/install.ps1"
+          & "$env:RUNNER_TEMP/install.ps1" -Version "$version" -HomeDirectory "$env:USERPROFILE\.fai" -NoModifyPath
+          Add-Content $env:GITHUB_PATH "$env:USERPROFILE\.fai\bin"
+
+      # Each command ends with `ok` or `failed`, since a Fai program cannot
+      # set an exit code.
+      - name: Install raylib and build the shim
+        shell: bash
+        run: |
+          for command in fetch build; do
+            out=$(fai run -C . -p rltool --locked --no-daemon -- "$command")
+            echo "$out"
+            printf '%s\n' "$out" | tail -n 1 | grep -qx 'ok'
+          done
+
+      - name: Test
+        run: fai test -C . --locked --no-daemon
