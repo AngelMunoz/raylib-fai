@@ -1,0 +1,8 @@
+module Vector2
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Vector2`: two components, an `x` and a `y`.
+public type Vector2 = { x : Float, y : Float }
+example: { x = 1.5, y = 2.0 }.y = 2.0
+example: { x = 1.5, y = 2.0 }.x = 1.5

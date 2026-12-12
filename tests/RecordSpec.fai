@@ -1,0 +1,210 @@
+module RecordSpec
+
+// The hand-written records: literals build, fields read back through the
+// nesting, and each resource validity check fails on each of its fields.
+let case001 _ =
+  let v = { x = 1.5, y = 2.0 }
+  let r = { height = 3.0, width = 4.0, x = 1.0, y = 2.0 }
+  Expect.all [
+    Expect.isTrue "{ x = 1.5, y = 2.0 }.x = 1.5" (v.x = 1.5),
+    Expect.isTrue "{ x = 1.5, y = 2.0 }.y = 2.0" (v.y = 2.0),
+    Expect.isTrue "{ x = 1.0, y = 2.0, width = 4.0, height = 3.0 }.width = 4.0" (r.width = 4.0),
+    Expect.isTrue "{ x = 1.0, y = 2.0, width = 4.0, height = 3.0 }.height = 3.0" (r.height = 3.0)
+  ]
+
+let case002 _ =
+  let camera = {
+    offset = { x = 0.5, y = 1.0 },
+    rotation = 45.0,
+    target = { x = 10.0, y = 20.0 },
+    zoom = 2.0
+  }
+  Expect.all [
+    Expect.isTrue "camera.offset.x = 0.5" (camera.offset.x = 0.5),
+    Expect.isTrue "camera.target.y = 20.0" (camera.target.y = 20.0),
+    Expect.isTrue "camera.rotation = 45.0" (camera.rotation = 45.0),
+    Expect.isTrue "camera.zoom = 2.0" (camera.zoom = 2.0)
+  ]
+
+let case003 _ =
+  let npatch = {
+    bottom = 2,
+    layout = 0,
+    left = 1,
+    right = 2,
+    source = { height = 3.0, width = 4.0, x = 1.0, y = 2.0 },
+    top = 1
+  }
+  Expect.all [
+    Expect.isTrue "npatch.source.width = 4.0" (npatch.source.width = 4.0),
+    Expect.isTrue "npatch.right = 2" (npatch.right = 2)
+  ]
+
+let case004 _ =
+  let target = {
+    depth = { format = 1, height = 8, id = 3, mipmaps = 1, width = 8 },
+    id = 2,
+    texture = { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }
+  }
+  Expect.all [
+    Expect.isTrue "target.texture.id = 1" (target.texture.id = 1),
+    Expect.isTrue "target.depth.width = 8" (target.depth.width = 8)
+  ]
+
+let case005 _ =
+  let font = {
+    baseSize = 10,
+    glyphCount = 95,
+    glyphPadding = 1,
+    glyphs = 1,
+    recs = 1,
+    texture = { format = 7, height = 64, id = 2, mipmaps = 1, width = 512 }
+  }
+  Expect.all [
+    Expect.isTrue "font.texture.id = 2" (font.texture.id = 2),
+    Expect.isTrue "font.baseSize = 10" (font.baseSize = 10)
+  ]
+
+let case006 _ =
+  let texture = { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }
+  let image = { data = 1, format = 7, height = 4, mipmaps = 1, width = 3 }
+  let target = {
+    depth = { format = 1, height = 8, id = 3, mipmaps = 1, width = 8 },
+    id = 2,
+    texture = { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }
+  }
+  let font = {
+    baseSize = 10,
+    glyphCount = 95,
+    glyphPadding = 1,
+    glyphs = 1,
+    recs = 1,
+    texture = { format = 7, height = 64, id = 2, mipmaps = 1, width = 512 }
+  }
+  Expect.all [
+    Expect.isTrue "Texture.isValid texture = true" (Texture.isValid texture = true),
+    Expect.isTrue "Image.isValid image = true" (Image.isValid image = true),
+    Expect.isTrue "RenderTexture.isValid target = true" (RenderTexture.isValid target = true),
+    Expect.isTrue "Font.isValid font = true" (Font.isValid font = true)
+  ]
+
+let case007 _ =
+  let texture = { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }
+  let image = { data = 1, format = 7, height = 4, mipmaps = 1, width = 3 }
+  let target = {
+    depth = { format = 1, height = 8, id = 3, mipmaps = 1, width = 8 },
+    id = 2,
+    texture = { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }
+  }
+  let font = {
+    baseSize = 10,
+    glyphCount = 95,
+    glyphPadding = 1,
+    glyphs = 1,
+    recs = 1,
+    texture = { format = 7, height = 64, id = 2, mipmaps = 1, width = 512 }
+  }
+  Expect.all [
+    Expect.isTrue "Texture.isValid { texture with id = 0 } = false" (Texture.isValid { texture with
+      id = 0
+    } = false),
+    Expect.isTrue "Texture.isValid { texture with width = 0 } = false" (Texture.isValid { texture with
+      width = 0
+    } = false),
+    Expect.isTrue "Texture.isValid { texture with height = 0 } = false" (Texture.isValid { texture with
+      height = 0
+    } = false),
+    Expect.isTrue "Texture.isValid { texture with format = 0 } = false" (Texture.isValid { texture with
+      format = 0
+    } = false),
+    Expect.isTrue "Texture.isValid { texture with mipmaps = 0 } = false" (Texture.isValid { texture with
+      mipmaps = 0
+    } = false),
+    Expect.isTrue "Image.isValid { image with data = 0 } = false" (Image.isValid { image with
+      data = 0
+    } = false),
+    Expect.isTrue "Image.isValid { image with width = 0 } = false" (Image.isValid { image with
+      width = 0
+    } = false),
+    Expect.isTrue "Image.isValid { image with height = 0 } = false" (Image.isValid { image with
+      height = 0
+    } = false),
+    Expect.isTrue "Image.isValid { image with format = 0 } = false" (Image.isValid { image with
+      format = 0
+    } = false),
+    Expect.isTrue "Image.isValid { image with mipmaps = 0 } = false" (Image.isValid { image with
+      mipmaps = 0
+    } = false),
+    Expect.isTrue "RenderTexture.isValid { target with id = 0 } = false" (RenderTexture.isValid { target with
+      id = 0
+    } = false),
+    Expect.isTrue "RenderTexture.isValid { target with texture = Texture.invalid } = false" (RenderTexture.isValid { target with
+      texture = Texture.invalid
+    } = false),
+    Expect.isTrue "RenderTexture.isValid { target with depth = Texture.invalid } = false" (RenderTexture.isValid { target with
+      depth = Texture.invalid
+    } = false),
+    Expect.isTrue "Font.isValid { font with baseSize = 0 } = false" (Font.isValid { font with
+      baseSize = 0
+    } = false),
+    Expect.isTrue "Font.isValid { font with glyphCount = 0 } = false" (Font.isValid { font with
+      glyphCount = 0
+    } = false),
+    Expect.isTrue "Font.isValid { font with recs = 0 } = false" (Font.isValid { font with
+      recs = 0
+    } = false),
+    Expect.isTrue "Font.isValid { font with glyphs = 0 } = false" (Font.isValid { font with
+      glyphs = 0
+    } = false)
+  ]
+
+let case008 _ = Expect.all [
+  Expect.isTrue "Texture.invalid = { id = 0, width = 0, height = 0, mipmaps = 0, format = 0 }" (Texture.invalid = {
+    format = 0,
+    height = 0,
+    id = 0,
+    mipmaps = 0,
+    width = 0
+  }),
+  Expect.isTrue "Image.invalid = { data = 0, width = 0, height = 0, mipmaps = 0, format = 0 }" (Image.invalid = {
+    data = 0,
+    format = 0,
+    height = 0,
+    mipmaps = 0,
+    width = 0
+  }),
+  Expect.isTrue "RenderTexture.invalid = { id = 0, texture = Texture.invalid, depth = Texture.invalid }" (RenderTexture.invalid = {
+    depth = Texture.invalid,
+    id = 0,
+    texture = Texture.invalid
+  }),
+  Expect.isTrue "Font.invalid = { baseSize = 0, glyphCount = 0, glyphPadding = 0, texture = Texture.invalid, recs = 0, glyphs = 0 }" (Font.invalid = {
+    baseSize = 0,
+    glyphCount = 0,
+    glyphPadding = 0,
+    glyphs = 0,
+    recs = 0,
+    texture = Texture.invalid
+  })
+]
+
+let case009 _ =
+  let badTexture = { format = 7, height = 4, id = 1, mipmaps = 1, width = -1 }
+  let badImage = { data = 1, format = 7, height = -1, mipmaps = 1, width = 3 }
+  Expect.all [
+    Expect.isTrue "Texture.isValid { id = 1, width = -1, ... } = false" (Texture.isValid badTexture = false),
+    Expect.isTrue "Image.isValid { data = 1, height = -1, ... } = false" (Image.isValid badImage = false)
+  ]
+
+tests : Test.Suite Test.Context { }
+let tests = Test.describe "RecordSpec" [
+  Test.test "Vector2 and Rectangle literals build and their fields read back" case001,
+  Test.test "Camera2d nests Vector2" case002,
+  Test.test "NPatchInfo nests Rectangle" case003,
+  Test.test "RenderTexture nests Texture" case004,
+  Test.test "Font nests Texture" case005,
+  Test.test "a valid record of each resource type is valid" case006,
+  Test.test "each validity check fails on each of its fields" case007,
+  Test.test "invalid is the zeroed record of each type" case008,
+  Test.test "a negative field fails too" case009
+]

@@ -1,0 +1,40 @@
+module RenderTexture
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `RenderTexture`, an fbo for texture rendering, with its color
+/// buffer attachment `texture` and depth buffer attachment `depth`.
+public type RenderTexture = { depth : Texture.Texture, id : Int, texture : Texture.Texture }
+example: {
+  depth = { format = 1, height = 8, id = 3, mipmaps = 1, width = 8 },
+  id = 2,
+  texture = { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }
+}.texture.id = 1
+example: {
+  depth = { format = 1, height = 8, id = 3, mipmaps = 1, width = 8 },
+  id = 2,
+  texture = { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }
+}.depth.id = 3
+
+// A render texture with every field valid, for the examples and laws below.
+let valid = {
+  depth = { format = 1, height = 1, id = 1, mipmaps = 1, width = 1 },
+  id = 1,
+  texture = { format = 1, height = 1, id = 1, mipmaps = 1, width = 1 }
+}
+
+/// Whether raylib considers `renderTexture` loaded: the three conditions of `IsRenderTextureValid`.
+public isValid : RenderTexture -> Bool
+let isValid renderTexture =
+  renderTexture.id > 0 && Texture.isValid renderTexture.texture && Texture.isValid renderTexture.depth
+example: isValid valid = true
+forall t: isValid { t with id = 0 } = false
+forall t: isValid { t with depth = Texture.invalid } = false
+forall t: isValid { t with texture = Texture.invalid } = false
+forall t: isValid { t with depth = valid.depth, id = 1, texture = valid.texture } = true
+
+/// A render texture with no framebuffer id and no attachments: what raylib returns when loading fails.
+public invalid : RenderTexture
+let invalid = { depth = Texture.invalid, id = 0, texture = Texture.invalid }
+example: isValid invalid = false
+example: invalid.texture.id = 0

@@ -1,0 +1,26 @@
+module Image
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Image`, pixel data stored in CPU memory (RAM); `data` is an `Int`
+/// holding the address of the first element.
+public type Image = { data : Int, format : Int, height : Int, mipmaps : Int, width : Int }
+example: { data = 1, format = 7, height = 4, mipmaps = 1, width = 3 }.width = 3
+example: { data = 1, format = 7, height = 4, mipmaps = 1, width = 3 }.format = 7
+
+/// Whether raylib considers `image` loaded: the five conditions of `IsImageValid`.
+public isValid : Image -> Bool
+let isValid image =
+  image.data > 0 && image.width > 0 && image.height > 0 && image.format > 0 && image.mipmaps > 0
+example: isValid { data = 1, format = 7, height = 4, mipmaps = 1, width = 3 } = true
+forall i: isValid { i with data = 0 } = false
+forall i: isValid { i with width = 0 } = false
+forall i: isValid { i with height = 0 } = false
+forall i: isValid { i with format = 0 } = false
+forall i: isValid { i with mipmaps = 0 } = false
+forall i: isValid { i with data = 1, format = 1, height = 1, mipmaps = 1, width = 1 } = true
+
+/// An image with no pixel data and no size: what raylib returns when loading fails.
+public invalid : Image
+let invalid = { data = 0, format = 0, height = 0, mipmaps = 0, width = 0 }
+example: isValid invalid = false

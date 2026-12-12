@@ -1,0 +1,69 @@
+module Font
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Font`, font texture and GlyphInfo array data; `recs` and `glyphs`
+/// are each an `Int` holding the address of the first element.
+public type Font = {
+  baseSize : Int,
+  glyphCount : Int,
+  glyphPadding : Int,
+  glyphs : Int,
+  recs : Int,
+  texture : Texture.Texture
+}
+example: {
+  baseSize = 10,
+  glyphCount = 95,
+  glyphPadding = 1,
+  glyphs = 1,
+  recs = 1,
+  texture = { format = 7, height = 64, id = 2, mipmaps = 1, width = 512 }
+}.texture.id = 2
+example: {
+  baseSize = 10,
+  glyphCount = 95,
+  glyphPadding = 1,
+  glyphs = 1,
+  recs = 1,
+  texture = { format = 7, height = 64, id = 2, mipmaps = 1, width = 512 }
+}.glyphCount = 95
+
+// A font with every field valid, for the examples and laws below.
+let valid = {
+  baseSize = 10,
+  glyphCount = 1,
+  glyphPadding = 1,
+  glyphs = 1,
+  recs = 1,
+  texture = { format = 1, height = 1, id = 1, mipmaps = 1, width = 1 }
+}
+
+/// Whether raylib considers `font` loaded: the four conditions of `IsFontValid`.
+public isValid : Font -> Bool
+let isValid font = font.baseSize > 0 && font.glyphCount > 0 && font.recs > 0 && font.glyphs > 0
+example: isValid valid = true
+forall f: isValid { f with baseSize = 0 } = false
+forall f: isValid { f with glyphCount = 0 } = false
+forall f: isValid { f with recs = 0 } = false
+forall f: isValid { f with glyphs = 0 } = false
+forall f: isValid { f with
+  baseSize = 1,
+  glyphCount = 1,
+  glyphPadding = 1,
+  glyphs = 1,
+  recs = 1
+} = true
+
+/// A font with no glyph data: what raylib returns when loading fails.
+public invalid : Font
+let invalid = {
+  baseSize = 0,
+  glyphCount = 0,
+  glyphPadding = 0,
+  glyphs = 0,
+  recs = 0,
+  texture = Texture.invalid
+}
+example: isValid invalid = false
+example: invalid.texture.id = 0

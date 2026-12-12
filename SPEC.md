@@ -33,18 +33,20 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `src/Color.fai` | opaque `Color`, `make`, `rgba`, and the 26 named colors of the header in the generated `named colors` region |
 | `src/Key.fai` and ten siblings | generated from the header: the enumeration unions `Key`, `MouseButton`, `GamepadButton`, `GamepadAxis`, `LogType`, `BlendMode`, `MouseCursor`, `PixelFormat`, `TextureFilter`, `TextureWrap` and `NPatchLayout`, each with `toInt` and `fromInt` |
 | `src/Config.fai` | generated: the `ConfigFlags` set as opaque `Flags` with `none`, one value per flag, `combine`, `all`, `contains` and `toInt` |
+| `src/Vector2.fai`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `Font` | hand-written records with the header's fields (7.3); `isValid` states raylib's check and `invalid` is the zeroed record on `Texture`, `Image`, `RenderTexture` and `Font` |
 | `tools/rltool` | the generator, in Fai: `Cli`, `Host`, `Commands` and `FakeHost` around the pure core (`Header` over `Model`, `Text` and `Naming`; `Tables`, `Emit`, `Files`, `Gen`). Commands: `help`, `version`, `header`, `gen`, `gen --check` |
 | `third-party/raylib/raylib.h` | the vendored 6.2 header the generator reads, with its zlib license |
 | `examples/HelloWorld.fai` | opens a window, draws 120 frames, closes; sets `LogType.Warning` and `Key.Escape` |
 | `tests/ColorSpec.fai` | three named cases |
 | `tests/GeneratedSpec.fai` | fourteen named cases, one per generated module and region |
+| `tests/RecordSpec.fai` | nine named cases: construction, nesting, and each validity condition |
 | `tools/` | `fetch-raylib.ps1`, `build-shim.ps1`, `build-exe.ps1`, `vsenv.ps1`, until P7 |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: the six named suites pass, and so does every `example` and
-  `forall` of the generated modules.
+  for the tool: the seven named suites pass, and so does every `example` and
+  `forall` of the generated and the record modules.
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
   reports a hand-made change as `error: drift: <path>`.
 - `fai run -C . --no-daemon --bin hello-world` draws the same 120 frames and
@@ -418,6 +420,10 @@ interface members are listed in the order of `compare` on the method name.
   - `Image.isValid`: the same with `data` in place of `id`
   - `RenderTexture.isValid`: `id > 0 && isValid texture && isValid depth`
   - `Font.isValid`: `baseSize > 0 && glyphCount > 0 && recs <> 0 && glyphs <> 0`
+    (raylib's check leaves the texture out)
+
+  The zeroed record of each resource type is its `invalid` value, what raylib
+  returns when a load fails; a wrapper never has to invent one.
 
 ### 7.4 The capability interface
 
@@ -498,6 +504,9 @@ Each of these cost a debugging round; all are verified.
   body starts with its comment glued to the first doc and ends with one empty
   line. It also merges comment blocks a blank line apart, so a hand-written
   comment above an opening marker joins the module comment above it.
+- **A sibling module's type keeps its module name in a type position.** A
+  record field is declared `texture : Texture.Texture`; the bare `Texture` is
+  `FAI3008: unknown type` there, while a value is read as `Texture.invalid`.
 - Run `fai fmt` after edits; the formatter owns the layout.
 - **Verify with the compiler, not by reading.** `fai query api <Module>` lists a
   project or dependency module with signatures and contracts;

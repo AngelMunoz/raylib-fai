@@ -1,0 +1,25 @@
+module Texture
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Texture`, tex data stored in GPU memory (VRAM).
+public type Texture = { format : Int, height : Int, id : Int, mipmaps : Int, width : Int }
+example: { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }.id = 1
+example: { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 }.mipmaps = 1
+
+/// Whether raylib considers `texture` loaded: the five conditions of `IsTextureValid`.
+public isValid : Texture -> Bool
+let isValid texture =
+  texture.id > 0 && texture.width > 0 && texture.height > 0 && texture.format > 0 && texture.mipmaps > 0
+example: isValid { format = 7, height = 4, id = 1, mipmaps = 1, width = 3 } = true
+forall t: isValid { t with id = 0 } = false
+forall t: isValid { t with width = 0 } = false
+forall t: isValid { t with height = 0 } = false
+forall t: isValid { t with format = 0 } = false
+forall t: isValid { t with mipmaps = 0 } = false
+forall t: isValid { t with format = 1, height = 1, id = 1, mipmaps = 1, width = 1 } = true
+
+/// A texture with no GPU id and no size: what raylib returns when loading fails.
+public invalid : Texture
+let invalid = { format = 0, height = 0, id = 0, mipmaps = 0, width = 0 }
+example: isValid invalid = false

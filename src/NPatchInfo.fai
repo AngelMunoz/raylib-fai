@@ -1,0 +1,31 @@
+module NPatchInfo
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `NPatchInfo`, n-patch layout info: a texture source `rectangle`,
+/// the `left`, `top`, `right` and `bottom` border offsets and the layout of the
+/// n-patch (3x3, 1x3 or 3x1).
+public type NPatchInfo = {
+  bottom : Int,
+  layout : Int,
+  left : Int,
+  right : Int,
+  source : Rectangle.Rectangle,
+  top : Int
+}
+example: {
+  bottom = 2,
+  layout = 0,
+  left = 1,
+  right = 2,
+  source = { height = 3.0, width = 4.0, x = 1.0, y = 2.0 },
+  top = 1
+}.source.width = 4.0
+example: {
+  bottom = 2,
+  layout = 0,
+  left = 1,
+  right = 2,
+  source = { height = 3.0, width = 4.0, x = 1.0, y = 2.0 },
+  top = 1
+}.right = 2

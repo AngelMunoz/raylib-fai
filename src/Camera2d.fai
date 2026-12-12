@@ -1,0 +1,25 @@
+module Camera2d
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Camera2D`, which defines position and orientation in 2d space: an
+/// `offset` in screen space, a `target` in world space mapped to that offset, a
+/// `rotation` in degrees pivoting around the target and a `zoom` scaling around it.
+public type Camera2d = {
+  offset : Vector2.Vector2,
+  rotation : Float,
+  target : Vector2.Vector2,
+  zoom : Float
+}
+example: {
+  offset = { x = 0.5, y = 0.5 },
+  rotation = 0.0,
+  target = { x = 1.0, y = 2.0 },
+  zoom = 1.0
+}.offset.x = 0.5
+example: {
+  offset = { x = 0.5, y = 0.5 },
+  rotation = 0.0,
+  target = { x = 1.0, y = 2.0 },
+  zoom = 1.0
+}.target.y = 2.0

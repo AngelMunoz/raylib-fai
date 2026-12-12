@@ -1,0 +1,8 @@
+module Rectangle
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Rectangle`: a top-left corner position `x`, `y` and a `width` and a `height`.
+public type Rectangle = { height : Float, width : Float, x : Float, y : Float }
+example: { height = 3.0, width = 4.0, x = 1.0, y = 2.0 }.x = 1.0
+example: { height = 3.0, width = 4.0, x = 1.0, y = 2.0 }.height = 3.0

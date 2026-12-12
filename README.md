@@ -56,6 +56,7 @@ line, `ok` or `failed`.
 | `src/Raylib.fai` | the `Graphics` capability interface and its native instance |
 | `src/Color.fai` | the `Color` type and its generated named colors |
 | `src/<Enum>.fai` | generated enumeration unions (`Key`, `LogType`, …) and the `Config` flag set |
+| `src/<Type>.fai` | the record types: `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `Font` |
 | `shim/raylib_fai_shim.c` | the C shim between Fai's marshalled ABI and raylib |
 | `tools/` | fetch raylib, build the shim, build an executable inside the MSVC environment |
 | `tools/rltool/` | the generator and tooling, a Fai workspace member |
