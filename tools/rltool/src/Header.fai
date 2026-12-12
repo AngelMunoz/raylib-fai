@@ -58,19 +58,21 @@ let walk lines acc =
   | [] -> acc
   | numbered :: rest ->
     let (n, line) = numbered
-    walk rest (step n (Text.stripComment (withoutCr line)) acc)
+    let raw = withoutCr line
+    walk rest (step n (Text.stripComment raw) (Text.comment raw) acc)
 
 // `line` without a trailing carriage return.
 withoutCr : String -> String
 let withoutCr line =
   if Text.endsWith "\r" line then String.take (String.length line - 1) line else line
 
-// One line, inside or outside a body.
-step : Int -> String -> Acc -> Acc
-let step n line acc =
+// One line, inside or outside a body: the line without its comment, and the
+// comment behind it.
+step : Int -> String -> String -> Acc -> Acc
+let step n line comment acc =
   match acc.body with
   | EnumBody _ -> enumLine n line acc
-  | NoBody -> topLevel n line acc
+  | NoBody -> topLevel n line comment acc
   | StructBody _ -> structLine n line acc
 
 // One line inside an enum body: blank, the closing `} Name;`, or a member.
@@ -132,8 +134,8 @@ let afterFields fields body =
   | other -> other
 
 // One line outside any body.
-topLevel : Int -> String -> Acc -> Acc
-let topLevel n line acc =
+topLevel : Int -> String -> String -> Acc -> Acc
+let topLevel n line comment acc =
   if Text.startsWith "#" line then
     hashLine line acc
   else if line = "typedef enum {" then
@@ -142,7 +144,7 @@ let topLevel n line acc =
     { acc with body = StructBody { fields = [], line = n } }
   else if Text.startsWith "typedef" line then
     typedefLine line acc
-  else if Text.startsWith "RLAPI " line then onDecl n (String.drop 6 line) acc else acc
+  else if Text.startsWith "RLAPI " line then onDecl n comment (String.drop 6 line) acc else acc
 
 // A `#` line: the version define, a color define, or anything else, skipped.
 hashLine : String -> Acc -> Acc
@@ -184,9 +186,9 @@ let withAlias line acc =
   | None -> acc
 
 // Record a declaration, or its error.
-onDecl : Int -> String -> Acc -> Acc
-let onDecl n text acc =
-  match parseDecl n text with
+onDecl : Int -> String -> String -> Acc -> Acc
+let onDecl n comment text acc =
+  match parseDecl n comment text with
   | Ok decl -> { acc with decls = decl :: acc.decls }
   | Err problem -> { acc with errors = problem :: acc.errors }
 
@@ -354,25 +356,28 @@ hasStar : List String -> Bool
 let hasStar words = not (List.isEmpty (List.filter (fun word -> String.contains word "*") words))
 
 // One `RLAPI` declaration line, without its `RLAPI ` prefix.
-parseDecl : Int -> String -> Result Model.Decl Model.ParseError
-let parseDecl n text =
-  Results.mapError (fun message -> { line = n, message = message }) (declOf (String.trim text))
+parseDecl : Int -> String -> String -> Result Model.Decl Model.ParseError
+let parseDecl n comment text =
+  Results.mapError (fun message -> {
+    line = n,
+    message = message
+  }) (declOf comment (String.trim text))
 
 // `<result type> <name>(<parameters>);`
-declOf : String -> Result Model.Decl String
-let declOf text =
+declOf : String -> String -> Result Model.Decl String
+let declOf comment text =
   match splitAt "(" text with
-  | Some pair -> declTail (firstOf pair) (secondOf pair)
+  | Some pair -> declTail comment (firstOf pair) (secondOf pair)
   | None -> Err ("a declaration needs '(': '" ++ text ++ "'")
 
 // The parameter list between `(` and `)`, and the `;` that must follow.
-declTail : String -> String -> Result Model.Decl String
-let declTail before after =
+declTail : String -> String -> String -> Result Model.Decl String
+let declTail comment before after =
   match splitAt ")" after with
   | Some pair ->
     let tail = String.trim (secondOf pair)
     if tail = ";" then
-      Results.map2 makeDecl (declHead (String.trim before)) (paramsOf (String.trim (firstOf pair)))
+      Results.map2 (makeDecl comment) (declHead (String.trim before)) (paramsOf (String.trim (firstOf pair)))
     else
       Err ("a declaration ends with ');': '" ++ tail ++ "'")
   | None -> Err ("a declaration needs ')': '" ++ after ++ "'")
@@ -391,11 +396,11 @@ let declHead before =
       Err ("a declaration needs a name: '" ++ before ++ "'")
 
 // The declaration from its result type with name, and its parameters.
-makeDecl : (Model.CType * String) -> (List Model.Param * Bool) -> Model.Decl
-let makeDecl head tail =
+makeDecl : String -> (Model.CType * String) -> (List Model.Param * Bool) -> Model.Decl
+let makeDecl comment head tail =
   let (result, name) = head
   let (params, variadic) = tail
-  { name = name, params = params, result = result, variadic = variadic }
+  { comment = comment, name = name, params = params, result = result, variadic = variadic }
 
 // The parameter list: empty or `void` is none, a `...` part is variadic, and
 // every other part is `<type> <name>`.
@@ -692,6 +697,7 @@ let declsParsed = Ok {
   colors = [],
   decls = [
     {
+      comment = "",
       name = "InitThing",
       params = [
         { ctype = Model.Base Model.Int, name = "width" },
@@ -701,8 +707,15 @@ let declsParsed = Ok {
       result = Model.Base Model.Void,
       variadic = false
     },
-    { name = "CloseThing", params = [], result = Model.Base Model.Void, variadic = false },
     {
+      comment = "",
+      name = "CloseThing",
+      params = [],
+      result = Model.Base Model.Void,
+      variadic = false
+    },
+    {
+      comment = "",
       name = "LogThing",
       params = [
         { ctype = Model.Base Model.Int, name = "level" },
@@ -712,12 +725,14 @@ let declsParsed = Ok {
       variadic = true
     },
     {
+      comment = "",
       name = "GetText",
       params = [],
       result = Model.Pointer { inner = Model.Base Model.Char, readOnly = true },
       variadic = false
     },
     {
+      comment = "",
       name = "Mipmaps",
       params = [
         {

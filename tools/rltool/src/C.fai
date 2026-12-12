@@ -179,9 +179,9 @@ let followedByBlank item = [item, ""]
 builderRecords : List Plan.Binding -> List Records.Record
 let builderRecords bindings = List.foldl paramRecords [] bindings
 
-// The records some binding returns or writes through a pointer, in the order
-// the bindings first use them.
-slotRecords : List Plan.Binding -> List Records.Record
+/// The records some binding returns or writes through a pointer, in the order
+/// the bindings first use them.
+public slotRecords : List Plan.Binding -> List Records.Record
 let slotRecords bindings = List.foldl resultRecords [] bindings
 
 // `kept` with every record `binding` takes by value or writes through a
@@ -256,7 +256,7 @@ paramDecl : Plan.ParamPlan -> List String
 let paramDecl plan =
   match plan with
   | Plan.BoolParam name -> ["int64_t " ++ name]
-  | Plan.ColorParam -> ["int64_t rgba"]
+  | Plan.ColorParam _ -> ["int64_t rgba"]
   | Plan.DroppedParam _ -> []
   | Plan.EnumParam enum -> ["int64_t " ++ enum.cName]
   | Plan.FlagsParam flags -> ["int64_t " ++ flags.cName]
@@ -418,7 +418,7 @@ plainArg : Plan.ParamPlan -> List String
 let plainArg plan =
   match plan with
   | Plan.BoolParam name -> [name ++ " != 0"]
-  | Plan.ColorParam -> ["fai_rl_color(rgba)"]
+  | Plan.ColorParam _ -> ["fai_rl_color(rgba)"]
   | Plan.DroppedParam _ -> ["NULL, 0"]
   | Plan.EnumParam enum -> ["(" ++ enum.table.raylib ++ ")" ++ enum.cName]
   | Plan.FlagsParam flags -> ["(" ++ flags.table.raylib ++ ")" ++ flags.cName]
@@ -521,6 +521,7 @@ let sampleVector2 = {
 closeWindow : Plan.Binding
 let closeWindow = {
   area = "window",
+  comment = "",
   function = "CloseWindow",
   params = [],
   result = Plan.UnitResult
@@ -530,6 +531,7 @@ let closeWindow = {
 windowShouldClose : Plan.Binding
 let windowShouldClose = {
   area = "window",
+  comment = "",
   function = "WindowShouldClose",
   params = [],
   result = Plan.BoolResult
@@ -539,13 +541,14 @@ let windowShouldClose = {
 drawText : Plan.Binding
 let drawText = {
   area = "text",
+  comment = "",
   function = "DrawText",
   params = [
     Plan.TextParam "text",
     Plan.IntParam "pos_x",
     Plan.IntParam "pos_y",
     Plan.IntParam "font_size",
-    Plan.ColorParam
+    Plan.ColorParam "color"
   ],
   result = Plan.UnitResult
 }

@@ -1,0 +1,790 @@
+module Fai
+
+// The pure emitters from the planned bindings to the generated Fai modules: one
+// module per area with the foreign declarations and the wrappers, the `Slots`
+// module reading the result records back, and the whole `Raylib` capability.
+// The layout is what `fai fmt` keeps: a line at or under 100 columns stands as
+// written, a long `let` binding's expression moves behind it two spaces in, and
+// a flat record literal sits on one line when its whole line fits.
+/// The generated module of one area for `bindings` (all of that area), in plan
+/// order: each binding's `foreign`, then its wrapper. The file ends with one
+/// line end; without a binding the notice carries the no-binding comment.
+public areaModule : String -> String -> List Plan.Binding -> String
+let areaModule version moduleName bindings =
+  (String.join "\n" (List.append (areaHead version moduleName bindings) (boundParts bindings))) ++ "\n"
+
+/// The generated `Slots` module for `records`: per record, the getter foreigns
+/// and one internal function reading every leaf at once. The file ends with one
+/// line end; without a record the notice carries the no-record comment.
+public slotsModule : String -> List Records.Record -> String
+let slotsModule version records =
+  (String.join "\n" (List.append (slotsHead version records) (recordParts records))) ++ "\n"
+
+/// The generated `Raylib` module: `version`, the `Graphics` interface with one
+/// member per binding in the order of the method name, and the instance
+/// `native`. The file ends with one line end.
+public raylibModule : String -> List Plan.Binding -> String
+let raylibModule version bindings = (String.join "\n" (raylibLines version bindings)) ++ "\n"
+
+/// One binding's `foreign` line.
+public foreignLine : Plan.Binding -> String
+let foreignLine binding =
+  "foreign \"fai_rl_" ++ Naming.snake binding.function ++ "\" " ++ rawName binding ++ " : " ++ (String.join " -> " (foreignTypes binding)) ++ " / { Raylib.Graphics }"
+
+// The types one binding's foreign declares: every argument's type, then the
+// result's; a foreign without arguments takes `Unit`.
+foreignTypes : Plan.Binding -> List String
+let foreignTypes binding =
+  let args = List.concatMap rawParamTypes binding.params
+  if List.isEmpty args then
+    List.append ["Unit"] [rawResult binding.result]
+  else
+    List.append args [rawResult binding.result]
+
+/// One binding's wrapper: its doc comment, its `internal` signature and its body.
+public wrapper : Plan.Binding -> String
+let wrapper binding =
+  String.join "\n" (List.append [docOf binding, signatureOf binding] (bodyLines binding))
+
+/// One record's part of `Slots`: its getter foreigns and its reader.
+public slotBlock : Records.Record -> String
+let slotBlock record = String.join "\n" (slotLines record)
+
+/// The Fai name of the parameter whose C name is `cName`: `aType` for the
+/// keyword `type`, otherwise its lower camel case.
+public paramName : String -> String
+let paramName cName = if cName = "type" then "aType" else Naming.lowerCamelSnake cName
+example: paramName "pos_x" = "posX"
+example: paramName "file_name" = "fileName"
+example: paramName "type" = "aType"
+
+// The lines before the first binding: the module head, and the no-binding
+// comment when no binding is planned. A module with no declaration carries no
+// blank behind its module line; the comments glue to it.
+areaHead : String -> String -> List Plan.Binding -> List String
+let areaHead version moduleName bindings =
+  if List.isEmpty bindings then
+    List.append (commentHead moduleName version (areaSource moduleName)) [
+      "// No function of this area is bound yet (tools/allowlist.txt)."
+    ]
+  else
+    moduleHead moduleName version (areaSource moduleName)
+
+// The lines before the first record: the module head, the slots comment block,
+// and the no-record comment when no record is used.
+slotsHead : String -> List Records.Record -> List String
+let slotsHead version records =
+  if List.isEmpty records then
+    List.append (commentHead "Slots" version "result slots") (List.append slotComment [
+      "// No bound function returns or writes a struct yet."
+    ])
+  else
+    List.append (moduleHead "Slots" version "result slots") slotComment
+
+// The module line, a blank line and the two notice lines naming `source`.
+moduleHead : String -> String -> String -> List String
+let moduleHead moduleName version source =
+  List.append ["module " ++ moduleName, ""] (noticeLines version source)
+
+// The module line glued to the two notice lines, for a file with no
+// declaration behind its comments.
+commentHead : String -> String -> String -> List String
+let commentHead moduleName version source =
+  List.append ["module " ++ moduleName] (noticeLines version source)
+
+// The two notice lines every generated module carries.
+noticeLines : String -> String -> List String
+let noticeLines version source = String.split "\n" (Emit.notice version source)
+
+// The allowlist section of the area module named `moduleName`, the module name
+// itself when no area of the table generates it.
+areaSource : String -> String
+let areaSource moduleName =
+  match List.find (holdsModule moduleName) Tables.areas with
+  | Some area -> area.allowlist
+  | None -> moduleName
+
+// Whether an area generates the module named `moduleName`.
+holdsModule : String -> Tables.Area -> Bool
+let holdsModule moduleName area = area.faiModule = moduleName
+
+// The four comment lines on what the slots are for.
+slotComment : List String
+let slotComment = [
+  "// A function that returns a struct, or writes one through a pointer parameter,",
+  "// stores it in the slot of that struct type; these readers return every leaf",
+  "// at once. The slot is shared by every function of that struct type, which is",
+  "// safe only because a wrapper reads every field before its next call."
+]
+
+// The lines of every binding's part: its `foreign`, a blank line, its wrapper;
+// a blank line between parts, the notice glued to the first.
+boundParts : List Plan.Binding -> List String
+let boundParts bindings =
+  match bindings with
+  | [] -> []
+  | binding :: rest -> spacedPart binding (boundParts rest)
+
+// One binding's part lines, with a blank line before the rest when there is one.
+spacedPart : Plan.Binding -> List String -> List String
+let spacedPart binding rest =
+  let part = [foreignLine binding, "", wrapper binding]
+  if List.isEmpty rest then part else List.append (List.append part [""]) rest
+
+// The lines of every record's part, a blank line between parts.
+recordParts : List Records.Record -> List String
+let recordParts records =
+  match records with
+  | [] -> []
+  | record :: rest -> spacedRecord record (recordParts rest)
+
+// One record's lines, with a blank line before the rest when there is one.
+spacedRecord : Records.Record -> List String -> List String
+let spacedRecord record rest =
+  if List.isEmpty rest then
+    slotLines record
+  else
+    List.append (List.append [""] (slotLines record)) rest
+
+// One record's part: one getter `foreign` per leaf, each with its blank line,
+// then the reader.
+slotLines : Records.Record -> List String
+let slotLines record = List.append (getterLines record) (readerLines record)
+
+// One getter `foreign` and its blank line, per leaf in leaf order.
+getterLines : Records.Record -> List String
+let getterLines record = List.concatMap (leafGetter record) record.leaves
+
+// One leaf's getter `foreign` line and the blank line behind it.
+leafGetter : Records.Record -> Records.Leaf -> List String
+let leafGetter record leaf = [getterForeign record leaf, ""]
+
+// The name of one leaf's getter, a raw foreign like every other: `last`, the
+// record's name, every `_`-separated segment of the path through `Naming.title`,
+// and `Raw`.
+getterName : Records.Record -> Records.Leaf -> String
+let getterName record leaf =
+  "last" ++ record.name ++ String.join "" (List.map Naming.title (String.split "_" leaf.path)) ++ "Raw"
+
+// One leaf's getter `foreign` line.
+getterForeign : Records.Record -> Records.Leaf -> String
+let getterForeign record leaf =
+  "foreign \"fai_rl_last_" ++ Naming.snake record.name ++ "_" ++ leaf.path ++ "\" " ++ getterName record leaf ++ " : Unit -> " ++ leafScalar leaf ++ " / { Raylib.Graphics }"
+
+// The Fai scalar one leaf crosses back as.
+leafScalar : Records.Leaf -> String
+let leafScalar leaf = if leaf.isFloat then "Float" else "Int"
+
+// One leaf walked into a reader: its getter expression and the path left to
+// walk.
+type Item = { expr : String, rest : String }
+
+// One level of a reader: the leaves resting here as fields, and the deeper
+// paths grouped by their first segment.
+type Level =
+  | Branch { fields : List (String * String), groups : List (String * Level) }
+
+// One level of the reader, the top one without a name.
+emptyLevel : Level
+let emptyLevel = Branch { fields = [], groups = [] }
+
+// One level of the reader as its fields.
+fieldsIn : Level -> List (String * String)
+let fieldsIn level =
+  match level with
+  | Branch b -> b.fields
+
+// One level of the reader as its groups.
+groupsIn : Level -> List (String * Level)
+let groupsIn level =
+  match level with
+  | Branch b -> b.groups
+
+// One record's reader: the doc and the signature, then the body — the `let` of
+// the top literal alone, or the `let` head, one `let` per deeper group, deepest
+// first, and the top literal as the result expression.
+readerLines : Records.Record -> List String
+let readerLines record =
+  let level = levelOf (itemsOf record)
+  List.append [
+    "/// The `" ++ record.name ++ "` in its slot, every leaf read at once.",
+    "internal read" ++ record.name ++ " : Unit -> " ++ recordType record ++ " / { Raylib.Graphics }"
+  ] (bodyOf record level)
+
+// One reader's body lines, by whether its top level has deeper groups.
+bodyOf : Records.Record -> Level -> List String
+let bodyOf record level =
+  if List.isEmpty (groupsIn level) then
+    literalLet 0 ("read" ++ record.name ++ " u") (levelFields level)
+  else
+    List.append (List.append [
+      "let read" ++ record.name ++ " u ="
+    ] (bindLines level)) (literalAt 2 (levelFields level))
+
+// The lines of a bare literal at `indent`: on one line when it fits in 100
+// columns, otherwise `{` on its own line, one field per line two more spaces
+// in, and `}` alone at the literal's indentation.
+literalAt : Int -> List (String * String) -> List String
+let literalAt indent fields =
+  let flat = pad indent ++ flatLiteral fields
+  if String.length flat <= 100 then
+    [flat]
+  else
+    List.append [
+      pad indent ++ "{"
+    ] (List.append (fieldLines (indent + 2) fields) [pad indent ++ "}"])
+
+// The reader item of one leaf: its getter expression and its whole path.
+itemOf : Records.Record -> Records.Leaf -> Item
+let itemOf record leaf = { expr = getterName record leaf ++ " u", rest = leaf.path }
+
+// The item of every leaf, in leaf order.
+itemsOf : Records.Record -> List Item
+let itemsOf record = List.map (itemOf record) record.leaves
+
+// The level of `items`: the finished fields, alphabetical, and one deeper
+// level per segment, alphabetical.
+levelOf : List Item -> Level
+let levelOf items = Branch {
+  fields = fieldsOf (List.filter restingHere items),
+  groups = grouped (List.filter walkingDeeper items)
+}
+
+// Whether the item's path ends here: no `_` left in it.
+restingHere : Item -> Bool
+let restingHere item = not (walkingDeeper item)
+
+// Whether the item's path goes deeper: it splits on `_` into more than one.
+walkingDeeper : Item -> Bool
+let walkingDeeper item = List.length (String.split "_" item.rest) > 1
+example: walkingDeeper { expr = "e", rest = "texture_id" } = true
+example: walkingDeeper { expr = "e", rest = "id" } = false
+
+// The field pairs of the finished items, alphabetical by field name.
+fieldsOf : List Item -> List (String * String)
+let fieldsOf items = List.map (fieldOf items) (List.sort (List.map restOf items))
+
+// One item's path.
+restOf : Item -> String
+let restOf item = item.rest
+
+// The field pair of the item resting on `name`.
+fieldOf : List Item -> String -> (String * String)
+let fieldOf items name = (name, exprOf items name)
+
+// The expression of the item resting on `name`.
+exprOf : List Item -> String -> String
+let exprOf items name =
+  match items with
+  | item :: rest -> if item.rest = name then item.expr else exprOf rest name
+  | [] -> ""
+
+// The `(segment, level)` pairs of the deeper items, alphabetical by segment.
+grouped : List Item -> List (String * Level)
+let grouped items = List.map (groupOf items) (segmentsOf items)
+
+// The first segments of the deeper items, without duplicates, alphabetical.
+segmentsOf : List Item -> List String
+let segmentsOf items =
+  List.sort (distinct (List.map firstSegmentOf (List.map restOf (List.filter walkingDeeper items))))
+
+// The strings without their duplicates, first occurrences kept.
+distinct : List String -> List String
+let distinct names = List.reverse (keptFrom [] names)
+
+// One pass over `names`, collecting the unseen ones in order.
+keptFrom : List String -> List String -> List String
+let keptFrom seen names =
+  match names with
+  | [] -> []
+  | name :: rest ->
+    if List.member name seen then keptFrom seen rest else name :: keptFrom (name :: seen) rest
+
+// The text up to the first `_`.
+firstSegmentOf : String -> String
+let firstSegmentOf s = headWord (String.split "_" s)
+
+// The first word of a split.
+headWord : List String -> String
+let headWord words =
+  match words with
+  | word :: _ -> word
+  | [] -> ""
+
+// The pair for the items under the segment `s`: their paths without it.
+groupOf : List Item -> String -> (String * Level)
+let groupOf items s = (s, levelOf (List.map stripFirst (List.filter (underSegment s) items)))
+
+// Whether the item's path starts with the segment `s`.
+underSegment : String -> Item -> Bool
+let underSegment s item = firstSegmentOf item.rest = s
+
+// The item with its first segment and the `_` behind it dropped.
+stripFirst : Item -> Item
+let stripFirst item = {
+  expr = item.expr,
+  rest = String.drop (String.length (firstSegmentOf item.rest) + 1) item.rest
+}
+
+// Every deeper group's `let`, deepest first, at the body indentation.
+bindLines : Level -> List String
+let bindLines level = List.concatMap bindOf (orderedGroups (groupsIn level))
+
+// One group's `let` of its literal.
+bindOf : (String * Level) -> List String
+let bindOf group = literalLet 2 (firstPart group) (levelFields (secondPart group))
+
+// The `(segment, level)` pairs deepest first, alphabetical inside one depth.
+orderedGroups : List (String * Level) -> List (String * Level)
+let orderedGroups groups = atDepth (maxDepth groups) groups
+
+// The groups `d` deep, then the shallower ones down to the leaves.
+atDepth : Int -> List (String * Level) -> List (String * Level)
+let atDepth d groups =
+  if d < 0 then [] else List.append (List.filter (ofDepth d) groups) (atDepth (d - 1) groups)
+
+// Whether a group's level is `d` deep.
+ofDepth : Int -> (String * Level) -> Bool
+let ofDepth d group = groupDepth group = d
+
+// The depth of one group's level.
+groupDepth : (String * Level) -> Int
+let groupDepth group = levelDepth (secondPart group)
+
+// The depth of a level: `0` when it holds only fields, one past its deepest
+// group otherwise.
+levelDepth : Level -> Int
+let levelDepth level = if List.isEmpty (groupsIn level) then 0 else 1 + maxDepth (groupsIn level)
+
+// The deepest level depth in `groups`, `0` without any.
+maxDepth : List (String * Level) -> Int
+let maxDepth groups = highest 0 (List.map groupDepth groups)
+
+// The highest of a depth and every depth of the list.
+highest : Int -> List Int -> Int
+let highest held depths =
+  match depths with
+  | [] -> held
+  | depth :: rest -> highest (if depth > held then depth else held) rest
+
+// The literal fields of `level`: its own fields and each group standing for its
+// name, alphabetical.
+levelFields : Level -> List (String * String)
+let levelFields level =
+  let held = List.append (fieldsIn level) (List.map groupField (groupsIn level))
+  List.map (fieldHeld held) (List.sort (List.map firstPart held))
+
+// One group as the field pair naming itself.
+groupField : (String * Level) -> (String * String)
+let groupField group = (firstPart group, firstPart group)
+
+// The pair of `held` named `name`.
+fieldHeld : List (String * String) -> String -> (String * String)
+let fieldHeld held name =
+  match held with
+  | field :: rest -> if firstPart field = name then field else fieldHeld rest name
+  | [] -> (name, "")
+
+// The lines of `let <lhs> = ` with the flat literal of `fields`: one line when
+// it fits in 100 columns, otherwise `{` stays on the `let` line, one field per
+// line two more spaces in, and `}` alone at the `let`'s indentation.
+literalLet : Int -> String -> List (String * String) -> List String
+let literalLet indent lhs fields =
+  let head = pad indent ++ "let " ++ lhs ++ " = "
+  if String.length (head ++ flatLiteral fields) <= 100 then
+    [head ++ flatLiteral fields]
+  else
+    List.append [head ++ "{"] (List.append (fieldLines (indent + 2) fields) [pad indent ++ "}"])
+
+// The flat literal of `fields`, `{ a = 1, b = 2 }`.
+flatLiteral : List (String * String) -> String
+let flatLiteral fields = "{ " ++ (String.join ", " (List.map fieldText fields)) ++ " }"
+
+// One field as `name = expr`.
+fieldText : (String * String) -> String
+let fieldText field = firstPart field ++ " = " ++ secondPart field
+
+// The lines of an expanded literal's fields at `indent`, the last without a
+// comma.
+fieldLines : Int -> List (String * String) -> List String
+let fieldLines indent fields =
+  match fields with
+  | [] -> []
+  | field :: rest -> commaField indent field (fieldLines indent rest)
+
+// One field's line at `indent`, with a comma when `more` holds lines.
+commaField : Int -> (String * String) -> List String -> List String
+let commaField indent field more =
+  let comma = if List.isEmpty more then "" else ","
+  (pad indent ++ fieldText field ++ comma) :: more
+
+// The first part of a pair.
+firstPart : 'a * 'b -> 'a
+let firstPart pair =
+  match pair with
+  | (first, _) -> first
+
+// The second part of a pair.
+secondPart : 'a * 'b -> 'b
+let secondPart pair =
+  match pair with
+  | (_, second) -> second
+
+// `n` spaces.
+pad : Int -> String
+let pad n = if n <= 0 then "" else " " ++ pad (n - 1)
+
+// The lines of the whole `Raylib` module: the version, the `Graphics`
+// interface and the `native` instance, a blank line between the declarations.
+raylibLines : String -> List Plan.Binding -> List String
+let raylibLines version bindings = List.concat [
+  ["module Raylib", ""],
+  raylibNotice version,
+  versionBlock version,
+  [""],
+  graphicsBlock (sortedBindings bindings),
+  [""],
+  nativeBlock (sortedBindings bindings)
+]
+
+// The two notice lines of the `Raylib` module.
+raylibNotice : String -> List String
+let raylibNotice version = [
+  "// Generated by rltool from raylib.h " ++ version ++ ". Do not edit.",
+  "// Regenerate with: fai run -p rltool -- gen"
+]
+
+// The version binding: its doc, its signature and its `let`.
+versionBlock : String -> List String
+let versionBlock version = [
+  "/// The raylib version this binding is generated from.",
+  "public version : String",
+  "let version = \"" ++ version ++ "\""
+]
+
+// The `Graphics` interface: its doc, then one member line per binding.
+graphicsBlock : List Plan.Binding -> List String
+let graphicsBlock bindings = List.append graphicsDoc (List.map interfaceMember bindings)
+
+// The doc and the head of the `Graphics` interface.
+graphicsDoc : List String
+let graphicsDoc = [
+  "/// The raylib graphics capability: every bound raylib function as a method.",
+  "/// Every method performs the `Graphics` effect, so a function's use of raylib",
+  "/// shows in its own effect row. Calls must come from the thread that called",
+  "/// `initWindow`; a program that also uses `Concurrency` or `Net` can have its",
+  "/// `main` task move between threads.",
+  "public interface Graphics ="
+]
+
+// One interface member line, never wrapped; the capability is local here.
+interfaceMember : Plan.Binding -> String
+let interfaceMember binding =
+  "  " ++ methodName binding ++ " : " ++ signatureTypes binding ++ " / { Graphics }"
+
+// The `native` instance: its doc, then the instance members.
+nativeBlock : List Plan.Binding -> List String
+let nativeBlock bindings =
+  List.append [
+    "/// The capability instance over the native shim.",
+    "public native : Graphics",
+    "let native = { Graphics with"
+  ] (memberLines bindings)
+
+// The instance member lines, the last without its comma, then the closing `}`.
+memberLines : List Plan.Binding -> List String
+let memberLines bindings =
+  match bindings with
+  | [] -> ["}"]
+  | binding :: rest -> memberLine binding (not (List.isEmpty rest)) :: memberLines rest
+
+// One instance member line, with its comma unless it is the last.
+memberLine : Plan.Binding -> Bool -> String
+let memberLine binding comma =
+  "  " ++ methodName binding ++ " " ++ paramNamesOf binding ++ " = " ++ areaOf binding ++ "." ++ methodName binding ++ " " ++ paramNamesOf binding ++ if comma then
+    ","
+  else
+    ""
+
+// The bindings by their method name: `List.sort` on the names, then each name's
+// binding.
+sortedBindings : List Plan.Binding -> List Plan.Binding
+let sortedBindings bindings =
+  List.map (bindingNamed bindings) (List.sort (List.map methodName bindings))
+
+// The one binding whose method is `name`; the names come from the bindings, so
+// the find never misses.
+bindingNamed : List Plan.Binding -> String -> Plan.Binding
+let bindingNamed bindings name =
+  Option.withDefault (standIn name) (List.find (methodIs name) bindings)
+
+// Whether a binding's method is `name`.
+methodIs : String -> Plan.Binding -> Bool
+let methodIs name binding = methodName binding = name
+
+// The never-used binding of an unmatched name.
+standIn : String -> Plan.Binding
+let standIn name = {
+  area = "",
+  comment = "",
+  function = name,
+  params = [],
+  result = Plan.UnitResult
+}
+
+// The Fai module of the area a binding is planned into.
+areaOf : Plan.Binding -> String
+let areaOf binding =
+  match List.find (sameArea binding) Tables.areas with
+  | Some area -> area.faiModule
+  | None -> binding.area
+
+// Whether an area is the one a binding is planned into.
+sameArea : Plan.Binding -> Tables.Area -> Bool
+let sameArea binding area = area.allowlist = binding.area
+
+// The name of one binding's raw function: the method name with `Raw`.
+rawName : Plan.Binding -> String
+let rawName binding = methodName binding ++ "Raw"
+
+// The Fai method name of one binding: the raylib function in lower camel case.
+methodName : Plan.Binding -> String
+let methodName binding = Naming.lowerCamel binding.function
+
+// The wrapper's doc comment: the header's comment behind the raylib name.
+docOf : Plan.Binding -> String
+let docOf binding =
+  let head = "/// raylib's `" ++ binding.function ++ "`"
+  if binding.comment = "" then head ++ "." else head ++ ": " ++ binding.comment ++ "."
+
+// The wrapper's `internal` signature, never wrapped.
+signatureOf : Plan.Binding -> String
+let signatureOf binding =
+  "internal " ++ methodName binding ++ " : " ++ signatureTypes binding ++ " / { Raylib.Graphics }"
+
+// The signature's types: every kept parameter's type, then the result's; a
+// wrapper without parameters takes `Unit`.
+signatureTypes : Plan.Binding -> String
+let signatureTypes binding =
+  let args = wrapperParamTypes binding.params
+  if List.isEmpty args then
+    String.join " -> " (List.append ["Unit"] [wrapperResult binding.result])
+  else
+    String.join " -> " (List.append args [wrapperResult binding.result])
+
+// The type one parameter has in the wrapper's signature.
+paramType : Plan.ParamPlan -> String
+let paramType plan =
+  match plan with
+  | Plan.BoolParam _ -> "Bool"
+  | Plan.ColorParam _ -> "Color.Color"
+  | Plan.DroppedParam _ -> "Unit"
+  | Plan.EnumParam enum -> enumType enum.table
+  | Plan.FlagsParam flags -> flagsType flags.table
+  | Plan.FloatParam _ -> "Float"
+  | Plan.IntParam _ -> "Int"
+  | Plan.OutStructParam out -> recordType out.record
+  | Plan.PointerParam _ -> "Int"
+  | Plan.StructParam struct -> recordType struct.record
+  | Plan.TextParam _ -> "String"
+
+// The types every kept parameter has, in plan order.
+wrapperParamTypes : List Plan.ParamPlan -> List String
+let wrapperParamTypes params = List.map paramType (keptParams params)
+
+// The type of the result as the foreign crosses it.
+rawResult : Plan.ResultPlan -> String
+let rawResult plan =
+  match plan with
+  | Plan.BoolResult -> "Bool"
+  | Plan.FloatResult -> "Float"
+  | Plan.IntResult -> "Int"
+  | Plan.OptionCharResult -> "Int"
+  | Plan.OptionEnumResult _ -> "Int"
+  | Plan.OutStructResult _ -> "Unit"
+  | Plan.StructResult _ -> "Unit"
+  | Plan.TextResult -> "String"
+  | Plan.UnitResult -> "Unit"
+
+// The type of the result as the wrapper hands it out: a struct result is its
+// record's type, whether the function returned it or wrote it through a
+// pointer, since the body reads the slot back.
+wrapperResult : Plan.ResultPlan -> String
+let wrapperResult plan =
+  match plan with
+  | Plan.BoolResult -> "Bool"
+  | Plan.FloatResult -> "Float"
+  | Plan.IntResult -> "Int"
+  | Plan.OptionCharResult -> "Option Char"
+  | Plan.OptionEnumResult table -> "Option " ++ enumType table
+  | Plan.OutStructResult record -> recordType record
+  | Plan.StructResult record -> recordType record
+  | Plan.TextResult -> "String"
+  | Plan.UnitResult -> "Unit"
+
+// The types one parameter crosses the foreign as: `Int` for a color, an
+// enumeration or a flag set, one scalar per leaf for a struct, nothing dropped.
+rawParamTypes : Plan.ParamPlan -> List String
+let rawParamTypes plan =
+  match plan with
+  | Plan.BoolParam _ -> ["Bool"]
+  | Plan.ColorParam _ -> ["Int"]
+  | Plan.DroppedParam _ -> []
+  | Plan.EnumParam _ -> ["Int"]
+  | Plan.FlagsParam _ -> ["Int"]
+  | Plan.FloatParam _ -> ["Float"]
+  | Plan.IntParam _ -> ["Int"]
+  | Plan.OutStructParam out -> List.map leafScalar out.record.leaves
+  | Plan.PointerParam _ -> ["Int"]
+  | Plan.StructParam struct -> List.map leafScalar struct.record.leaves
+  | Plan.TextParam _ -> ["String"]
+
+// The record's type in its own module.
+recordType : Records.Record -> String
+let recordType record = record.faiModule ++ "." ++ record.faiModule
+
+// The enumeration's type in its own module.
+enumType : Tables.EnumTable -> String
+let enumType table = table.faiModule ++ "." ++ table.faiModule
+
+// The flag set's type in its own module.
+flagsType : Tables.EnumTable -> String
+let flagsType table = table.faiModule ++ ".Flags"
+
+// The body's lines, by the result.
+bodyLines : Plan.Binding -> List String
+let bodyLines binding =
+  match binding.result with
+  | Plan.BoolResult -> callAlone binding
+  | Plan.FloatResult -> callAlone binding
+  | Plan.IntResult -> callAlone binding
+  | Plan.OptionCharResult -> rawThen "if raw = 0 then None else Char.fromCode raw" binding
+  | Plan.OptionEnumResult table ->
+    rawThen ("if raw = 0 then None else " ++ table.faiModule ++ ".fromInt raw") binding
+  | Plan.OutStructResult record -> slotted record binding
+  | Plan.StructResult record -> slotted record binding
+  | Plan.TextResult -> callAlone binding
+  | Plan.UnitResult -> callAlone binding
+
+// The one-statement body: the `let` of the raw call, on one line when it fits
+// in 100 columns.
+callAlone : Plan.Binding -> List String
+let callAlone binding = ruleOf 0 (lhsOf binding) (callOf binding)
+
+// The two-statement body over `raw`: the call bound at the body indentation,
+// then the tail line.
+rawThen : String -> Plan.Binding -> List String
+let rawThen tail binding = List.append (List.append [
+  headLine binding
+] (ruleOf 2 "raw" (callOf binding))) ["  " ++ tail]
+
+// The two-statement body that reads `record` back from its slot.
+slotted : Records.Record -> Plan.Binding -> List String
+let slotted record binding = List.append (List.append [
+  headLine binding
+] (ruleOf 2 "_" (callOf binding))) ["  Slots.read" ++ record.name ++ " ()"]
+
+// The bare `let <lhs> =` head line of a multi-statement body.
+headLine : Plan.Binding -> String
+let headLine binding = "let " ++ lhsOf binding ++ " ="
+
+// The lines of `let <name> = <call>` at `indent`: one line at or under 100
+// columns, otherwise the expression alone on the next line, two more spaces in.
+ruleOf : Int -> String -> String -> List String
+let ruleOf indent name call =
+  let head = pad indent ++ "let " ++ name ++ " = "
+  if String.length (head ++ call) <= 100 then
+    [head ++ call]
+  else
+    [String.take (String.length head - 1) head, pad (indent + 2) ++ call]
+
+// The `let` head of a wrapper body: the method and its parameter names or `u`.
+lhsOf : Plan.Binding -> String
+let lhsOf binding = methodName binding ++ " " ++ paramNamesOf binding
+
+// The raw call of one binding with its arguments, `u` without any.
+callOf : Plan.Binding -> String
+let callOf binding = rawName binding ++ " " ++ argText binding
+
+// The call's arguments as one text, `u` when there are none.
+argText : Plan.Binding -> String
+let argText binding =
+  let args = List.concatMap argOf binding.params
+  if List.isEmpty args then "u" else String.join " " args
+
+// One parameter's call arguments: itself, or its leaf accesses; a dropped one
+// none.
+argOf : Plan.ParamPlan -> List String
+let argOf plan =
+  match plan with
+  | Plan.BoolParam name -> [paramName name]
+  | Plan.ColorParam name -> ["(Color.rgba " ++ name ++ ")"]
+  | Plan.DroppedParam _ -> []
+  | Plan.EnumParam enum -> ["(" ++ enum.table.faiModule ++ ".toInt " ++ paramName enum.cName ++ ")"]
+  | Plan.FlagsParam flags -> [
+    "(" ++ flags.table.faiModule ++ ".toInt " ++ paramName flags.cName ++ ")"
+  ]
+  | Plan.FloatParam name -> [paramName name]
+  | Plan.IntParam name -> [paramName name]
+  | Plan.OutStructParam out -> leafArgs (paramName out.cName) out.record
+  | Plan.PointerParam pointer -> [paramName pointer.cName]
+  | Plan.StructParam struct -> leafArgs (paramName struct.cName) struct.record
+  | Plan.TextParam name -> [paramName name]
+
+// One struct parameter's leaf accesses, in leaf order.
+leafArgs : String -> Records.Record -> List String
+let leafArgs parameter record = List.map (leafArg parameter) record.leaves
+
+// One leaf's access through the parameter.
+leafArg : String -> Records.Leaf -> String
+let leafArg parameter leaf = parameter ++ "." ++ String.join "." (String.split "_" leaf.path)
+
+// The parameters that stay in the signature: the dropped ones left out.
+keptParams : List Plan.ParamPlan -> List Plan.ParamPlan
+let keptParams params = List.filter keptPlan params
+
+// Whether a parameter stays in the signature.
+keptPlan : Plan.ParamPlan -> Bool
+let keptPlan plan =
+  match plan with
+  | Plan.DroppedParam _ -> false
+  | _ -> true
+
+// The Fai parameter names, in plan order, `u` when there is none.
+paramNamesOf : Plan.Binding -> String
+let paramNamesOf binding =
+  let names = List.map paramFaiName (keptParams binding.params)
+  if List.isEmpty names then "u" else String.join " " names
+
+// The Fai name of one parameter: a color's is the raylib name, any other the C
+// name through `paramName`.
+paramFaiName : Plan.ParamPlan -> String
+let paramFaiName plan =
+  match plan with
+  | Plan.BoolParam name -> paramName name
+  | Plan.DroppedParam _ -> ""
+  | Plan.ColorParam name -> name
+  | Plan.EnumParam enum -> paramName enum.cName
+  | Plan.FlagsParam flags -> paramName flags.cName
+  | Plan.FloatParam name -> paramName name
+  | Plan.IntParam name -> paramName name
+  | Plan.OutStructParam out -> paramName out.cName
+  | Plan.PointerParam pointer -> paramName pointer.cName
+  | Plan.StructParam struct -> paramName struct.cName
+  | Plan.TextParam name -> paramName name
+
+// The hand-made binding of `CloseWindow`, for the examples.
+closeWindowSample : Plan.Binding
+let closeWindowSample = {
+  area = "window",
+  comment = "Close window and unload OpenGL context",
+  function = "CloseWindow",
+  params = [],
+  result = Plan.UnitResult
+}
+example: foreignLine closeWindowSample = "foreign \"fai_rl_close_window\" closeWindowRaw : Unit -> Unit / { Raylib.Graphics }"
+example: wrapper closeWindowSample = String.join "\n" [
+  "/// raylib's `CloseWindow`: Close window and unload OpenGL context.",
+  "internal closeWindow : Unit -> Unit / { Raylib.Graphics }",
+  "let closeWindow u = closeWindowRaw u"
+]

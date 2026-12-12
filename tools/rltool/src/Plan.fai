@@ -1,12 +1,14 @@
 module Plan
 
+import errorhandling.Results as Results
+
 // The pure plan of a bound function: how each raylib parameter and the result
 // cross the C shim, with every problem of the allowlist, the overrides and the
 // header reported together (SPEC 9.3).
-/// How one raylib parameter crosses the shim. A `String` payload is the C parameter's name.
+/// How one raylib parameter crosses the shim. A `String` payload is the C parameter's name; a `ColorParam` carries the raylib parameter's name, since the C name is `rgba` for every color.
 public type ParamPlan =
   | BoolParam String
-  | ColorParam
+  | ColorParam String
   | DroppedParam { count : String, pointer : String }
   | EnumParam { cName : String, table : Tables.EnumTable }
   | FlagsParam { cName : String, table : Tables.EnumTable }
@@ -29,10 +31,11 @@ public type ResultPlan =
   | TextResult
   | UnitResult
 
-/// One bound function, planned: its raylib name, its area, its parameters in
-/// header order and its result.
+/// One bound function, planned: its raylib name, its area, the header's
+/// comment on its declaration, its parameters in header order and its result.
 public type Binding = {
   area : String,
+  comment : String,
   function : String,
   params : List ParamPlan,
   result : ResultPlan
@@ -106,7 +109,7 @@ paramText : ParamPlan -> String
 let paramText plan =
   match plan with
   | BoolParam name -> name ++ ":Bool"
-  | ColorParam -> "rgba:Color"
+  | ColorParam _ -> "rgba:Color"
   | DroppedParam dropped -> "-(" ++ dropped.pointer ++ "," ++ dropped.count ++ ")"
   | EnumParam enum -> enum.cName ++ ":" ++ enum.table.faiModule
   | FlagsParam flags -> flags.cName ++ ":" ++ flags.table.faiModule ++ ".Flags"
@@ -135,6 +138,7 @@ let resultText plan =
 initWindow : Binding
 let initWindow = {
   area = "window",
+  comment = "",
   function = "InitWindow",
   params = [IntParam "width", IntParam "height", TextParam "title"],
   result = UnitResult
@@ -175,6 +179,7 @@ let planned header checkedOut records entry decl =
   match settled context decl with
   | Ok pair -> Ok {
     area = entry.area,
+    comment = decl.comment,
     function = entry.function,
     params = firstOf pair,
     result = secondOf pair
@@ -232,13 +237,34 @@ let skipDropped plan rest =
   | DroppedParam _ -> List.drop 1 rest
   | _ -> rest
 
-// One parameter planned: a valid `drop` directive wins, anything else maps by
-// its type.
+// One parameter planned: a valid `drop` directive wins, then the name must
+// survive in Fai, anything else maps by its type.
 oneParam : Context -> Model.Param -> Result ParamPlan String
 let oneParam context param =
   match dropFor context param.name with
   | Some (Overrides.Drop d) -> Ok (DroppedParam { count = d.count, pointer = d.pointer })
-  | _ -> mappedParam context param
+  | _ -> Results.bind (fun _ -> mappedParam context param) (keptName context param)
+
+// `Ok ()` when the parameter keeps its name in Fai, otherwise the refusal: the
+// Fai name is the C name in lower camel case, `aType` for the keyword `type`,
+// and it must come back as the raylib name.
+keptName : Context -> Model.Param -> Result Unit String
+let keptName context param =
+  if faiNameOf param = param.name then
+    Ok ()
+  else
+    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot keep its name in Fai")
+
+// The Fai name of the parameter: its C name through the name rule.
+faiNameOf : Model.Param -> String
+let faiNameOf param = faiNameOfC (Naming.snake param.name)
+
+// The Fai name of the parameter whose C name is `cName`: `aType` for the
+// keyword `type`, otherwise its lower camel case.
+faiNameOfC : String -> String
+let faiNameOfC cName = if cName = "type" then "aType" else Naming.lowerCamelSnake cName
+example: faiNameOfC "pos_x" = "posX"
+example: faiNameOfC "type" = "aType"
 
 // The usable `drop` directive for the parameter named `pointer`, if any.
 dropFor : Context -> String -> Option Overrides.Directive
@@ -267,7 +293,7 @@ let shaped context param resolved =
   else if Types.isPointerTo Model.Char resolved then
     Ok (TextParam (scalarName param))
   else if Types.isNamed context.aliases "Color" resolved then
-    Ok ColorParam
+    Ok (ColorParam param.name)
   else
     structOrPointer context param resolved
 

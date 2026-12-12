@@ -39,9 +39,10 @@ tools\build-exe.ps1      # AOT: fai build inside the MSVC environment, exe besid
 `tools/rltool` is the generator, written in Fai. It reads the vendored
 `third-party/raylib/raylib.h`, `tools/allowlist.txt` (the bound functions, by
 area) and `tools/overrides.txt`, and writes the enumeration modules
-(`src/Key.fai`, `src/LogType.fai`, …), `src/Config.fai`, the marked regions of
-`src/Color.fai` and `src/Raylib.fai`, and the C shim
-`shim/raylib_fai_shim_gen.c`:
+(`src/Key.fai`, `src/LogType.fai`, …), `src/Config.fai`, the named colors of
+`src/Color.fai`, one module per area (`src/Window.fai`, `src/Shapes.fai`, …),
+`src/Raylib.fai` (the `Graphics` capability and its native instance) and the C
+shim `shim/raylib_fai_shim_gen.c`:
 
 ```powershell
 fai run -C . -p rltool --no-daemon -- gen          # rewrite what differs, then: fai fmt -C .
@@ -55,7 +56,8 @@ line, `ok` or `failed`.
 
 | Path | What |
 |---|---|
-| `src/Raylib.fai` | the `Graphics` capability interface and its native instance |
+| `src/Raylib.fai` | generated: the `Graphics` capability interface and its native instance |
+| `src/<Area>.fai` | generated, one per area: the wrappers the instance calls |
 | `src/Color.fai` | the `Color` type and its generated named colors |
 | `src/<Enum>.fai` | generated enumeration unions (`Key`, `LogType`, …) and the `Config` flag set |
 | `src/<Type>.fai` | the record types: `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `Font` |

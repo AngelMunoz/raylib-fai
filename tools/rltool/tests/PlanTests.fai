@@ -195,7 +195,7 @@ showParamPlan : Plan.ParamPlan -> String
 let showParamPlan plan =
   match plan with
   | Plan.BoolParam name -> "bool " ++ name
-  | Plan.ColorParam -> "color rgba"
+  | Plan.ColorParam name -> "color " ++ name
   | Plan.DroppedParam dropped -> "drop " ++ dropped.pointer ++ "," ++ dropped.count
   | Plan.EnumParam enum -> "enum " ++ enum.cName ++ " " ++ enum.table.faiModule
   | Plan.FlagsParam flags -> "flags " ++ flags.cName ++ " " ++ flags.table.faiModule
@@ -282,6 +282,10 @@ let fontExSnippet =
 
 configSnippet : String
 let configSnippet = "RLAPI void SetConfigFlags(unsigned int flags);"
+
+// A declaration whose parameter name would not survive in Fai.
+snatchSnippet : String
+let snatchSnippet = "RLAPI void Snatch(int A1);"
 
 // The key-queue result of `GetKeyPressed`.
 keyResult : Overrides.Directive
@@ -412,7 +416,8 @@ let checkEntryProblems header = Expect.all [
   Expect.equal asText "failed [TraceLog is variadic and cannot be bound]" (planText header (listing "input" "TraceLog")),
   Expect.equal asText "failed [the parameter DrawLine3D.startPos cannot be mapped: Vector3; the parameter DrawLine3D.endPos cannot be mapped: Vector3]" (planText header (listing "shapes" "DrawLine3D")),
   Expect.equal asText "failed [the result of GetColor cannot be mapped: Color]" (planText header (listing "drawing" "GetColor")),
-  Expect.equal asText "failed [allowlist line 2: NoSuchFunction is not an RLAPI function in raylib.h; TraceLog is variadic and cannot be bound]" (planText header "[window]\nNoSuchFunction\nTraceLog\n")
+  Expect.equal asText "failed [allowlist line 2: NoSuchFunction is not an RLAPI function in raylib.h; TraceLog is variadic and cannot be bound]" (planText header "[window]\nNoSuchFunction\nTraceLog\n"),
+  Expect.equal asText "failed [the parameter Snatch.A1 cannot keep its name in Fai]" (planText (extendedHeader header snatchSnippet) (listing "window" "Snatch"))
 ]
 
 let case007 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkParamResultMessages

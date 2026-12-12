@@ -23,8 +23,15 @@ public type CType =
 /// One parameter of a declaration.
 public type Param = { ctype : CType, name : String }
 
-/// One `RLAPI` declaration.
-public type Decl = { name : String, params : List Param, result : CType, variadic : Bool }
+/// One `RLAPI` declaration, with the header comment behind it, trimmed; `""`
+/// when the line carries none.
+public type Decl = {
+  comment : String,
+  name : String,
+  params : List Param,
+  result : CType,
+  variadic : Bool
+}
 
 /// One field of a struct.
 public type Field = { ctype : CType, name : String }

@@ -1,0 +1,601 @@
+module FaiTests
+
+import errorhandling.Results as Results
+
+// The Fai emitter against the vendored header: the whole `src/Window.fai` for
+// the committed inputs, five wrappers of the committed inputs, the whole
+// `Raylib` module and the empty shapes, every other binding planned from one
+// appended declaration, the slot blocks of the mapped records, and the
+// parameter-name rules. Area modules and the slots module name the capability
+// qualified (`Raylib.Graphics`): a foreign's effect row must name a capability
+// in scope, and theirs is declared in `src/Raylib.fai`. The test worker runs
+// from the repository root.
+// The vendored header's text, read from the repository root.
+readHeaderText : Test.Context -> Result String String / { FileSystem }
+let readHeaderText ctx =
+  Path.fromString "third-party/raylib/raylib.h" |> Results.mapError Path.errorToString |> Results.bind (fun location ->
+    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile location))
+
+// The parsed vendored header, with every problem joined into one text.
+parsedHeader : Test.Context -> Result Model.Header String / { FileSystem }
+let parsedHeader ctx =
+  readHeaderText ctx |> Results.bind (fun text ->
+    Header.parse text |> Results.mapError (fun problems ->
+      String.join "; " (List.map problemText problems)))
+
+// One parse problem as `line <n>: <message>`.
+problemText : Model.ParseError -> String
+let problemText problem = "line " ++ Int.toString problem.line ++ ": " ++ problem.message
+
+// The text of a repository file, read from the worker's root.
+readText : Test.Context -> String -> Result String String / { FileSystem }
+let readText ctx path =
+  Path.fromString path |> Results.mapError Path.errorToString |> Results.bind (fun location ->
+    Results.mapError FileSystem.errorToString (ctx.runtime.fs.readFile location))
+
+// The committed allowlist, parsed; its problems joined into one text.
+parsedAllowlist : Test.Context -> Result (List Allowlist.Entry) String / { FileSystem }
+let parsedAllowlist ctx =
+  readText ctx "tools/allowlist.txt" |> Results.bind (fun text ->
+    Allowlist.parse text |> Results.mapError (String.join "; "))
+
+// The committed overrides, parsed; their problems joined into one text.
+parsedOverrides : Test.Context -> Result (List Overrides.Directive) String / { FileSystem }
+let parsedOverrides ctx =
+  readText ctx "tools/overrides.txt" |> Results.bind (fun text ->
+    Overrides.parse text |> Results.mapError (String.join "; "))
+
+// The 14 bindings of the committed inputs, in allowlist order.
+committedBindings : Test.Context -> Result (List Plan.Binding) String / { FileSystem }
+let committedBindings ctx =
+  parsedHeader ctx |> Results.bind (fun header ->
+    parsedAllowlist ctx |> Results.bind (fun entries ->
+      parsedOverrides ctx |> Results.bind (fun directives ->
+        Results.mapError (String.join "; ") (Plan.plan header entries directives))))
+
+// The bindings of the area whose section is `area`, in plan order.
+areaBindings : String -> List Plan.Binding -> List Plan.Binding
+let areaBindings area bindings = List.filter (inAreaNamed area) bindings
+
+// Whether a binding is planned into the area named `area`.
+inAreaNamed : String -> Plan.Binding -> Bool
+let inAreaNamed area binding = binding.area = area
+
+// The committed binding of the raylib function named `name`.
+namedBinding : String -> List Plan.Binding -> Plan.Binding
+let namedBinding name bindings =
+  Option.withDefault noBinding (List.find (holdsFunction name) bindings)
+
+// Whether a binding is the one of the function named `name`.
+holdsFunction : String -> Plan.Binding -> Bool
+let holdsFunction name binding = binding.function = name
+
+// The binding the name lookups fall back to.
+noBinding : Plan.Binding
+let noBinding = { area = "", comment = "", function = "", params = [], result = Plan.UnitResult }
+
+// The header extended with the declarations of one `RLAPI` snippet.
+extendedHeader : Model.Header -> String -> Model.Header
+let extendedHeader header snippet = { header with
+  decls = List.append header.decls (declsOf snippet)
+}
+
+// The declarations of an `RLAPI` snippet, `[]` when it cannot parse.
+declsOf : String -> List Model.Decl
+let declsOf snippet = Results.valueOr (fun _ -> []) (Results.map structDecls (Header.parse snippet))
+
+// A parsed header's declarations.
+structDecls : Model.Header -> List Model.Decl
+let structDecls parsed = parsed.decls
+
+// The one binding planned for `entry`, or the problems.
+oneBinding : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> Result Plan.Binding (List String)
+let oneBinding header snippet entry directives =
+  Plan.plan (extendedHeader header snippet) [entry] directives |> Results.bind singleOf
+
+// The single binding of a one-entry plan.
+singleOf : List Plan.Binding -> Result Plan.Binding (List String)
+let singleOf bindings =
+  match bindings with
+  | binding :: [] -> Ok binding
+  | _ -> Err ["no single binding"]
+
+// The one binding's wrapper, or the problems joined into one text.
+oneWrapper : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> Result String String
+let oneWrapper header snippet entry directives =
+  oneBinding header snippet entry directives |> Results.map Fai.wrapper |> Results.mapError (String.join "; ")
+
+// The one binding's foreign line, or the problems joined into one text.
+oneForeign : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> Result String String
+let oneForeign header snippet entry directives =
+  oneBinding header snippet entry directives |> Results.map Fai.foreignLine |> Results.mapError (String.join "; ")
+
+// An allowlist entry on line 2 of its text.
+entryFor : String -> String -> Allowlist.Entry
+let entryFor area function = { area = area, function = function, line = 2 }
+
+// A list of texts as one text, so list results compare with one renderer.
+showShown : Result (List String) (List String) -> String
+let showShown result =
+  match result with
+  | Ok items -> "ok [" ++ String.join "; " items ++ "]"
+  | Err problems -> "failed [" ++ String.join "; " problems ++ "]"
+
+// The problems of planning the allowlist `text` against `header`, as one text.
+planText : Model.Header -> String -> String
+let planText header text = planTextWith header text []
+
+// The problems of planning with directives, as one text.
+planTextWith : Model.Header -> String -> List Overrides.Directive -> String
+let planTextWith header text directives = shownShown (plannedFrom header text directives)
+
+// The plan of the allowlist `text` against `header`, with the directives.
+plannedFrom : Model.Header -> String -> List Overrides.Directive -> Result (List Plan.Binding) (List String)
+let plannedFrom header text directives =
+  Allowlist.parse text |> Results.bind (fun entries -> Plan.plan header entries directives)
+
+// A shown result as one text.
+shownShown : Result (List Plan.Binding) (List String) -> String
+let shownShown planned =
+  match planned with
+  | Ok bindings -> "ok [" ++ String.join "; " (List.map Plan.show bindings) ++ "]"
+  | Err problems -> "failed [" ++ String.join "; " problems ++ "]"
+
+// One multi-line golden text.
+golden : List String -> String
+let golden lines = String.join "\n" lines
+
+// The whole `src/Window.fai` for the committed inputs.
+windowGolden : String
+let windowGolden =
+  golden [
+    "module Window",
+    "",
+    "// Generated by rltool from raylib.h 6.2 (window). Do not edit.",
+    "// Regenerate with: fai run -p rltool -- gen",
+    "foreign \"fai_rl_init_window\" initWindowRaw : Int -> Int -> String -> Unit / { Raylib.Graphics }",
+    "",
+    "/// raylib's `InitWindow`: Initialize window and OpenGL context.",
+    "internal initWindow : Int -> Int -> String -> Unit / { Raylib.Graphics }",
+    "let initWindow width height title = initWindowRaw width height title",
+    "",
+    "foreign \"fai_rl_close_window\" closeWindowRaw : Unit -> Unit / { Raylib.Graphics }",
+    "",
+    "/// raylib's `CloseWindow`: Close window and unload OpenGL context.",
+    "internal closeWindow : Unit -> Unit / { Raylib.Graphics }",
+    "let closeWindow u = closeWindowRaw u",
+    "",
+    "foreign \"fai_rl_window_should_close\" windowShouldCloseRaw : Unit -> Bool / { Raylib.Graphics }",
+    "",
+    "/// raylib's `WindowShouldClose`: Check if application should close (KEY_ESCAPE pressed or windows close icon clicked).",
+    "internal windowShouldClose : Unit -> Bool / { Raylib.Graphics }",
+    "let windowShouldClose u = windowShouldCloseRaw u",
+    "",
+    "foreign \"fai_rl_set_trace_log_level\" setTraceLogLevelRaw : Int -> Unit / { Raylib.Graphics }",
+    "",
+    "/// raylib's `SetTraceLogLevel`: Set the current threshold (minimum) log level.",
+    "internal setTraceLogLevel : LogType.LogType -> Unit / { Raylib.Graphics }",
+    "let setTraceLogLevel logLevel = setTraceLogLevelRaw (LogType.toInt logLevel)"
+  ] ++ "\n"
+
+// The whole `Raylib` module for the committed 14 bindings.
+raylibGolden : String
+let raylibGolden =
+  golden [
+    "module Raylib",
+    "",
+    "// Generated by rltool from raylib.h 6.2. Do not edit.",
+    "// Regenerate with: fai run -p rltool -- gen",
+    "/// The raylib version this binding is generated from.",
+    "public version : String",
+    "let version = \"6.2\"",
+    "",
+    "/// The raylib graphics capability: every bound raylib function as a method.",
+    "/// Every method performs the `Graphics` effect, so a function's use of raylib",
+    "/// shows in its own effect row. Calls must come from the thread that called",
+    "/// `initWindow`; a program that also uses `Concurrency` or `Net` can have its",
+    "/// `main` task move between threads.",
+    "public interface Graphics =",
+    "  beginDrawing : Unit -> Unit / { Graphics }",
+    "  clearBackground : Color.Color -> Unit / { Graphics }",
+    "  closeWindow : Unit -> Unit / { Graphics }",
+    "  drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }",
+    "  drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }",
+    "  endDrawing : Unit -> Unit / { Graphics }",
+    "  getFps : Unit -> Int / { Graphics }",
+    "  getFrameTime : Unit -> Float / { Graphics }",
+    "  initWindow : Int -> Int -> String -> Unit / { Graphics }",
+    "  isKeyPressed : Key.Key -> Bool / { Graphics }",
+    "  setExitKey : Key.Key -> Unit / { Graphics }",
+    "  setTargetFps : Int -> Unit / { Graphics }",
+    "  setTraceLogLevel : LogType.LogType -> Unit / { Graphics }",
+    "  windowShouldClose : Unit -> Bool / { Graphics }",
+    "",
+    "/// The capability instance over the native shim.",
+    "public native : Graphics",
+    "let native = { Graphics with",
+    "  beginDrawing u = Drawing.beginDrawing u,",
+    "  clearBackground color = Drawing.clearBackground color,",
+    "  closeWindow u = Window.closeWindow u,",
+    "  drawRectangle posX posY width height color = Shapes.drawRectangle posX posY width height color,",
+    "  drawText text posX posY fontSize color = Text.drawText text posX posY fontSize color,",
+    "  endDrawing u = Drawing.endDrawing u,",
+    "  getFps u = Timing.getFps u,",
+    "  getFrameTime u = Timing.getFrameTime u,",
+    "  initWindow width height title = Window.initWindow width height title,",
+    "  isKeyPressed key = Input.isKeyPressed key,",
+    "  setExitKey key = Input.setExitKey key,",
+    "  setTargetFps fps = Timing.setTargetFps fps,",
+    "  setTraceLogLevel logLevel = Window.setTraceLogLevel logLevel,",
+    "  windowShouldClose u = Window.windowShouldClose u",
+    "}"
+  ] ++ "\n"
+
+// An area module without bindings: the module line glued to its comments.
+emptyAreaGolden : String
+let emptyAreaGolden =
+  golden [
+    "module Textures",
+    "// Generated by rltool from raylib.h 6.2 (textures). Do not edit.",
+    "// Regenerate with: fai run -p rltool -- gen",
+    "// No function of this area is bound yet (tools/allowlist.txt)."
+  ] ++ "\n"
+
+// The slots module without records: the module line glued to its comments.
+emptySlotsGolden : String
+let emptySlotsGolden =
+  golden [
+    "module Slots",
+    "// Generated by rltool from raylib.h 6.2 (result slots). Do not edit.",
+    "// Regenerate with: fai run -p rltool -- gen",
+    "// A function that returns a struct, or writes one through a pointer parameter,",
+    "// stores it in the slot of that struct type; these readers return every leaf",
+    "// at once. The slot is shared by every function of that struct type, which is",
+    "// safe only because a wrapper reads every field before its next call.",
+    "// No bound function returns or writes a struct yet."
+  ] ++ "\n"
+
+// The slot block of `Vector2`, its reader on one line.
+vector2SlotGolden : String
+let vector2SlotGolden = golden [
+  "foreign \"fai_rl_last_vector2_x\" lastVector2XRaw : Unit -> Float / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_vector2_y\" lastVector2YRaw : Unit -> Float / { Raylib.Graphics }",
+  "",
+  "/// The `Vector2` in its slot, every leaf read at once.",
+  "internal readVector2 : Unit -> Vector2.Vector2 / { Raylib.Graphics }",
+  "let readVector2 u = { x = lastVector2XRaw u, y = lastVector2YRaw u }"
+]
+
+// The slot block of `Texture`, five getters in leaf order and the reader
+// expanded, alphabetical.
+textureSlotGolden : String
+let textureSlotGolden = golden [
+  "foreign \"fai_rl_last_texture_id\" lastTextureIdRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_texture_width\" lastTextureWidthRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_texture_height\" lastTextureHeightRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_texture_mipmaps\" lastTextureMipmapsRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_texture_format\" lastTextureFormatRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "/// The `Texture` in its slot, every leaf read at once.",
+  "internal readTexture : Unit -> Texture.Texture / { Raylib.Graphics }",
+  "let readTexture u = {",
+  "  format = lastTextureFormatRaw u,",
+  "  height = lastTextureHeightRaw u,",
+  "  id = lastTextureIdRaw u,",
+  "  mipmaps = lastTextureMipmapsRaw u,",
+  "  width = lastTextureWidthRaw u",
+  "}"
+]
+
+// The slot block of `RenderTexture`, eleven getters and the reader binding its
+// two nested literals.
+renderTextureSlotGolden : String
+let renderTextureSlotGolden = golden [
+  "foreign \"fai_rl_last_render_texture_id\" lastRenderTextureIdRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_texture_id\" lastRenderTextureTextureIdRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_texture_width\" lastRenderTextureTextureWidthRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_texture_height\" lastRenderTextureTextureHeightRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_texture_mipmaps\" lastRenderTextureTextureMipmapsRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_texture_format\" lastRenderTextureTextureFormatRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_depth_id\" lastRenderTextureDepthIdRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_depth_width\" lastRenderTextureDepthWidthRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_depth_height\" lastRenderTextureDepthHeightRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_depth_mipmaps\" lastRenderTextureDepthMipmapsRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_render_texture_depth_format\" lastRenderTextureDepthFormatRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "/// The `RenderTexture` in its slot, every leaf read at once.",
+  "internal readRenderTexture : Unit -> RenderTexture.RenderTexture / { Raylib.Graphics }",
+  "let readRenderTexture u =",
+  "  let depth = {",
+  "    format = lastRenderTextureDepthFormatRaw u,",
+  "    height = lastRenderTextureDepthHeightRaw u,",
+  "    id = lastRenderTextureDepthIdRaw u,",
+  "    mipmaps = lastRenderTextureDepthMipmapsRaw u,",
+  "    width = lastRenderTextureDepthWidthRaw u",
+  "  }",
+  "  let texture = {",
+  "    format = lastRenderTextureTextureFormatRaw u,",
+  "    height = lastRenderTextureTextureHeightRaw u,",
+  "    id = lastRenderTextureTextureIdRaw u,",
+  "    mipmaps = lastRenderTextureTextureMipmapsRaw u,",
+  "    width = lastRenderTextureTextureWidthRaw u",
+  "  }",
+  "  { depth = depth, id = lastRenderTextureIdRaw u, texture = texture }"
+]
+
+let case001 ctx = committedBindings ctx |> Expect.ok (fun message -> message) checkWindow
+
+// The whole Window module of the committed inputs, character for character.
+checkWindow : List Plan.Binding -> Test.Check
+let checkWindow bindings =
+  Expect.equal (fun rendered ->
+    rendered) windowGolden (Fai.areaModule "6.2" "Window" (areaBindings "window" bindings))
+
+let case002 ctx = committedBindings ctx |> Expect.ok (fun message -> message) checkWrappers
+
+// Five wrappers of the committed inputs, each as it stands in its area module.
+checkWrappers : List Plan.Binding -> Test.Check
+let checkWrappers bindings = Expect.all [
+  Expect.equal (fun rendered ->
+    rendered) (golden [
+    "/// raylib's `ClearBackground`: Clear background (framebuffer) to color.",
+    "internal clearBackground : Color.Color -> Unit / { Raylib.Graphics }",
+    "let clearBackground color = clearBackgroundRaw (Color.rgba color)"
+  ]) (Fai.wrapper (namedBinding "ClearBackground" bindings)),
+  Expect.equal (fun rendered ->
+    rendered) (golden [
+    "/// raylib's `GetFrameTime`: Get time in seconds for last frame drawn (delta time).",
+    "internal getFrameTime : Unit -> Float / { Raylib.Graphics }",
+    "let getFrameTime u = getFrameTimeRaw u"
+  ]) (Fai.wrapper (namedBinding "GetFrameTime" bindings)),
+  Expect.equal (fun rendered ->
+    rendered) (golden [
+    "/// raylib's `IsKeyPressed`: Check if key has been pressed once.",
+    "internal isKeyPressed : Key.Key -> Bool / { Raylib.Graphics }",
+    "let isKeyPressed key = isKeyPressedRaw (Key.toInt key)"
+  ]) (Fai.wrapper (namedBinding "IsKeyPressed" bindings)),
+  Expect.equal (fun rendered ->
+    rendered) (golden [
+    "/// raylib's `DrawRectangle`: Draw a color-filled rectangle.",
+    "internal drawRectangle : Int -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }",
+    "let drawRectangle posX posY width height color =",
+    "  drawRectangleRaw posX posY width height (Color.rgba color)"
+  ]) (Fai.wrapper (namedBinding "DrawRectangle" bindings)),
+  Expect.equal (fun rendered ->
+    rendered) (golden [
+    "/// raylib's `DrawText`: Draw text (using default font).",
+    "internal drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }",
+    "let drawText text posX posY fontSize color = drawTextRaw text posX posY fontSize (Color.rgba color)"
+  ]) (Fai.wrapper (namedBinding "DrawText" bindings))
+]
+
+let case003 ctx = committedBindings ctx |> Expect.ok (fun message -> message) checkModules
+
+// The whole Raylib module and the two empty shapes.
+checkModules : List Plan.Binding -> Test.Check
+let checkModules bindings = Expect.all [
+  Expect.equal (fun rendered -> rendered) raylibGolden (Fai.raylibModule "6.2" bindings),
+  Expect.equal (fun rendered -> rendered) emptyAreaGolden (Fai.areaModule "6.2" "Textures" []),
+  Expect.equal (fun rendered -> rendered) emptySlotsGolden (Fai.slotsModule "6.2" [])
+]
+
+let case004 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkShapes
+
+// Every other shape of binding, each planned from one appended declaration.
+checkShapes : Model.Header -> Test.Check
+let checkShapes header = Expect.all [
+  Expect.equal shownText (Ok "foreign \"fai_rl_begin_mode2_d\" beginMode2DRaw : Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }") (oneForeign header mode2dSnippet (entryFor "drawing" "BeginMode2D") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `BeginMode2D`: Begin 2D mode with custom camera (2D).",
+    "internal beginMode2D : Camera2d.Camera2d -> Unit / { Raylib.Graphics }",
+    "let beginMode2D camera =",
+    "  beginMode2DRaw camera.offset.x camera.offset.y camera.target.x camera.target.y camera.rotation camera.zoom"
+  ])) (oneWrapper header mode2dSnippet (entryFor "drawing" "BeginMode2D") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `GetMonitorPosition`: Get specified monitor position.",
+    "internal getMonitorPosition : Int -> Vector2.Vector2 / { Raylib.Graphics }",
+    "let getMonitorPosition monitor =",
+    "  let _ = getMonitorPositionRaw monitor",
+    "  Slots.readVector2 ()"
+  ])) (oneWrapper header monitorSnippet (entryFor "textures" "GetMonitorPosition") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `GenTextureMipmaps`: Generate GPU mipmaps for a texture.",
+    "internal genTextureMipmaps : Texture.Texture -> Texture.Texture / { Raylib.Graphics }",
+    "let genTextureMipmaps texture =",
+    "  let _ =",
+    "    genTextureMipmapsRaw texture.id texture.width texture.height texture.mipmaps texture.format",
+    "  Slots.readTexture ()"
+  ])) (oneWrapper header mipmapsSnippet (entryFor "textures" "GenTextureMipmaps") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `UpdateTexture`: Update GPU texture with new data (pixels should be able to fill texture).",
+    "internal updateTexture : Texture.Texture -> Int -> Unit / { Raylib.Graphics }",
+    "let updateTexture texture pixels =",
+    "  updateTextureRaw texture.id texture.width texture.height texture.mipmaps texture.format pixels"
+  ])) (oneWrapper header updateSnippet (entryFor "textures" "UpdateTexture") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `GetGamepadName`: Get gamepad internal name id.",
+    "internal getGamepadName : Int -> String / { Raylib.Graphics }",
+    "let getGamepadName gamepad = getGamepadNameRaw gamepad"
+  ])) (oneWrapper header gamepadSnippet (entryFor "input" "GetGamepadName") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `GetKeyPressed`: Get key pressed (keycode), call it multiple times for keys queued, returns 0 when the queue is empty.",
+    "internal getKeyPressed : Unit -> Option Key.Key / { Raylib.Graphics }",
+    "let getKeyPressed u =",
+    "  let raw = getKeyPressedRaw u",
+    "  if raw = 0 then None else Key.fromInt raw"
+  ])) (oneWrapper header keyPressedSnippet (entryFor "input" "GetKeyPressed") [keyResult]),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `GetCharPressed`: Get char pressed (unicode), call it multiple times for chars queued, returns 0 when the queue is empty.",
+    "internal getCharPressed : Unit -> Option Char / { Raylib.Graphics }",
+    "let getCharPressed u =",
+    "  let raw = getCharPressedRaw u",
+    "  if raw = 0 then None else Char.fromCode raw"
+  ])) (oneWrapper header charPressedSnippet (entryFor "input" "GetCharPressed") [
+    charResultDirective
+  ]),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `LoadFontEx`: Load font from file with defined codepoints and generation size, use NULL for codepoints and 0 for codepointCount to load the default character set, font size is provided in pixels height.",
+    "internal loadFontEx : String -> Int -> Font.Font / { Raylib.Graphics }",
+    "let loadFontEx fileName fontSize =",
+    "  let _ = loadFontExRaw fileName fontSize",
+    "  Slots.readFont ()"
+  ])) (oneWrapper header fontExSnippet (entryFor "text" "LoadFontEx") [loadFontDrop]),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `SetConfigFlags`: Set init configuration flags (view FLAGS).",
+    "internal setConfigFlags : Config.Flags -> Unit / { Raylib.Graphics }",
+    "let setConfigFlags flags = setConfigFlagsRaw (Config.toInt flags)"
+  ])) (oneWrapper header configSnippet (entryFor "window" "SetConfigFlags") [configParam])
+]
+
+// A result as one text, for one-wrapper plans.
+shownText : Result String String -> String
+let shownText result =
+  match result with
+  | Ok text -> "ok " ++ text
+  | Err problems -> "failed " ++ problems
+
+let case005 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkSlots
+
+// The slot blocks of the vendored header's records.
+checkSlots : Model.Header -> Test.Check
+let checkSlots header = Expect.all [
+  Expect.equal (fun rendered ->
+    rendered) vector2SlotGolden (Fai.slotBlock (recordNamed header "Vector2")),
+  Expect.equal (fun rendered ->
+    rendered) textureSlotGolden (Fai.slotBlock (recordNamed header "Texture")),
+  Expect.equal (fun rendered ->
+    rendered) renderTextureSlotGolden (Fai.slotBlock (recordNamed header "RenderTexture"))
+]
+
+let case006 _ = Expect.all [
+  Expect.equal (fun rendered -> rendered) "posX" (Fai.paramName "pos_x"),
+  Expect.equal (fun rendered -> rendered) "fileName" (Fai.paramName "file_name"),
+  Expect.equal (fun rendered -> rendered) "aType" (Fai.paramName "type"),
+  Expect.isTrue "the refusal names the parameter" (Text.endsWith "the parameter Snatch.A1 cannot keep its name in Fai]" (refusalMessage))
+]
+
+// The refusal message for a hand-made declaration whose parameter is `A1`,
+// planned against the fixed header below.
+refusalMessage : String
+let refusalMessage = shownShown (plannedFrom fixedHeader (listing "window" "Snatch") [])
+
+// The fixed header with the one hand-made declaration.
+fixedHeader : Model.Header
+let fixedHeader = Results.valueOr (fun _ -> noHeader) (Header.parse snatchSnippet)
+
+// The header the parser falls back to.
+noHeader : Model.Header
+let noHeader = {
+  aliases = [],
+  callbacks = [],
+  colors = [],
+  decls = [],
+  enums = [],
+  structs = [],
+  version = ""
+}
+
+// The allowlist `text` planned against `header`, shown as one line per binding.
+listing : String -> String -> String
+let listing area function = "[" ++ area ++ "]\n" ++ function ++ "\n"
+
+// A declaration whose parameter name would not survive in Fai.
+snatchSnippet : String
+let snatchSnippet = "RLAPI void Snatch(int A1);"
+
+// One `RLAPI` declaration snippet per shape.
+updateSnippet : String
+let updateSnippet = "RLAPI void UpdateTexture(Texture2D texture, const void *pixels);"
+
+mode2dSnippet : String
+let mode2dSnippet = "RLAPI void BeginMode2D(Camera2D camera);"
+
+mipmapsSnippet : String
+let mipmapsSnippet = "RLAPI void GenTextureMipmaps(Texture2D *texture);"
+
+monitorSnippet : String
+let monitorSnippet = "RLAPI Vector2 GetMonitorPosition(int monitor);"
+
+gamepadSnippet : String
+let gamepadSnippet = "RLAPI const char *GetGamepadName(int gamepad);"
+
+keyPressedSnippet : String
+let keyPressedSnippet = "RLAPI int GetKeyPressed(void);"
+
+charPressedSnippet : String
+let charPressedSnippet = "RLAPI int GetCharPressed(void);"
+
+fontExSnippet : String
+let fontExSnippet =
+  "RLAPI Font LoadFontEx(const char *fileName, int fontSize, const int *codepoints, int codepointCount);"
+
+configSnippet : String
+let configSnippet = "RLAPI void SetConfigFlags(unsigned int flags);"
+
+// The dropped codepoint list of `LoadFontEx`.
+loadFontDrop : Overrides.Directive
+let loadFontDrop = Overrides.Drop {
+  count = "codepointCount",
+  function = "LoadFontEx",
+  line = 2,
+  pointer = "codepoints"
+}
+
+// The configuration flags of `SetConfigFlags`.
+configParam : Overrides.Directive
+let configParam = Overrides.Param {
+  enum = "ConfigFlags",
+  function = "SetConfigFlags",
+  line = 2,
+  parameter = "flags"
+}
+
+// The key-queue result of `GetKeyPressed`.
+keyResult : Overrides.Directive
+let keyResult = Overrides.ResultEnum { enum = "KeyboardKey", function = "GetKeyPressed", line = 2 }
+
+// The codepoint result of `GetCharPressed`.
+charResultDirective : Overrides.Directive
+let charResultDirective = Overrides.ResultChar { function = "GetCharPressed", line = 2 }
+
+// The record named `name` in `header`, an empty record when there is none.
+recordNamed : Model.Header -> String -> Records.Record
+let recordNamed header name =
+  Option.withDefault noRecord (List.find (holdsName name) (recordsOf header))
+
+// Whether a record is named `name`.
+holdsName : String -> Records.Record -> Bool
+let holdsName name record = record.name = name
+
+// The records of `header`, `[]` when they cannot be built.
+recordsOf : Model.Header -> List Records.Record
+let recordsOf header = Results.valueOr (fun _ -> []) (Records.records header)
+
+// The record the name lookups fall back to.
+noRecord : Records.Record
+let noRecord = { faiModule = "", leaves = [], name = "" }
+
+tests : Test.Suite Test.Context { FileSystem }
+let tests = Test.describe "fai" [
+  Test.test "the Window module of the committed inputs is exact" case001,
+  Test.test "five wrappers of the committed inputs are exact" case002,
+  Test.test "the Raylib module and the empty shapes are exact" case003,
+  Test.test "every other shape of binding emits its golden" case004,
+  Test.test "the slot blocks of the mapped records are exact" case005,
+  Test.test "the parameter-name rules hold and the refusal names the parameter" case006
+]

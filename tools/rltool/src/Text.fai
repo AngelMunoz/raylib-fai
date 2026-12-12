@@ -33,6 +33,18 @@ example: wordsOf "" = []
 public stripComment : String -> String
 let stripComment text = String.trim (String.take (commentAt 0 text) text)
 
+/// The trimmed text behind the first `//` of `text`; `""` when there is none.
+public comment : String -> String
+let comment text = afterComment (commentAt 0 text) text
+
+// The text behind the `//` seen at `i`, `""` at the end of the line.
+afterComment : Int -> String -> String
+let afterComment i text =
+  if i >= String.length text then "" else String.trim (String.drop (i + 2) text)
+example: comment "int x; // c" = "c"
+example: comment "int x; //  spaced  " = "spaced"
+example: comment "no comment" = ""
+
 // The index of the first `//` at or after `i`, or the length when there is none.
 commentAt : Int -> String -> Int
 let commentAt i text =

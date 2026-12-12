@@ -318,6 +318,7 @@ let vector2GettersGolden = golden [
 closeWindow : Plan.Binding
 let closeWindow = {
   area = "window",
+  comment = "",
   function = "CloseWindow",
   params = [],
   result = Plan.UnitResult
@@ -327,6 +328,7 @@ let closeWindow = {
 windowShouldClose : Plan.Binding
 let windowShouldClose = {
   area = "window",
+  comment = "",
   function = "WindowShouldClose",
   params = [],
   result = Plan.BoolResult
