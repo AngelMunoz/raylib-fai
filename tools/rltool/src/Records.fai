@@ -4,8 +4,11 @@ import errorhandling.Traverse as Traverse
 
 // The mapped structs of SPEC 9.3 flattened into leaf fields: what one record
 // crosses the shim as, and what `gen` reads back through the slot getters.
-/// One leaf of a mapped struct after flattening: its path from the struct (`x`, `texture_id`) and whether it crosses as a `Float` (`double`) instead of an `Int` (`int64_t`).
-public type Leaf = { isFloat : Bool, path : String }
+/// One leaf of a mapped struct after flattening: its path from the struct
+/// (`x`, `texture_id`), whether it crosses as a `Float` (`double`) instead of
+/// an `Int` (`int64_t`), and its type as the header spells it (`float`,
+/// `unsigned int`, `void *`).
+public type Leaf = { cType : String, isFloat : Bool, path : String }
 
 /// A mapped struct with its leaves, in header order. `faiModule` is the Fai
 /// module holding the record (`module` is a keyword).
@@ -66,17 +69,27 @@ fieldLeaf : Model.Header -> String -> String -> Model.Field -> Result (List Leaf
 let fieldLeaf header owner prefix field =
   shaped header owner prefix field.name (Types.resolve header.aliases field.ctype)
 
-// The leaves of a field's resolved type.
+// The leaves of a field's resolved type. A field name with an underscore is
+// refused: leaf paths join names with underscores, so such a name could not be
+// told apart from a nested one.
 shaped : Model.Header -> String -> String -> String -> Model.CType -> Result (List Leaf) (List String)
 let shaped header owner prefix name resolved =
-  if Types.isBase Model.Float resolved || Types.isBase Model.Double resolved then
-    Ok [{ isFloat = true, path = pathOf prefix name }]
+  if hasUnderscore name then
+    Err ["the field " ++ owner ++ "." ++ name ++ " cannot be mapped: a name with an underscore"]
+  else if Types.isBase Model.Float resolved || Types.isBase Model.Double resolved then
+    Ok [{ cType = Types.show resolved, isFloat = true, path = pathOf prefix name }]
   else if Types.isBase Model.Int resolved || Types.isBase Model.UInt resolved then
-    Ok [{ isFloat = false, path = pathOf prefix name }]
+    Ok [{ cType = Types.show resolved, isFloat = false, path = pathOf prefix name }]
   else if isPointer resolved then
-    Ok [{ isFloat = false, path = pathOf prefix name }]
+    Ok [{ cType = Types.show resolved, isFloat = false, path = pathOf prefix name }]
   else
     nestedOrError header owner prefix name resolved
+
+// Whether `name` holds an underscore.
+hasUnderscore : String -> Bool
+let hasUnderscore name = List.length (String.split "_" name) > 1
+example: hasUnderscore "baseSize" = false
+example: hasUnderscore "glyph_count" = true
 
 // Whether `ctype` is a pointer.
 isPointer : Model.CType -> Bool
@@ -145,7 +158,10 @@ example: showLeaves image = "data width height mipmaps format"
 vector2 : Record
 let vector2 = {
   faiModule = "Vector2",
-  leaves = [{ isFloat = true, path = "x" }, { isFloat = true, path = "y" }],
+  leaves = [
+    { cType = "float", isFloat = true, path = "x" },
+    { cType = "float", isFloat = true, path = "y" }
+  ],
   name = "Vector2"
 }
 
@@ -154,11 +170,11 @@ image : Record
 let image = {
   faiModule = "Image",
   leaves = [
-    { isFloat = false, path = "data" },
-    { isFloat = false, path = "width" },
-    { isFloat = false, path = "height" },
-    { isFloat = false, path = "mipmaps" },
-    { isFloat = false, path = "format" }
+    { cType = "void *", isFloat = false, path = "data" },
+    { cType = "int", isFloat = false, path = "width" },
+    { cType = "int", isFloat = false, path = "height" },
+    { cType = "int", isFloat = false, path = "mipmaps" },
+    { cType = "int", isFloat = false, path = "format" }
   ],
   name = "Image"
 }

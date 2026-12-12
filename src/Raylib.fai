@@ -4,7 +4,7 @@ module Raylib
 // `native` instance through its runtime and calls it as `r.raylib.drawText …`.
 //
 // The `foreign` declarations are module-private and mirror the exports of the C
-// shim (`shim/raylib_fai_shim.c`) one for one; they only use types that cross
+// shim (`shim/raylib_fai_shim_gen.c`) one for one; they only use types that cross
 // Fai's marshalled C ABI (`Int`, `Float`, `Bool`, `String`, `Unit`). The
 // enumerations cross as their raylib value: `isKeyPressed` takes a `Key.Key`
 // and passes `Key.toInt key`.

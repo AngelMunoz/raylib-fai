@@ -37,9 +37,11 @@ tools\build-exe.ps1      # AOT: fai build inside the MSVC environment, exe besid
 ### Generated code
 
 `tools/rltool` is the generator, written in Fai. It reads the vendored
-`third-party/raylib/raylib.h` and writes the enumeration modules (`src/Key.fai`,
-`src/LogType.fai`, …), `src/Config.fai`, and the marked regions of `src/Color.fai`
-and `src/Raylib.fai`:
+`third-party/raylib/raylib.h`, `tools/allowlist.txt` (the bound functions, by
+area) and `tools/overrides.txt`, and writes the enumeration modules
+(`src/Key.fai`, `src/LogType.fai`, …), `src/Config.fai`, the marked regions of
+`src/Color.fai` and `src/Raylib.fai`, and the C shim
+`shim/raylib_fai_shim_gen.c`:
 
 ```powershell
 fai run -C . -p rltool --no-daemon -- gen          # rewrite what differs, then: fai fmt -C .
@@ -57,8 +59,9 @@ line, `ok` or `failed`.
 | `src/Color.fai` | the `Color` type and its generated named colors |
 | `src/<Enum>.fai` | generated enumeration unions (`Key`, `LogType`, …) and the `Config` flag set |
 | `src/<Type>.fai` | the record types: `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `Font` |
-| `shim/raylib_fai_shim.c` | the C shim between Fai's marshalled ABI and raylib |
-| `tools/` | fetch raylib, build the shim, build an executable inside the MSVC environment |
+| `shim/raylib_fai_shim.h` | the hand-written half of the C shim: the export macro and the string and color helpers |
+| `shim/raylib_fai_shim_gen.c` | the generated half: one export per bound function |
+| `tools/` | `allowlist.txt`, `overrides.txt`, and the native build scripts (until they move into rltool) |
 | `tools/rltool/` | the generator and tooling, a Fai workspace member |
 | `examples/` | package executables (declared in `fai.toml`) |
 | `tests/` | named test suites for the pure Fai side |

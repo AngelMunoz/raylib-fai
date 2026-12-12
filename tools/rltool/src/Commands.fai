@@ -20,13 +20,25 @@ let run host command =
       message
     ]) |> Results.bind (fun text -> generate host options (Header.parse text))
 
-// Run `gen`: plan against the parsed header, then write what differs or only check it.
+// Run `gen`: plan against the parsed header and the two committed inputs, then
+// write what differs or only check it.
 generate : Host.Host 'e -> Cli.GenOptions -> Result Model.Header (List Model.ParseError) -> Result String (List String) / 'e
 let generate host options parsed =
-  parseProblems parsed |> Results.bind (fun header ->
-    Gen.outputs header.version header |> Results.bind (fun planned ->
-      Gen.decide planned (readOptional host) |> Results.bind (fun changes ->
-        if options.check then Gen.check changes else writeChanges host changes)))
+  parseProblems parsed |> Results.bind (plannedWith host) |> Results.bind (fun planned ->
+    Gen.decide planned (readOptional host) |> Results.bind (fun changes ->
+      if options.check then Gen.check changes else writeChanges host changes))
+
+// The outputs for `header`, once the allowlist and the overrides are read
+// through the host.
+plannedWith : Host.Host 'e -> Model.Header -> Result (List Files.Output) (List String) / 'e
+let plannedWith host header =
+  hostText host "tools/allowlist.txt" |> Results.bind (fun allowText ->
+    hostText host "tools/overrides.txt" |> Results.bind (fun overrideText ->
+      Gen.outputs header allowText overrideText))
+
+// A text file of the host, its problem as a one-element list.
+hostText : Host.Host 'e -> String -> Result String (List String) / 'e
+let hostText host path = host.readFile path |> Results.mapError (fun problem -> [problem])
 
 // The parsed header, with every parse problem as `line <n>: <message>`.
 parseProblems : Result Model.Header (List Model.ParseError) -> Result Model.Header (List String)
