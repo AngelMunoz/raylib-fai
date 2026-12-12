@@ -70,7 +70,7 @@ reaches past the example's own window or needs a person (SPEC.md, section 10):
 
 | Function | Why |
 |---|---|
-| `openURL` | Opens the default browser |
+| `openUrl` | Opens the default browser |
 | `setClipboardText` | Overwrites what is on the clipboard |
 | `setMousePosition` | Moves the pointer on the desktop |
 | `disableCursor`, `enableCursor` | Hide the pointer and let it leave the window, then confine it again |

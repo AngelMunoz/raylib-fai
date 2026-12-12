@@ -1530,7 +1530,11 @@ clipboard) is only checked to return, so that no window manager or desk can
 fail the run. The functions that need their owner are listed in `README.md`.
 Three rules found while writing it: `setConfigFlags` comes before `initWindow`
 (raylib warns otherwise); `maximizeWindow` and `restoreWindow` have a few
-frames between them; `minimizeWindow` is left out (6.8).
+frames between them; `minimizeWindow` is left out (6.8), while
+`isWindowMinimized` is called without a check, like the other window-state
+queries. Every one of the 374 wrappers is called by the gallery, by `proofs`
+or by `hello-world`, except the eleven functions `README.md` lists for the
+owner (**measured**, 2026-12-12).
 
 `fai check` and `fai fmt` need no native artifact. `fai test` does: the
 binding's suites load the shim, and a checkout that has none built answers 40

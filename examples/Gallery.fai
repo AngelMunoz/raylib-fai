@@ -45,6 +45,7 @@ let windowScene r =
   let hidden = r.raylib.isWindowHidden ()
   let focused = r.raylib.isWindowFocused ()
   let resized = r.raylib.isWindowResized ()
+  let minimized = r.raylib.isWindowMinimized ()
   let always = r.raylib.isWindowState Config.windowAlwaysRun
   let _ = r.raylib.clearWindowState Config.windowAlwaysRun
   let unconfigured = r.raylib.isWindowState Config.windowAlwaysRun
