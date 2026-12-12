@@ -14,12 +14,24 @@ let windowHeight = 400
 
 let frameLimit = 60
 
+// The font the text checks load, from the repository root.
+let fontFile = "examples/resources/anonymous_pro_bold.ttf"
+
 // One named check.
 type Check = { label : String, ok : Bool }
 
 // One named check's value.
 passed : String -> Bool -> Check
 let passed label ok = { label = label, ok = ok }
+
+// The camera the drawing checks use: the identity.
+camera : Camera2d.Camera2d
+let camera = {
+  offset = { x = 0.0, y = 0.0 },
+  rotation = 0.0,
+  target = { x = 0.0, y = 0.0 },
+  zoom = 1.0
+}
 
 // The window calls before the first frame, and their checks.
 windowScene : AppRuntime -> List Check / { Raylib.Graphics }
@@ -136,15 +148,6 @@ let textureScene r =
     passed "getPixelDataSize counts 4x4 RGBA as 64 bytes" (r.raylib.getPixelDataSize 4 4 PixelFormat.UncompressedR8g8b8a8 = 64)
   ]
 
-// The camera the drawing checks use: the identity.
-camera : Camera2d.Camera2d
-let camera = {
-  offset = { x = 0.0, y = 0.0 },
-  rotation = 0.0,
-  target = { x = 0.0, y = 0.0 },
-  zoom = 1.0
-}
-
 // The input calls that need no device, and their checks.
 inputScene : AppRuntime -> List Check / { Raylib.Graphics }
 let inputScene r =
@@ -213,6 +216,38 @@ let inputScene r =
     passed "showCursor makes isCursorHidden false" (not shown)
   ]
 
+// The text calls, and their checks.
+textScene : AppRuntime -> List Check / { Raylib.Graphics }
+let textScene r =
+  let default = r.raylib.getFontDefault ()
+  let font = r.raylib.loadFont fontFile
+  let big = r.raylib.loadFontEx fontFile 32
+  let white = r.raylib.genImageColor 128 128 Color.white
+  let squares = r.raylib.loadFontFromImage white Color.black 32
+  let valid = r.raylib.isFontValid font
+  let validDefault = r.raylib.isFontValid default
+  let noFont = r.raylib.isFontValid { font with recs = 0 }
+  let _ = r.raylib.setTextLineSpacing 4
+  let width = r.raylib.measureText "Hello" 20
+  let size = r.raylib.measureTextEx font "Hello" 32.0 2.0
+  let index = r.raylib.getGlyphIndex font 65
+  let atlas = r.raylib.getGlyphAtlasRec font 65
+  let _ = r.raylib.unloadFont squares
+  let _ = r.raylib.unloadFont big
+  let _ = r.raylib.unloadFont font
+  let _ = r.raylib.unloadImage white
+  [
+    passed "getFontDefault gives a valid font" (Font.isValid default && validDefault),
+    passed "loadFont gives a valid font of the default charset" (Font.isValid font && valid && font.glyphCount = 95),
+    passed "loadFontEx gives the size asked" (Font.isValid big && big.baseSize = 32),
+    passed "loadFontFromImage gives a valid font" (Font.isValid squares),
+    passed "isFontValid refuses a font without its rectangles" (not noFont),
+    passed "measureText gives the default font's width" (width = 48),
+    passed "measureTextEx gives the font's size for Hello" (Float.toInt size.x = 93 && Float.toInt size.y = 32),
+    passed "getGlyphIndex of A is its place in the default charset" (index = 33),
+    passed "getGlyphAtlasRec of A is a positive rectangle" (atlas.width > 0.0 && atlas.height > 0.0)
+  ]
+
 // The shape checks that need no frame.
 shapeScene : AppRuntime -> List Check / { Raylib.Graphics }
 let shapeScene r =
@@ -266,14 +301,12 @@ let shapeScene r =
     passed "getSplinePointBezierCubic starts at its first point" (near cubic 0.0 0.0)
   ]
 
-// One frame that draws through every mode and the texture calls. It takes the
-// render target and the texture to draw with.
-draw : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Unit / { Raylib.Graphics }
-let draw r target texture =
+// One frame that draws through every mode, shape, texture and text call. It
+// takes the render target, the texture and the font to draw with.
+draw : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Font.Font -> Unit / { Raylib.Graphics }
+let draw r target texture font =
   let _ = r.raylib.beginDrawing ()
   let _ = r.raylib.clearBackground Color.raywhite
-  let _ = r.raylib.drawRectangle 12 48 320 16 Color.maroon
-  let _ = r.raylib.drawText "raylib-fai gallery" 12 12 20 Color.black
   let _ = r.raylib.beginTextureMode target
   let _ = r.raylib.clearBackground Color.blue
   let _ = r.raylib.drawRectangle 2 2 12 12 Color.white
@@ -285,8 +318,17 @@ let draw r target texture =
   let _ = r.raylib.drawRectangle 450 10 60 60 Color.green
   let _ = r.raylib.endScissorMode ()
   let _ = r.raylib.beginMode2D camera
+  let _ = drawShapes r
   let _ = r.raylib.endMode2D ()
   let _ = drawTextures r texture
+  let _ = r.raylib.drawFps 10 380
+  let _ = r.raylib.drawTextEx font "Hello" { x = 120.0, y = 340.0 } 24.0 2.0 Color.black
+  let _ =
+    r.raylib.drawTextPro font "Pro" {
+      x = 300.0,
+      y = 340.0
+    } { x = 0.0, y = 0.0 } 0.25 24.0 2.0 Color.black
+  let _ = r.raylib.drawTextCodepoint font 65 { x = 480.0, y = 340.0 } 24.0 Color.black
   let _ = r.raylib.endDrawing ()
   ()
 
@@ -445,13 +487,13 @@ let drawShapes r =
 
 // The frame loop: the drawing scene once per frame, until the window closes or
 // the frame limit is reached.
-go : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Int -> Unit / { Raylib.Graphics }
-let go r target texture frames =
+go : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Font.Font -> Int -> Unit / { Raylib.Graphics }
+let go r target texture font frames =
   if r.raylib.windowShouldClose () || frames >= frameLimit then
     ()
   else
-    let _ = draw r target texture
-    go r target texture (frames + 1)
+    let _ = draw r target texture font
+    go r target texture font (frames + 1)
 
 // `frames` empty frames, so the window settles after a state change.
 settle : AppRuntime -> Int -> Unit / { Raylib.Graphics }
@@ -464,8 +506,8 @@ let settle r frames =
     let _ = r.raylib.endDrawing ()
     settle r (frames - 1)
 
-// One frame with the calls that only make sense inside it: the screen read,
-// the screenshot and the two camera transforms.
+// One frame with the calls that only make sense inside it: the screen read
+// and the screenshot, then the two camera transforms.
 frameScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
 let frameScene r =
   let _ = r.raylib.beginDrawing ()
@@ -505,14 +547,16 @@ let cleanup r =
   let _ = remove r "gallery-raw.raw"
   remove r "gallery-shot.png"
 
-// The frame loop's resources in use: a render target and a texture, the
-// frames drawn, then the frame with checks, then the resources released.
+// The frame loop's resources in use: a render target, a texture and a font,
+// the frames drawn, then the frame with checks, then the resources released.
 drawn : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
 let drawn r =
   let target = r.raylib.loadRenderTexture 16 16
   let texture = r.raylib.loadTexture "gallery-export.png"
-  let _ = go r target texture 0
+  let font = r.raylib.loadFont fontFile
+  let _ = go r target texture font 0
   let inside = frameScene r
+  let _ = r.raylib.unloadFont font
   let _ = r.raylib.unloadTexture texture
   let _ = r.raylib.unloadRenderTexture target
   inside
@@ -544,12 +588,21 @@ let main r =
   let second = timingScene r
   let third = textureScene r
   let fourth = inputScene r
-  let fifth = shapeScene r
-  let sixth = drawn r
-  let seventh = lateScene r
+  let fifth = textScene r
+  let sixth = shapeScene r
+  let seventh = drawn r
+  let eighth = lateScene r
   let _ = cleanup r
   let _ = r.raylib.closeWindow ()
-  report r.console (List.concat [first, second, third, fourth, fifth, sixth, seventh])
+  report r.console (List.concat [first, second, third, fourth, fifth, sixth, seventh, eighth])
+
+// Whether `p` is within a thousandth of (`x`, `y`).
+near : Vector2.Vector2 -> Float -> Float -> Bool
+let near p x y = close (p.x - x) && close (p.y - y)
+
+// Whether `d` is within a thousandth of zero.
+close : Float -> Bool
+let close d = d < 0.001 && d > -0.001
 
 // Unload `image` when it holds data.
 unloadIf : AppRuntime -> Image.Image -> Unit / { Raylib.Graphics }
@@ -596,11 +649,3 @@ let removed runtime location =
   match runtime.fs.removeFile location with
   | Ok () -> ()
   | Err _ -> ()
-
-// Whether `p` is within a thousandth of (`x`, `y`).
-near : Vector2.Vector2 -> Float -> Float -> Bool
-let near p x y = close (p.x - x) && close (p.y - y)
-
-// Whether `d` is within a thousandth of zero.
-close : Float -> Bool
-let close d = d < 0.001 && d > -0.001

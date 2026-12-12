@@ -42,3 +42,4 @@ param IsMouseButtonDown button MouseButton
 param IsMouseButtonReleased button MouseButton
 param IsMouseButtonUp button MouseButton
 param SetMouseCursor cursor MouseCursor
+drop LoadFontEx codepoints codepointCount

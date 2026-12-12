@@ -31,6 +31,45 @@ let readRectangle u = {
   y = lastRectangleYRaw u
 }
 
+foreign "fai_rl_last_font_baseSize" lastFontBasesizeRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_glyphCount" lastFontGlyphcountRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_glyphPadding" lastFontGlyphpaddingRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_texture_id" lastFontTextureIdRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_texture_width" lastFontTextureWidthRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_texture_height" lastFontTextureHeightRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_texture_mipmaps" lastFontTextureMipmapsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_texture_format" lastFontTextureFormatRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_recs" lastFontRecsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_font_glyphs" lastFontGlyphsRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `Font` in its slot, every leaf read at once.
+internal readFont : Unit -> Font.Font / { Raylib.Graphics }
+let readFont u =
+  let texture = {
+    format = lastFontTextureFormatRaw u,
+    height = lastFontTextureHeightRaw u,
+    id = lastFontTextureIdRaw u,
+    mipmaps = lastFontTextureMipmapsRaw u,
+    width = lastFontTextureWidthRaw u
+  }
+  {
+    baseSize = lastFontBasesizeRaw u,
+    glyphCount = lastFontGlyphcountRaw u,
+    glyphPadding = lastFontGlyphpaddingRaw u,
+    glyphs = lastFontGlyphsRaw u,
+    recs = lastFontRecsRaw u,
+    texture = texture
+  }
+
 foreign "fai_rl_last_image_data" lastImageDataRaw : Unit -> Int / { Raylib.Graphics }
 
 foreign "fai_rl_last_image_width" lastImageWidthRaw : Unit -> Int / { Raylib.Graphics }

@@ -7,3 +7,114 @@ foreign "fai_rl_draw_text" drawTextRaw : String -> Int -> Int -> Int -> Int -> U
 /// raylib's `DrawText`: Draw text (using default font).
 internal drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }
 let drawText text posX posY fontSize color = drawTextRaw text posX posY fontSize (Color.rgba color)
+
+foreign "fai_rl_get_font_default" getFontDefaultRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetFontDefault`: Get the default Font.
+internal getFontDefault : Unit -> Font.Font / { Raylib.Graphics }
+let getFontDefault u =
+  let _ = getFontDefaultRaw u
+  Slots.readFont ()
+
+foreign "fai_rl_load_font" loadFontRaw : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadFont`: Load font from file into GPU memory (VRAM).
+internal loadFont : String -> Font.Font / { Raylib.Graphics }
+let loadFont fileName =
+  let _ = loadFontRaw fileName
+  Slots.readFont ()
+
+foreign "fai_rl_load_font_ex" loadFontExRaw : String -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadFontEx`: Load font from file with defined codepoints and generation size, use NULL for codepoints and 0 for codepointCount to load the default character set, font size is provided in pixels height.
+internal loadFontEx : String -> Int -> Font.Font / { Raylib.Graphics }
+let loadFontEx fileName fontSize =
+  let _ = loadFontExRaw fileName fontSize
+  Slots.readFont ()
+
+foreign "fai_rl_load_font_from_image" loadFontFromImageRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadFontFromImage`: Load font from Image (XNA style).
+internal loadFontFromImage : Image.Image -> Color.Color -> Int -> Font.Font / { Raylib.Graphics }
+let loadFontFromImage image key firstChar =
+  let _ =
+    loadFontFromImageRaw image.data image.width image.height image.mipmaps image.format (Color.rgba key) firstChar
+  Slots.readFont ()
+
+foreign "fai_rl_is_font_valid" isFontValidRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsFontValid`: Check if font is valid (font data loaded, WARNING: GPU texture not checked).
+internal isFontValid : Font.Font -> Bool / { Raylib.Graphics }
+let isFontValid font =
+  isFontValidRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs
+
+foreign "fai_rl_unload_font" unloadFontRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `UnloadFont`: Unload font from GPU memory (VRAM).
+internal unloadFont : Font.Font -> Unit / { Raylib.Graphics }
+let unloadFont font =
+  unloadFontRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs
+
+foreign "fai_rl_draw_fps" drawFpsRaw : Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawFPS`: Draw current FPS.
+internal drawFps : Int -> Int -> Unit / { Raylib.Graphics }
+let drawFps posX posY = drawFpsRaw posX posY
+
+foreign "fai_rl_draw_text_ex" drawTextExRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTextEx`: Draw text using font and additional parameters.
+internal drawTextEx : Font.Font -> String -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTextEx font text position fontSize spacing tint =
+  drawTextExRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs text position.x position.y fontSize spacing (Color.rgba tint)
+
+foreign "fai_rl_draw_text_pro" drawTextProRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTextPro`: Draw text using Font and pro parameters (rotation).
+internal drawTextPro : Font.Font -> String -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTextPro font text position origin rotation fontSize spacing tint =
+  drawTextProRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs text position.x position.y origin.x origin.y rotation fontSize spacing (Color.rgba tint)
+
+foreign "fai_rl_draw_text_codepoint" drawTextCodepointRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTextCodepoint`: Draw one character (codepoint).
+internal drawTextCodepoint : Font.Font -> Int -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTextCodepoint font codepoint position fontSize tint =
+  drawTextCodepointRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs codepoint position.x position.y fontSize (Color.rgba tint)
+
+foreign "fai_rl_set_text_line_spacing" setTextLineSpacingRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetTextLineSpacing`: Set vertical line spacing when drawing with line-breaks.
+internal setTextLineSpacing : Int -> Unit / { Raylib.Graphics }
+let setTextLineSpacing spacing = setTextLineSpacingRaw spacing
+
+foreign "fai_rl_measure_text" measureTextRaw : String -> Int -> Int / { Raylib.Graphics }
+
+/// raylib's `MeasureText`: Measure string width for default font.
+internal measureText : String -> Int -> Int / { Raylib.Graphics }
+let measureText text fontSize = measureTextRaw text fontSize
+
+foreign "fai_rl_measure_text_ex" measureTextExRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `MeasureTextEx`: Measure string size for Font.
+internal measureTextEx : Font.Font -> String -> Float -> Float -> Vector2.Vector2 / { Raylib.Graphics }
+let measureTextEx font text fontSize spacing =
+  let _ =
+    measureTextExRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs text fontSize spacing
+  Slots.readVector2 ()
+
+foreign "fai_rl_get_glyph_index" getGlyphIndexRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int / { Raylib.Graphics }
+
+/// raylib's `GetGlyphIndex`: Get glyph index position in font for a codepoint (unicode character), fallback to '?' if not found.
+internal getGlyphIndex : Font.Font -> Int -> Int / { Raylib.Graphics }
+let getGlyphIndex font codepoint =
+  getGlyphIndexRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs codepoint
+
+foreign "fai_rl_get_glyph_atlas_rec" getGlyphAtlasRecRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetGlyphAtlasRec`: Get glyph rectangle in font atlas for a codepoint (unicode character), fallback to '?' if not found.
+internal getGlyphAtlasRec : Font.Font -> Int -> Rectangle.Rectangle / { Raylib.Graphics }
+let getGlyphAtlasRec font codepoint =
+  let _ =
+    getGlyphAtlasRecRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs codepoint
+  Slots.readRectangle ()

@@ -52,7 +52,7 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 201 entries, in file order.
+// The committed allowlist's 216 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
@@ -227,6 +227,21 @@ let expectedCommitted = [
   "CheckCollisionPointLine shapes",
   "GetCollisionRec shapes",
   "DrawText text",
+  "GetFontDefault text",
+  "LoadFont text",
+  "LoadFontEx text",
+  "LoadFontFromImage text",
+  "IsFontValid text",
+  "UnloadFont text",
+  "DrawFPS text",
+  "DrawTextEx text",
+  "DrawTextPro text",
+  "DrawTextCodepoint text",
+  "SetTextLineSpacing text",
+  "MeasureText text",
+  "MeasureTextEx text",
+  "GetGlyphIndex text",
+  "GetGlyphAtlasRec text",
   "GenImageColor textures",
   "IsImageValid textures",
   "UnloadImage textures",
@@ -258,7 +273,7 @@ let expectedCommitted = [
   "TakeScreenshot textures"
 ]
 
-// The committed overrides' thirty-one directives, in order.
+// The committed overrides' thirty-two directives, in order.
 expectedOverrides : List String
 let expectedOverrides = [
   "param IsKeyPressed key KeyboardKey",
@@ -291,7 +306,8 @@ let expectedOverrides = [
   "param IsMouseButtonDown button MouseButton",
   "param IsMouseButtonReleased button MouseButton",
   "param IsMouseButtonUp button MouseButton",
-  "param SetMouseCursor cursor MouseCursor"
+  "param SetMouseCursor cursor MouseCursor",
+  "drop LoadFontEx codepoints codepointCount"
 ]
 
 let case001 ctx =
@@ -357,6 +373,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the four directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 201 entries in order" case004,
-  Test.test "the committed overrides parse to their thirty-one directives in order" case005
+  Test.test "the committed allowlist parses to its 216 entries in order" case004,
+  Test.test "the committed overrides parse to their thirty-two directives in order" case005
 ]

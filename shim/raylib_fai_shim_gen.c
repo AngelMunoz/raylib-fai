@@ -67,6 +67,21 @@ static Rectangle fai_rl_rectangle(double x, double y, double width, double heigh
   return v;
 }
 
+static Font fai_rl_font(int64_t baseSize, int64_t glyphCount, int64_t glyphPadding, int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, int64_t recs, int64_t glyphs) {
+  Font v;
+  v.baseSize = (int)baseSize;
+  v.glyphCount = (int)glyphCount;
+  v.glyphPadding = (int)glyphPadding;
+  v.texture.id = (unsigned int)texture_id;
+  v.texture.width = (int)texture_width;
+  v.texture.height = (int)texture_height;
+  v.texture.mipmaps = (int)texture_mipmaps;
+  v.texture.format = (int)texture_format;
+  v.recs = (Rectangle *)(uintptr_t)recs;
+  v.glyphs = (GlyphInfo *)(uintptr_t)glyphs;
+  return v;
+}
+
 static Texture fai_rl_texture(int64_t id, int64_t width, int64_t height, int64_t mipmaps, int64_t format) {
   Texture v;
   v.id = (unsigned int)id;
@@ -111,6 +126,19 @@ FAI_RL_EXPORT double fai_rl_last_rectangle_x(void) { return (double)fai_rl_last_
 FAI_RL_EXPORT double fai_rl_last_rectangle_y(void) { return (double)fai_rl_last_Rectangle.y; }
 FAI_RL_EXPORT double fai_rl_last_rectangle_width(void) { return (double)fai_rl_last_Rectangle.width; }
 FAI_RL_EXPORT double fai_rl_last_rectangle_height(void) { return (double)fai_rl_last_Rectangle.height; }
+
+static Font fai_rl_last_Font;
+
+FAI_RL_EXPORT int64_t fai_rl_last_font_baseSize(void) { return (int64_t)fai_rl_last_Font.baseSize; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_glyphCount(void) { return (int64_t)fai_rl_last_Font.glyphCount; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_glyphPadding(void) { return (int64_t)fai_rl_last_Font.glyphPadding; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_texture_id(void) { return (int64_t)fai_rl_last_Font.texture.id; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_texture_width(void) { return (int64_t)fai_rl_last_Font.texture.width; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_texture_height(void) { return (int64_t)fai_rl_last_Font.texture.height; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_texture_mipmaps(void) { return (int64_t)fai_rl_last_Font.texture.mipmaps; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_texture_format(void) { return (int64_t)fai_rl_last_Font.texture.format; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_recs(void) { return (int64_t)(uintptr_t)fai_rl_last_Font.recs; }
+FAI_RL_EXPORT int64_t fai_rl_last_font_glyphs(void) { return (int64_t)(uintptr_t)fai_rl_last_Font.glyphs; }
 
 static Image fai_rl_last_Image;
 
@@ -804,4 +832,76 @@ FAI_RL_EXPORT void fai_rl_draw_text(const char *text, int64_t text_len, int64_t 
   fai_rl_text_init(&t, text, text_len);
   DrawText(t.text ? t.text : "", (int)pos_x, (int)pos_y, (int)font_size, fai_rl_color(color));
   fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_get_font_default(void) { fai_rl_last_Font = GetFontDefault(); }
+
+FAI_RL_EXPORT void fai_rl_load_font(const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Font = LoadFont(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_load_font_ex(const char *file_name, int64_t file_name_len, int64_t font_size) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Font = LoadFontEx(t.text ? t.text : "", (int)font_size, NULL, 0);
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_load_font_from_image(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, int64_t key, int64_t first_char) {
+  fai_rl_last_Font = LoadFontFromImage(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), fai_rl_color(key), (int)first_char);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_font_valid(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs) {
+  return IsFontValid(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_unload_font(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs) {
+  UnloadFont(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs));
+}
+
+FAI_RL_EXPORT void fai_rl_draw_fps(int64_t pos_x, int64_t pos_y) { DrawFPS((int)pos_x, (int)pos_y); }
+
+FAI_RL_EXPORT void fai_rl_draw_text_ex(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, const char *text, int64_t text_len, double position_x, double position_y, double font_size, double spacing, int64_t tint) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  DrawTextEx(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), t.text ? t.text : "", fai_rl_vector2(position_x, position_y), (float)font_size, (float)spacing, fai_rl_color(tint));
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_draw_text_pro(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, const char *text, int64_t text_len, double position_x, double position_y, double origin_x, double origin_y, double rotation, double font_size, double spacing, int64_t tint) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  DrawTextPro(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), t.text ? t.text : "", fai_rl_vector2(position_x, position_y), fai_rl_vector2(origin_x, origin_y), (float)rotation, (float)font_size, (float)spacing, fai_rl_color(tint));
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_draw_text_codepoint(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, int64_t codepoint, double position_x, double position_y, double font_size, int64_t tint) {
+  DrawTextCodepoint(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), (int)codepoint, fai_rl_vector2(position_x, position_y), (float)font_size, fai_rl_color(tint));
+}
+
+FAI_RL_EXPORT void fai_rl_set_text_line_spacing(int64_t spacing) { SetTextLineSpacing((int)spacing); }
+
+FAI_RL_EXPORT int64_t fai_rl_measure_text(const char *text, int64_t text_len, int64_t font_size) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  return (int64_t)MeasureText(t.text ? t.text : "", (int)font_size);
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_measure_text_ex(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, const char *text, int64_t text_len, double font_size, double spacing) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  fai_rl_last_Vector2 = MeasureTextEx(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), t.text ? t.text : "", (float)font_size, (float)spacing);
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_get_glyph_index(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, int64_t codepoint) {
+  return (int64_t)GetGlyphIndex(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), (int)codepoint);
+}
+
+FAI_RL_EXPORT void fai_rl_get_glyph_atlas_rec(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, int64_t codepoint) {
+  fai_rl_last_Rectangle = GetGlyphAtlasRec(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), (int)codepoint);
 }

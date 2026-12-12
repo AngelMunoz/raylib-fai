@@ -186,6 +186,21 @@ GetCollisionRec
 
 [text]
 DrawText
+GetFontDefault
+LoadFont
+LoadFontEx
+LoadFontFromImage
+IsFontValid
+UnloadFont
+DrawFPS
+DrawTextEx
+DrawTextPro
+DrawTextCodepoint
+SetTextLineSpacing
+MeasureText
+MeasureTextEx
+GetGlyphIndex
+GetGlyphAtlasRec
 
 [textures]
 GenImageColor
