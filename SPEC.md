@@ -46,13 +46,13 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `tests/ColorSpec.fai` | fifteen named cases: packing, and each color function with a value raylib returns, seen through `rgba` |
 | `tests/GeneratedSpec.fai` | fifteen named cases, one per generated module and region |
 | `tests/RecordSpec.fai` | ten named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (21), `c` (8), `fai` (8), `native` (18), `build` (16) and `fetch` (17) |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (21), `c` (9), `fai` (9), `native` (18), `build` (16) and `fetch` (17) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 14 named suites and 639 contracts, 803 tests, pass (2026-12-12;
+  for the tool: 14 named suites and 643 contracts, 809 tests, pass (2026-12-12;
   the 33 `forall`s of `src/Color.fai` also pass on ten runs at the default
   seed, on seven other seeds at 5,000 trials each, and at 20,000 trials).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
@@ -314,6 +314,19 @@ between the call and its getters. Document this at the slot.
 the same slot: the wrapper passes the record's fields, the shim builds the
 struct, calls with its address, stores the result and the wrapper rebuilds the
 record from the getters.
+
+**A struct that owns its data** (`Image`). Every function that rewrites an
+image through `Image *` (`ImageCrop`, `ImageResize`, the `ImageDraw*` family)
+frees the data of the image it is given and allocates new data, or draws into
+the old data. A Fai record holds that address, so `imageCrop img rec` would
+leave `img` holding freed memory: giving `img` to a second function, or
+unloading it, then corrupts the heap. Measured on 2026-12-12 with a scratch
+shim: the process died with exit code 1 and printed nothing. Fai cannot say
+that a value was consumed, so the binding makes these functions pure instead:
+the export gives raylib a copy of the image (`ImageCopy`, every mipmap level)
+and returns the copy as raylib left it. The image given is untouched and stays
+valid until `unloadImage`; the one returned is a second image, to be unloaded
+too. One copy of the pixel data per call is the price (13, performance).
 
 **A result and its out-parameters together** (`LoadImageAnim` with its frame
 count, `CheckCollisionLines` with its collision point) return one Fai record:
@@ -1051,7 +1064,10 @@ A leaf field is a `float` (crossing as a `Float`), an `int` or `unsigned int`
 (as an `Int`) or a pointer (as an `Int` holding the address). A nested struct
 is flattened into its leaves, each path joined with `_` (`texture_id`,
 `source_width`), and the generator reaches a field by name. A field of any
-other type is an error.
+other type is an error. `Image` is the one struct that owns its data: a second
+table, `Tables.copies`, holds for it the leaf with the pointer (`data`) and
+the raylib function that copies it (`ImageCopy`), and an out parameter of an
+owned struct is copied before the call (6.4).
 
 **Parameters.**
 
@@ -1064,7 +1080,7 @@ other type is an error.
 | `const char *` | `String` | `String`; a `fai_rl_text` copy, as today |
 | `Color` | `Color.Color` | `Int`, unpacked by `Color.rgba` |
 | a mapped struct by value | its record | one scalar per leaf field, in header order, named `<parameter>_<path>` and rebuilt by a struct builder |
-| a pointer to a mapped struct that is not an array, when the function has a `result … Record` directive, or when the result is `void` and no other pointer stays in the signature (a dropped one and a `const char *` do not count) | its record; under a record directive a field of the record, otherwise the Fai result is the record as raylib left it | the leaf fields, as above; the shim passes a local's address and stores the result in the slot |
+| a pointer to a mapped struct that is not an array, when the function has a `result … Record` directive, or when the result is `void` and no other pointer stays in the signature (a dropped one and a `const char *` do not count) | its record; under a record directive a field of the record, otherwise the Fai result is the record as raylib left it | the leaf fields, as above; the shim passes a local's address and stores the result in the slot. A struct that owns its data (`Tables.copies`: `Image`) is copied first, so the record the export was called with stays valid (6.4) |
 | a pointer to a mapped struct that is an array: `const`, or followed by an `int` named `count` or ending in `Count` | error: `the parameter <Function>.<name> cannot be mapped: an array of <Record>, which the FFI cannot carry` | |
 | any other pointer to a mapped struct, beside another pointer or beside a result, without a `result … Record` directive | error: `the parameter <Function>.<name> cannot be mapped: <type>, a pointer that is not the one out parameter of a function with a void result` | |
 | a `const` pointer to anything else (`const void *`, `const unsigned char *`) | `Int`, the address | `Int`, `int64_t`, cast to the pointer type at the call |
@@ -1244,9 +1260,10 @@ parameter as its raylib enumeration type (`(KeyboardKey)key`,
 **The C file.** `shim/raylib_fai_shim_gen.c` starts with two comment lines, a
 four-line description and `#include "raylib_fai_shim.h"`. Then come sections in
 this order, each only when it has content: the struct builders, for the
-records a binding takes by value or writes through a pointer; the result
-slots, one per record a binding returns or writes, each with its getters; and
-one section per area, in table order, holding its exports a blank line apart.
+records a binding takes by value or writes through a pointer, and behind them
+the copy function of each owned struct a binding rewrites; the result slots,
+one per record a binding returns or writes, each with its getters; and one
+section per area, in table order, holding its exports a blank line apart.
 A section title is `// --- <title> ` filled with `-` to 75 columns. A leaf
 field's C name is its path with `_` as `.`, which is why a record field may
 not hold an underscore.
@@ -1258,7 +1275,14 @@ signature up to ` {` fits in 100 columns; otherwise the signature ends in
 string parameter's local is `t`, then `t2`, then `t3`: declared and
 initialized before the call, freed after it in reverse order. A struct written
 through a pointer is rebuilt into a local named after the parameter, passed as
-`&local`, and stored into its slot after the call. A string result is four
+`&local`, and stored into its slot after the call. A struct that owns its data
+is copied in between, `local = fai_rl_copy_image(local);`, where the copy
+function stands behind the builders, a comment of four lines and raylib's own
+`ImageCopy` behind a check of the data pointer: an image without data comes
+back as it is, so one that is invalid stays invalid. The wrapper of such a
+binding says so in a second doc comment line, naming its parameter: `/// It
+takes a copy of <name>: the image given is left as it was.` A string result is
+four
 statements: keep raylib's pointer, turn `NULL` into `""`, write `*out_len`
 with `strlen`, and return it. A color result is one statement,
 `return fai_rl_packed(<call>);`, on the same line rule as a `bool` result's.
@@ -1431,7 +1455,7 @@ which phases took each task.
 | P7 | **Native tooling**, done on Windows in two steps. `rltool build` compiles the shim and `rltool exe` builds an executable beside the DLL, replacing `build-shim.ps1`, `build-exe.ps1` and `vsenv.ps1` (P7a); `rltool fetch` downloads, verifies and extracts, replacing `fetch-raylib.ps1` (P7b). | Each command does on Windows what its script did, verified here, and the scripts are deleted. The macOS and Linux branches are written and left for the owner to verify. | T6, T7 |
 | P8 | **P1 scope.** A first step fixed what a dry run of all 216 functions found in the generator and the build command: a crashed compiler reported as a successful build, a text result on a function without parameters, several `Color` parameters with one name, and a raw foreign taking a wrapper's name. Then six batches that each end with a commit: window and timing; textures; drawing (which needs the render textures); input; shapes; text. The gallery example grows with each. All six batches are done: 216 functions, `gallery: 79 passed, 0 failed`. What 8.3 blocks stays unbound and is listed in `README.md`; monitor information, the glyph records and the fixed-size variants belong to P2. | Every P1 function is bound, or listed in `README.md` as blocked or left to the owner; the gallery example calls each one that an unattended run can; section 10 passes for each batch. | T3 |
 | P9 | **Color math** in Fai, done: thirteen functions in `src/Color.fai` (7.3) with 38 `example`s that hold raylib's values and 32 `forall`s, fifteen named cases in `tests/ColorSpec.fai`, and ten checks and two swatches in the gallery. | A contract per function with a value taken from raylib, and a `forall` wherever there is a law: `gallery: 89 passed, 0 failed` on both run paths, and the port compared with raylib's own functions on 55,018 calls. | T4 |
-| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in six steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`): done, with goldens for both and no binding using them until step 4. (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions: done, with 32 checks in the gallery. (5) The image functions, checked pixel by pixel through `getImageColor`. (6) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
+| P10 | **P2 scope**: image functions, monitor and icon calls, fixed-size array variants, in seven steps that each end with a commit. (1) The planner refuses every pointer the FFI cannot carry: done, with nine named cases (9.3). (2) The generator gains a `Color` result, the `GlyphInfo` record and the `Gesture` flag set: done, with goldens for the five shapes it opens and a dry run through the real shim; no binding uses them until step 4. (3) A record result for the functions that return several things (`LoadImageAnim`, `CheckCollisionLines`): done, with goldens for both and no binding using them until step 4. (4) The monitors, the shapes texture, the gestures, the glyph record and those three functions: done, with 32 checks in the gallery. (5) An image a function rewrites is copied first, so the `Image *` functions stay pure and the image given keeps its data (6.4): done, with a golden for the export and its file and a rehearsal through the real shim; no binding uses it until step 6. (6) The image functions, checked pixel by pixel through `getImageColor`. (7) Fixed-size variants of the pointer-array draws, the polygon collision and the window icons. | As P8: section 10 for each step; every P2 function is bound, or listed in `README.md` as blocked. | T5 |
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. | Written and reviewed. Each is verified by the owner on that system, because none can run here. | T6, T7 |
 | P12 | **Release hygiene.** License, `changelog.md`, CI for steps 1 to 4 of section 10, `README.md`. | CI is green on a fresh checkout. The tag `v0.1.0` is left to the owner. | T10 |
 | P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each. | T8, T9 |
@@ -1457,7 +1481,9 @@ commit.
   report failure in their last output line and a script checks that line.
 - **Performance.** The per-call cost of the foreign path is not measured beyond
   the example (120 frames in about 2 s at a 60 FPS target). A batch of draw
-  calls per frame is the workload to measure first.
+  calls per frame is the workload to measure first. A function that rewrites an
+  image copies its pixel data first, every mipmap level (6.4): one `memcpy` of
+  the image per call, and one more image alive until it is unloaded.
 - **Thread affinity** is a convention (7.5), not enforced.
 - **Unicode text.** `drawText` uses the font's glyphs. Custom codepoints need a
   buffer, so only raylib's default charset is available through `loadFontEx`.

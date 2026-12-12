@@ -112,7 +112,8 @@ includeLines : List String
 let includeLines = ["", "#include \"raylib_fai_shim.h\"", ""]
 
 // The struct builders section: the records some binding takes by value or
-// writes through a pointer, in the order the bindings first use them.
+// writes through a pointer, in the order the bindings first use them, and
+// behind their builders the copy function of each one that owns its data.
 buildersSection : List Plan.Binding -> List String
 let buildersSection bindings =
   let records = builderRecords bindings
@@ -126,7 +127,47 @@ let buildersSection bindings =
       "// The leaf fields of a struct parameter, in header order, put back into",
       "// raylib's struct.",
       ""
-    ] (spread (List.map builder records))
+    ] (spread (List.append (List.map builder records) (copyFunctions bindings)))
+
+// The copy functions of the owned records some binding rebuilds as an out
+// parameter it rewrites, in the order the bindings first use them.
+copyFunctions : List Plan.Binding -> List String
+let copyFunctions bindings = List.concatMap copyOf (outRecords bindings)
+
+// The copy function of `record` when it owns its data, `[]` otherwise.
+copyOf : Records.Record -> List String
+let copyOf record =
+  match Tables.findCopy record.name with
+  | Some table -> [copyFunction record table]
+  | None -> []
+
+/// The function that copies an owned `record`: raylib's own copy, behind a
+/// check that the record holds data.
+public copyFunction : Records.Record -> Tables.CopyTable -> String
+let copyFunction record table = String.join "\n" (copyLines record table)
+example: copyFunction sampleImage imageCopy = String.join "\n" [
+  "// The copy of a struct that a function rewrites through its pointer: raylib",
+  "// frees the data of the struct it is given, so the copy takes that place, and",
+  "// the Fai record the export was called with stays valid. One without data is",
+  "// returned as it is.",
+  "static Image fai_rl_copy_image(Image value) {",
+  "  if (!value.data) return value;",
+  "  return ImageCopy(value);",
+  "}"
+]
+
+// The copy function's lines for `record`.
+copyLines : Records.Record -> Tables.CopyTable -> List String
+let copyLines record table = [
+  "// The copy of a struct that a function rewrites through its pointer: raylib",
+  "// frees the data of the struct it is given, so the copy takes that place, and",
+  "// the Fai record the export was called with stays valid. One without data is",
+  "// returned as it is.",
+  "static " ++ record.name ++ " " ++ copyName record ++ "(" ++ record.name ++ " value) {",
+  "  if (!value." ++ table.data ++ ") return value;",
+  "  return " ++ table.copy ++ "(value);",
+  "}"
+]
 
 // The result slots section: the records some binding returns or writes through
 // a pointer, in the order the bindings first use them, and behind them the int
@@ -211,6 +252,24 @@ paramRecord : Plan.ResultPlan -> List Records.Record -> Plan.ParamPlan -> List R
 let paramRecord result kept plan =
   match plan with
   | Plan.StructParam struct -> addRecord kept struct.record
+  | _ -> outParam result kept plan
+
+/// The records some binding rebuilds as an out parameter it rewrites, in the
+/// order the bindings first use them.
+public outRecords : List Plan.Binding -> List Records.Record
+let outRecords bindings = List.foldl outRecord [] bindings
+
+// `kept` with every record `binding` rebuilds as an out parameter, in
+// parameter order.
+outRecord : List Records.Record -> Plan.Binding -> List Records.Record
+let outRecord kept binding = List.foldl (outParam binding.result) kept binding.params
+
+// `kept` with the record of an out struct parameter that `result` lets the
+// binding rebuild, and so rewrite; an out struct of a record result has no
+// builder, its local is zeroed.
+outParam : Plan.ResultPlan -> List Records.Record -> Plan.ParamPlan -> List Records.Record
+let outParam result kept plan =
+  match plan with
   | Plan.OutStructParam out -> if isRecordResult result then kept else addRecord kept out.record
   | _ -> kept
 
@@ -425,22 +484,40 @@ let textInit n name = [
 textLocal : Int -> String
 let textLocal n = if n = 1 then "t" else "t" ++ Int.toString n
 
-// The builder statement of the one out struct parameter, if there is one.
+// The builder statement of the one out struct parameter, if there is one, and
+// behind it the copy of a struct that owns its data: raylib frees that data,
+// and the Fai record the local was built from must stay valid.
 outBuilder : List Plan.ParamPlan -> List String
 let outBuilder params =
   match params with
   | [] -> []
-  | Plan.OutStructParam out :: _ -> [builderStatement out]
+  | Plan.OutStructParam out :: _ -> builderStatements out
   | _ :: rest -> outBuilder rest
+
+// One out struct parameter's builder statement, then its copy statement when
+// its struct owns its data.
+builderStatements : { cName : String, record : Records.Record } -> List String
+let builderStatements out =
+  match Tables.findCopy out.record.name with
+  | Some _ -> [builderStatement out, copyStatement out]
+  | None -> [builderStatement out]
 
 // One out struct parameter's builder statement.
 builderStatement : { cName : String, record : Records.Record } -> String
 let builderStatement out =
   out.record.name ++ " " ++ out.cName ++ " = " ++ builderName out.record ++ "(" ++ String.join ", " (List.map (leafArg out.cName) out.record.leaves) ++ ");"
 
+// One out struct parameter's copy statement.
+copyStatement : { cName : String, record : Records.Record } -> String
+let copyStatement out = out.cName ++ " = " ++ copyName out.record ++ "(" ++ out.cName ++ ");"
+
 // The C name of the builder that reassembles `record`.
 builderName : Records.Record -> String
 let builderName record = "fai_rl_" ++ Naming.snake record.name
+
+// The C name of the function that copies `record`.
+copyName : Records.Record -> String
+let copyName record = "fai_rl_copy_" ++ Naming.snake record.name
 
 // The call and its result, or the call that stores through a pointer.
 callLines : Plan.Binding -> List String
@@ -628,6 +705,37 @@ let sampleVector2 = {
   name = "Vector2"
 }
 
+// The hand-made record of `Rectangle`, for the examples.
+sampleRectangle : Records.Record
+let sampleRectangle = {
+  faiModule = "Rectangle",
+  leaves = [
+    { cType = "float", isFloat = true, path = "x" },
+    { cType = "float", isFloat = true, path = "y" },
+    { cType = "float", isFloat = true, path = "width" },
+    { cType = "float", isFloat = true, path = "height" }
+  ],
+  name = "Rectangle"
+}
+
+// The hand-made record of `Image`, one pointer leaf, for the examples.
+sampleImage : Records.Record
+let sampleImage = {
+  faiModule = "Image",
+  leaves = [
+    { cType = "void *", isFloat = false, path = "data" },
+    { cType = "int", isFloat = false, path = "width" },
+    { cType = "int", isFloat = false, path = "height" },
+    { cType = "int", isFloat = false, path = "mipmaps" },
+    { cType = "int", isFloat = false, path = "format" }
+  ],
+  name = "Image"
+}
+
+// The copy table of `Image`, for the examples.
+imageCopy : Tables.CopyTable
+let imageCopy = { copy = "ImageCopy", data = "data", raylib = "Image" }
+
 // The binding the hand-written shim shows for `CloseWindow`.
 closeWindow : Plan.Binding
 let closeWindow = {
@@ -637,6 +745,28 @@ let closeWindow = {
   params = [],
   result = Plan.UnitResult
 }
+
+// The binding the hand-written shim shows for `ImageCrop`: an image it
+// rewrites, so the export copies it first.
+imageCrop : Plan.Binding
+let imageCrop = {
+  area = "textures",
+  comment = "",
+  function = "ImageCrop",
+  params = [
+    Plan.OutStructParam { cName = "image", record = sampleImage },
+    Plan.StructParam { cName = "crop", record = sampleRectangle }
+  ],
+  result = Plan.OutStructResult sampleImage
+}
+example: export imageCrop = String.join "\n" [
+  "FAI_RL_EXPORT void fai_rl_image_crop(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, double crop_x, double crop_y, double crop_width, double crop_height) {",
+  "  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);",
+  "  image = fai_rl_copy_image(image);",
+  "  ImageCrop(&image, fai_rl_rectangle(crop_x, crop_y, crop_width, crop_height));",
+  "  fai_rl_last_Image = image;",
+  "}"
+]
 
 // The binding the hand-written shim shows for `WindowShouldClose`.
 windowShouldClose : Plan.Binding

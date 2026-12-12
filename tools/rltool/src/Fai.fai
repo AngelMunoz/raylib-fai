@@ -54,10 +54,9 @@ let foreignTypes binding =
 /// name avoids the area's other declarations.
 public wrapper : List Plan.Binding -> Plan.Binding -> String
 let wrapper bindings binding =
-  String.join "\n" (List.append [
-    docOf binding,
+  String.join "\n" (List.append (docLines binding) (List.append [
     signatureOf binding
-  ] (bodyLines (callOf bindings binding) binding))
+  ] (bodyLines (callOf bindings binding) binding)))
 
 /// One record's part of `Slots`: its getter foreigns and its reader.
 public slotBlock : Records.Record -> String
@@ -690,7 +689,30 @@ let sameArea binding area = area.allowlist = binding.area
 methodName : Plan.Binding -> String
 let methodName binding = Naming.lowerCamel binding.function
 
-// The wrapper's doc comment: the header's comment behind the raylib name.
+// The wrapper's doc comment: the header's comment behind the raylib name, then
+// the line of every out parameter the binding copies before it rewrites it.
+docLines : Plan.Binding -> List String
+let docLines binding =
+  List.append [docOf binding] (List.concatMap (copiedLine binding.result) binding.params)
+
+// The doc line of an out parameter whose struct owns its data, `[]` for any
+// other parameter.
+copiedLine : Plan.ResultPlan -> Plan.ParamPlan -> List String
+let copiedLine result plan =
+  match plan with
+  | Plan.OutStructParam out -> copyDoc out (Tables.findCopy out.record.name)
+  | _ -> []
+
+// The doc line when the out parameter's record has a copy table, `[]` otherwise.
+copyDoc : { cName : String, record : Records.Record } -> Option Tables.CopyTable -> List String
+let copyDoc out table =
+  match table with
+  | Some _ -> [
+    "/// It takes a copy of `" ++ Plan.fieldName out.cName ++ "`: the image given is left as it was."
+  ]
+  | None -> []
+
+// The wrapper's first doc line: the header's comment behind the raylib name.
 docOf : Plan.Binding -> String
 let docOf binding =
   let head = "/// raylib's `" ++ binding.function ++ "`"

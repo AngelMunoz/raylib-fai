@@ -100,3 +100,20 @@ public findStruct : String -> Option StructTable
 let findStruct name = List.find (fun row -> row.raylib = name) structs
 example: findStruct "Camera2D" = Some { faiModule = "Camera2d", raylib = "Camera2D" }
 example: findStruct "Color" = None
+
+/// One mapped struct that owns its data, which raylib frees when a function
+/// rewrites the struct through a pointer parameter: the raylib type, the leaf
+/// that holds the pointer to the data, and the raylib function that copies it.
+public type CopyTable = { copy : String, data : String, raylib : String }
+
+/// The owned structs of SPEC 9.3: `Image`. A function that rewrites one
+/// through a pointer is given a copy, so the Fai record the export was called
+/// with stays valid.
+public copies : List CopyTable
+let copies = [{ copy = "ImageCopy", data = "data", raylib = "Image" }]
+
+/// The copy table of the mapped struct named `name`, `None` when it owns nothing.
+public findCopy : String -> Option CopyTable
+let findCopy name = List.find (fun table -> table.raylib = name) copies
+example: findCopy "Image" = Some { copy = "ImageCopy", data = "data", raylib = "Image" }
+example: findCopy "Texture" = None

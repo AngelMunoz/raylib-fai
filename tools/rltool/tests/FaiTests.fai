@@ -966,6 +966,28 @@ let checkRecordModules bindings =
     ])
   ]
 
+// The crop of an image in place.
+imageCropSnippet : String
+let imageCropSnippet = "RLAPI void ImageCrop(Image *image, Rectangle crop);"
+
+let case009 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkCopiedImage
+
+// The wrapper of a function that rewrites an image says it takes a copy; the
+// one of a texture's out parameter does not.
+checkCopiedImage : Model.Header -> Test.Check
+let checkCopiedImage header = Expect.all [
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `ImageCrop`: Crop an image to a defined rectangle.",
+    "/// It takes a copy of `image`: the image given is left as it was.",
+    "internal imageCrop : Image.Image -> Rectangle.Rectangle -> Image.Image / { Raylib.Graphics }",
+    "let imageCrop image crop =",
+    "  let _ =",
+    "    imageCropRaw image.data image.width image.height image.mipmaps image.format crop.x crop.y crop.width crop.height",
+    "  Slots.readImage ()"
+  ])) (oneWrapper header imageCropSnippet (entryFor "textures" "ImageCrop") []),
+  Expect.isTrue "the wrapper of a texture's out parameter has no copy line" (not (String.contains (shownText (oneWrapper header mipmapsSnippet (entryFor "textures" "GenTextureMipmaps") [])) "takes a copy"))
+]
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "fai" [
   Test.test "the Window module of the former inputs is exact" case001,
@@ -975,5 +997,6 @@ let tests = Test.describe "fai" [
   Test.test "the slot blocks and the joined Slots module are exact" case005,
   Test.test "the parameter-name rules hold and the refusal names the parameter" case006,
   Test.test "the two load-image bindings name their raw foreigns apart" case007,
-  Test.test "a record result types its area module and reads its slots" case008
+  Test.test "a record result types its area module and reads its slots" case008,
+  Test.test "a wrapper that rewrites an owned image says it takes a copy" case009
 ]
