@@ -1,120 +1,161 @@
-# Getting started
+# Getting Started
 
-raylib-fai is [raylib](https://github.com/raysan5/raylib) 6.2 for
-[Fai](https://github.com/Krzysztof-Cieslak/fai) 0.1.x: a `Raylib.Graphics`
-capability over a small C shim. This page takes you from a checkout to a
-window, and then to using the package from your own project.
+`raylib-fai` binds [raylib](https://github.com/raysan5/raylib) 6.2 to [Fai](https://github.com/Krzysztof-Cieslak/fai) `0.1.x` as a `Raylib.Graphics` capability backed by a small C shim (`raylib_fai_shim`).
+
+## Why you must build locally
+
+Fai packages distribute **Fai source code**, not precompiled native binaries, and `fai 0.1.0` does not run custom C builds when fetching a dependency:
+
+- `native/` is gitignored and built on your machine once per target (`rltool fetch` + `rltool build`).
+- A `{ git = "..." }` dependency in `fai.toml` will typecheck (`fai check`), **but cannot run** because Fai loads `raylib_fai_shim` from its source cache where `native/` does not exist.
+- Until Fai supports package-managed native build steps, **anyone building a project with `raylib-fai` must clone this repository locally, build the native artifacts once, and depend on it by local path**.
+
+---
 
 ## Prerequisites
 
-You need:
+Install these before using `raylib-fai`:
 
-- `fai` 0.1.x on your `PATH` (the manifest pins `fai-version = "^0.1.0"`).
-- `curl` and `tar` for the fetch step; both ship with Windows 10 and
-  later, macOS and Linux. You also need `git` for Git dependencies (on
-  Windows, install it; it does not ship with the system).
-- A C toolchain for the shim and for `fai build`:
-  - Windows: Visual Studio or Build Tools with the C++ toolchain for your
-    architecture. No developer prompt is needed; `rltool` finds the
-    installation itself.
-  - macOS: Xcode's command line tools (`cc`).
-  - Linux: `cc` plus the X11 and OpenGL development packages
-    (`libx11-dev` and `libgl1-mesa-dev` on Debian and Ubuntu,
-    `libX11-devel` and `mesa-libGL-devel` on Fedora).
+- **`fai` `0.1.x`** on `PATH` (this package targets `fai-version = "^0.1.0"`).
+- **`git`**, **`curl`**, and **`tar`** (`curl` and `tar` ship with Windows 10 1803+, macOS, and Linux).
+- **A C toolchain** for compiling the shim and linking executables (`fai build`):
+  - **Windows (`aarch64` / `x86_64`)**: Visual Studio or Visual Studio Build Tools with the C++ toolchain for your architecture (no Developer Command Prompt needed; `rltool` locates it with `vswhere.exe`).
+  - **macOS (`aarch64` / `x86_64`)**: Xcode Command Line Tools (`xcode-select --install`).
+  - **Linux (`aarch64` / `x86_64`)**: `cc` plus X11 and OpenGL development headers:
+    - Debian / Ubuntu: `sudo apt install libx11-dev libgl1-mesa-dev`
+    - Fedora: `sudo dnf install libX11-devel mesa-libGL-devel`
 
-See [platforms.md](platforms.md) for the per-target details.
+See [platforms.md](platforms.md) for target verification status and runtime library loading details.
 
-## Build the native side once
+---
 
-The Fai sources need no native artifact to check or format, but running
-anything — and `fai test` — loads the shim, so build it first:
+## 1. Clone and build the native shim (once per machine)
+
+Clone `raylib-fai` beside your project, download the pinned raylib 6.2 release, and compile the C shim:
 
 ```sh
-fai run -C . -p rltool --no-daemon -- fetch   # official raylib into native/<target>/raylib
-fai run -C . -p rltool --no-daemon -- build   # native/<target>/ holds the shim library
+git clone <repo-url> raylib-fai
+cd raylib-fai
+
+fai run -C . -p rltool --no-daemon -- fetch   # downloads raylib 6.2 into native/<target>/raylib
+fai run -C . -p rltool --no-daemon -- build   # builds native/<target>/raylib_fai_shim.{dll|so|dylib}
 ```
 
-`fetch` checks the download against a pinned SHA-256 and against the
-vendored `third-party/raylib/raylib.h`. Both commands end with `ok` or
-`failed`; a Fai program cannot set an exit code.
+`fetch` verifies the download against a pinned SHA-256 checksum and checks that its `include/raylib.h` matches `third-party/raylib/raylib.h`. Both commands end by printing `ok` or `failed`.
 
-## Run the examples
+### Verify with the bundled examples
 
-The three examples stay open until you close them:
+Each example opens a window and stays open until you press `Escape` or close the window:
 
 ```sh
-fai run -C . --no-daemon --bin hello-world      # hello-world: a first window
-fai run -C . --no-daemon --bin gallery          # showcase: six scenes, keys 1-6 or Left/Right switch
-fai run -C . --no-daemon --bin probe            # prints: probe: 13 passed, 0 failed, then stays live
+fai run -C . --no-daemon --bin hello-world   # minimal window + text + rectangle
+fai run -C . --no-daemon --bin gallery       # 6-scene showcase (keys 1-6 or Left/Right)
+fai run -C . --no-daemon --bin probe         # 13 FFI crossing checks + live FPS/mouse/key
 ```
 
-`gallery` is the tutorial: shapes, text and a UTF-8 font, images and
-textures, input with the point buffer, a 2D camera with a shader, and
-audio. `probe` is the diagnostic: thirteen crossing checks on screen
-with live frame and input values. Verification proper is `fai test`
-(971 tests, no window needed).
-
-Or build executables (AOT) beside the shim and run them directly:
+You can also run the pure test suite (requires the built shim, opens no window):
 
 ```sh
-fai run -C . -p rltool --no-daemon -- exe gallery
-fai run -C . -p rltool --no-daemon -- exe probe
+fai test -C . --locked --no-daemon
 ```
 
-On Linux the built executables need the shim on the library path, exactly
-as `rltool exe` prints: run them with
-`LD_LIBRARY_PATH=native/<target>` (for example
-`native/aarch64-unknown-linux-gnu`). On Windows the executable finds the
-DLL beside it.
+---
 
-## Use it from your own package
+## 2. Use `raylib-fai` in your own Fai project
 
-On `fai 0.1.0` the dependency form that runs is a local path. Clone this
-repository beside yours, build its native side once (next paragraph),
-and depend on the checkout:
+Suppose your project sits next to `raylib-fai`:
+
+```text
+workspace/
+  raylib-fai/     # cloned and built above
+  my-game/
+    fai.toml
+    src/Main.fai
+```
+
+### Configure `fai.toml`
+
+Add `raylib-fai` as a path dependency in `my-game/fai.toml`:
 
 ```toml
+manifest-version = 1
+
+[package]
+name = "my-game"
+version = "0.1.0"
+default-run = "my-game"
+fai-version = "^0.1.0"
+
 [dependencies]
 raylib = { path = "../raylib-fai", version = "^0.1.0" }
+
+[[bin]]
+name = "my-game"
+path = "src/Main.fai"
 ```
 
-A Git dependency (`raylib = { git = "<this repository>", version = "^0.1.0" }`)
-resolves and type-checks, but a program using the capability cannot run
-yet: the shim loads from fai's source-cache copy of the package, that
-copy is reset to the committed tree, and Fai v1 has no native build or
-download step to place the built shim there. Use the path form until
-that changes. Then build a runtime that carries the capability:
+### Write `src/Main.fai`
+
+Import the `raylib.*` modules you need, wire `Raylib.native` into your runtime record, and run your frame loop:
 
 ```fai
+module Main
+
+import raylib.Color
+import raylib.Key
+import raylib.LogType
 import raylib.Raylib
 
 public type AppRuntime = { console : Console, raylib : Raylib.Graphics }
+
 let runtime = { console = stdConsole, raylib = Raylib.native }
+
+loop : AppRuntime -> Int -> Unit / { Console, Raylib.Graphics }
+let loop r frames =
+  if r.raylib.windowShouldClose () then
+    let _ = r.console.writeLine ("Closed after " ++ Int.toString frames ++ " frames")
+    r.raylib.closeWindow ()
+  else
+    let _ = r.raylib.beginDrawing ()
+    let _ = r.raylib.clearBackground Color.raywhite
+    let _ = r.raylib.drawRectangle 24 64 240 24 Color.maroon
+    let _ = r.raylib.drawText ("Frame " ++ Int.toString frames) 24 24 20 Color.black
+    let _ = r.raylib.endDrawing ()
+    loop r (frames + 1)
 
 public main : AppRuntime -> Unit / { Console, Raylib.Graphics }
 let main r =
-  let _ = r.raylib.initWindow 800 450 "raylib-fai"
+  let _ = r.raylib.setTraceLogLevel LogType.Warning
+  let _ = r.raylib.initWindow 800 450 "my-game"
   let _ = r.raylib.setTargetFps 60
-  go r 0
+  let _ = r.raylib.setExitKey Key.Escape
+  loop r 0
 ```
 
-Your project still needs the native artifacts for its target. They live
-inside the checkout, not in your project: change into the checkout
-(`rltool` works from the working directory) and run the `fetch` and
-`build` commands above once per target. The manifest's `[[platform]]`
-blocks then resolve `raylib_fai_shim` from `native/<target>` for you.
+Run it with:
 
-## If something fails
+```sh
+fai run -C my-game --no-daemon
+```
 
-- `could not load native library raylib_fai_shim`: the shim is not built
-  for your target yet. Run the `fetch` and `build` commands above.
-- `cannot find -lGL` or `-lX11` on Linux: the X11/OpenGL development
-  packages are missing (see Prerequisites).
-- The window opens but the process does not exit, or the driver is a
-  virtual one (WSLg, a VM, Xvfb): use software rendering,
-  `LIBGL_ALWAYS_SOFTWARE=1`. Hosted CI has no display at all; the
-  examples are meant to be run where a display exists, and
-  [platforms.md](platforms.md) explains the split.
-- Audio checks do nothing: no audio device opened. The binding reports
-  that through `isAudioDeviceReady`, and well-behaved programs skip audio
-  work when it is false.
+---
+
+## 3. Building standalone executables (AOT)
+
+`fai build` links your executable against `raylib_fai_shim`, so the built binary needs the shim library at runtime:
+
+- **Windows**: `fai build` requires `link.exe` on `PATH` or inside a Visual Studio Developer Command Prompt. (Inside `raylib-fai` itself, `fai run -C . -p rltool --no-daemon -- exe <bin-name>` launches the Visual Studio environment automatically and places `<bin-name>.exe` next to `raylib_fai_shim.dll`.) When distributing your own `.exe`, copy `native/<target>/raylib_fai_shim.dll` next to your executable.
+- **Linux**: run with `LD_LIBRARY_PATH=../raylib-fai/native/<target> ./my-game` (or ship `libraylib_fai_shim.so` alongside an RPATH/loader setup).
+- **macOS**: the dylib's install name points to the build directory in `native/<target>/` (override with `DYLD_LIBRARY_PATH` when relocating).
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause & fix |
+|---|---|
+| `could not load native library raylib_fai_shim` | The shim has not been fetched/built for your host target yet. Run `fetch` and `build` in `raylib-fai`. |
+| `FAI0003: program not found` (`link.exe`) | On Windows, run `fai build` from a Visual Studio Developer Prompt (or use `rltool exe` inside `raylib-fai`). |
+| `cannot find -lGL` or `-lX11` | Install the X11 and OpenGL dev packages listed in Prerequisites. |
+| Window hangs on exit in WSLg / VM / Xvfb | Run with `LIBGL_ALWAYS_SOFTWARE=1` to use software OpenGL. |
+| Audio calls do nothing | No audio device was available (`isAudioDeviceReady ()` returned `false`). Always branch audio playback on that check. |

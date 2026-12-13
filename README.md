@@ -26,9 +26,13 @@ facts, the scope and the work breakdown.
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md): prerequisites, building the
-  native side, running the examples, and using the package from your own
-  project.
+- [Getting started](docs/getting-started.md): why a local build is required,
+  prerequisites per OS, building the native shim, and using `raylib-fai` in
+  your own project.
+- [Usage guide](docs/usage.md): runtime setup, Fai conventions, shapes, UTF-8
+  text, input, cameras, images/textures, audio, shaders, and pure color math.
+- [API reference](docs/reference.md): modules, records, enumerations, flag sets,
+  `Raylib.Graphics` areas, shim helpers, and FFI exclusions.
 - [Platforms](docs/platforms.md): the six targets and their verification
   status, and how displays, drivers and CI fit in.
 - [Architecture](docs/architecture.md): what is generated, what is
