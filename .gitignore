@@ -8,8 +8,8 @@ fai.local.lock
 # (`fai run -C . -p rltool --no-daemon -- fetch`, then `-- build`).
 native/
 
-# The batch file rltool's build and exe write into the root for a moment.
-/rltool-vsenv.cmd
+# The batch files rltool's build and exe write into the root for a moment.
+/rltool-vsenv*.cmd
 
 # The files the gallery example writes into the root for a moment.
 /gallery-*

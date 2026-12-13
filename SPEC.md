@@ -107,11 +107,14 @@ Verified with the installed `fai 0.1.0` on the reference machine:
 - raylib reports the GLFW backend and OpenGL 4.6 core through Mesa on D3D12 on
   the Adreno GPU, so native ARM64 processes get hardware GL on that device.
 
-Not verified: the builds and the runs on x64 Windows, macOS and Linux (6.7).
-Their command lines are written and unit-tested against fakes only, and only
-their packages were checked, from the reference machine: each archive's
-SHA-256, computed from the download and equal to the digest the release
-lists, and each package's layout and header.
+Not verified: the builds and the runs on x64 Windows, x64 Linux and macOS
+(6.7). Their command lines are written and unit-tested against fakes only,
+and only their packages were checked, from the reference machine: each
+archive's SHA-256, computed from the download and equal to the digest the
+release lists, and each package's layout and header. Linux on ARM64 is
+verified (2026-12-13, FedoraLinux-45 under WSL2): fetch, the `cc` shim
+build, `fai test` (971) and proofs and gallery on both run paths, the
+gallery at 289 under software GL.
 
 ### 2.2 Not built
 
@@ -130,7 +133,7 @@ the target), Visual Studio 2026 Community with MSVC toolsets 14.52 and 14.53.
 | Visual Studio or Build Tools with the C++ toolchain for the machine's architecture | building the shim; `fai build`, which drives `link.exe` |
 | Internet access, once | downloading the raylib archive (2.4 MB for Windows ARM64) |
 | `curl` and `tar` on `PATH` | `rltool fetch`. Windows 10 from 1803 on ships `curl.exe` and `tar.exe`, and so do macOS and Linux; no extra install |
-| On macOS and Linux: the system compiler `cc` (Xcode's command line tools on macOS), and on Linux the X11 and OpenGL development packages (`libx11-dev` and `libgl1-mesa-dev` on Debian and Ubuntu) | building the shim there and `fai build`, which drives `cc`. **Written, not verified** (6.7) |
+| On macOS and Linux: the system compiler `cc` (Xcode's command line tools on macOS), and on Linux the X11 and OpenGL development packages (`libx11-dev` and `libgl1-mesa-dev` on Debian and Ubuntu; `libX11-devel` and `mesa-libGL-devel` on Fedora) | building the shim there and `fai build`, which drives `cc`. **Verified on Linux (aarch64); written, not verified on macOS** (6.7) |
 | `git` | only when the package is consumed as a Git dependency |
 
 Not needed: CMake, a raylib source checkout, a C package manager, or any scripting
@@ -542,7 +545,7 @@ A seventh pin, `raylib-6.2_win32_msvc16.zip` for `i686-pc-windows-msvc`
 (3731360 bytes, `D5F1084AB81DA3A9BAA91EB3BF8F772FAF96F8B0446A6BA994E297A3939CF485`),
 is mapped and pinned although `fai 0.1.0` has no target for it.
 
-**Outside Windows (written, not verified).** For an `Apple` or a `Linux` target
+**Outside Windows (Linux verified on aarch64, 2026-12-13; Apple written, not verified).** For an `Apple` or a `Linux` target
 `build` runs `cc -O2 -fPIC -shared` on the generated C file against
 `lib/libraylib.a`, into `libraylib_fai_shim.dylib` or `.so`. The macOS link
 line carries the frameworks of raylib's own link line (`src/Makefile`):
@@ -1570,6 +1573,19 @@ and one message per directive problem, all prefixed `overrides line <n>: `
    their owner are listed in `README.md`.
 
 ## 10. Verification
+
+**Amendment (2026-12-13, owner request).** The examples changed roles:
+`proofs` became `probe`, an interactive diagnostic that runs its
+thirteen crossing checks once and then stays open with live values;
+`gallery` became an interactive six-scene showcase; `hello-world` runs
+until closed. They no longer self-terminate or print pass counts as a
+gate. Steps 5 to 7 below and the example rules after them describe the
+former design and are superseded: an example is now smoked by starting
+it, seeing its window (and, for `probe`, its
+`probe: 13 passed, 0 failed` line) and stopping it, through both run
+paths. The `fai test` suites (step 3) are the automated verification.
+The historical phase records in section 12 keep the old names and
+counts, as they describe the runs that happened.
 
 Per batch of functions, from the repository root:
 
