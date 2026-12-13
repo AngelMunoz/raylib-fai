@@ -188,6 +188,106 @@ let readRenderTexture u =
   }
   { depth = depth, id = lastRenderTextureIdRaw u, texture = texture }
 
+foreign "fai_rl_last_wave_frameCount" lastWaveFramecountRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_wave_sampleRate" lastWaveSamplerateRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_wave_sampleSize" lastWaveSamplesizeRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_wave_channels" lastWaveChannelsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_wave_data" lastWaveDataRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `Wave` in its slot, every leaf read at once.
+internal readWave : Unit -> Wave.Wave / { Raylib.Graphics }
+let readWave u = {
+  channels = lastWaveChannelsRaw u,
+  data = lastWaveDataRaw u,
+  frameCount = lastWaveFramecountRaw u,
+  sampleRate = lastWaveSamplerateRaw u,
+  sampleSize = lastWaveSamplesizeRaw u
+}
+
+foreign "fai_rl_last_sound_stream_buffer" lastSoundStreamBufferRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_sound_stream_processor" lastSoundStreamProcessorRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_sound_stream_sampleRate" lastSoundStreamSamplerateRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_sound_stream_sampleSize" lastSoundStreamSamplesizeRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_sound_stream_channels" lastSoundStreamChannelsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_sound_frameCount" lastSoundFramecountRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `Sound` in its slot, every leaf read at once.
+internal readSound : Unit -> Sound.Sound / { Raylib.Graphics }
+let readSound u =
+  let stream = {
+    buffer = lastSoundStreamBufferRaw u,
+    channels = lastSoundStreamChannelsRaw u,
+    processor = lastSoundStreamProcessorRaw u,
+    sampleRate = lastSoundStreamSamplerateRaw u,
+    sampleSize = lastSoundStreamSamplesizeRaw u
+  }
+  { frameCount = lastSoundFramecountRaw u, stream = stream }
+
+foreign "fai_rl_last_music_stream_buffer" lastMusicStreamBufferRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_music_stream_processor" lastMusicStreamProcessorRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_music_stream_sampleRate" lastMusicStreamSamplerateRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_music_stream_sampleSize" lastMusicStreamSamplesizeRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_music_stream_channels" lastMusicStreamChannelsRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_music_frameCount" lastMusicFramecountRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_music_looping" lastMusicLoopingRaw : Unit -> Bool / { Raylib.Graphics }
+
+foreign "fai_rl_last_music_ctxType" lastMusicCtxtypeRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_music_ctxData" lastMusicCtxdataRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `Music` in its slot, every leaf read at once.
+internal readMusic : Unit -> Music.Music / { Raylib.Graphics }
+let readMusic u =
+  let stream = {
+    buffer = lastMusicStreamBufferRaw u,
+    channels = lastMusicStreamChannelsRaw u,
+    processor = lastMusicStreamProcessorRaw u,
+    sampleRate = lastMusicStreamSamplerateRaw u,
+    sampleSize = lastMusicStreamSamplesizeRaw u
+  }
+  {
+    ctxData = lastMusicCtxdataRaw u,
+    ctxType = lastMusicCtxtypeRaw u,
+    frameCount = lastMusicFramecountRaw u,
+    looping = lastMusicLoopingRaw u,
+    stream = stream
+  }
+
+foreign "fai_rl_last_audio_stream_buffer" lastAudioStreamBufferRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_audio_stream_processor" lastAudioStreamProcessorRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_audio_stream_sampleRate" lastAudioStreamSamplerateRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_audio_stream_sampleSize" lastAudioStreamSamplesizeRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_audio_stream_channels" lastAudioStreamChannelsRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `AudioStream` in its slot, every leaf read at once.
+internal readAudioStream : Unit -> AudioStream.AudioStream / { Raylib.Graphics }
+let readAudioStream u = {
+  buffer = lastAudioStreamBufferRaw u,
+  channels = lastAudioStreamChannelsRaw u,
+  processor = lastAudioStreamProcessorRaw u,
+  sampleRate = lastAudioStreamSamplerateRaw u,
+  sampleSize = lastAudioStreamSamplesizeRaw u
+}
+
 foreign "fai_rl_last_int_value" lastIntRaw : Unit -> Int / { Raylib.Graphics }
 
 /// The `int` in its slot.

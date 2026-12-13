@@ -66,7 +66,8 @@ let areas = [
   { allowlist = "input", faiModule = "Input" },
   { allowlist = "shapes", faiModule = "Shapes" },
   { allowlist = "textures", faiModule = "Textures" },
-  { allowlist = "text", faiModule = "Text" }
+  { allowlist = "text", faiModule = "Text" },
+  { allowlist = "audio", faiModule = "Audio" }
 ]
 
 /// The area whose section is named `name`, `None` when there is none.
@@ -91,7 +92,11 @@ let structs = [
   { faiModule = "NPatchInfo", raylib = "NPatchInfo" },
   { faiModule = "GlyphInfo", raylib = "GlyphInfo" },
   { faiModule = "Font", raylib = "Font" },
-  { faiModule = "Camera2d", raylib = "Camera2D" }
+  { faiModule = "Camera2d", raylib = "Camera2D" },
+  { faiModule = "Wave", raylib = "Wave" },
+  { faiModule = "AudioStream", raylib = "AudioStream" },
+  { faiModule = "Sound", raylib = "Sound" },
+  { faiModule = "Music", raylib = "Music" }
 ]
 
 /// The mapped struct named `name` (a raylib name, an alias already resolved),
@@ -106,14 +111,18 @@ example: findStruct "Color" = None
 /// that holds the pointer to the data, and the raylib function that copies it.
 public type CopyTable = { copy : String, data : String, raylib : String }
 
-/// The owned structs of SPEC 9.3: `Image`. A function that rewrites one
-/// through a pointer is given a copy, so the Fai record the export was called
-/// with stays valid.
+/// The owned structs of SPEC 9.3: `Image` and `Wave`. A function that
+/// rewrites one through a pointer is given a copy, so the Fai record the export
+/// was called with stays valid.
 public copies : List CopyTable
-let copies = [{ copy = "ImageCopy", data = "data", raylib = "Image" }]
+let copies = [
+  { copy = "ImageCopy", data = "data", raylib = "Image" },
+  { copy = "WaveCopy", data = "data", raylib = "Wave" }
+]
 
 /// The copy table of the mapped struct named `name`, `None` when it owns nothing.
 public findCopy : String -> Option CopyTable
 let findCopy name = List.find (fun table -> table.raylib = name) copies
 example: findCopy "Image" = Some { copy = "ImageCopy", data = "data", raylib = "Image" }
+example: findCopy "Wave" = Some { copy = "WaveCopy", data = "data", raylib = "Wave" }
 example: findCopy "Texture" = None

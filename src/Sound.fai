@@ -1,0 +1,42 @@
+module Sound
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Sound`, a short audio clip backed by its own `AudioStream`.
+public type Sound = { frameCount : Int, stream : AudioStream.AudioStream }
+example: {
+  frameCount = 40,
+  stream = { buffer = 1, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+}.frameCount = 40
+example: {
+  frameCount = 40,
+  stream = { buffer = 1, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+}.stream.sampleRate = 44100
+
+// A sound with a valid stream, for the examples and laws below.
+let valid = {
+  frameCount = 40,
+  stream = { buffer = 1, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+}
+
+/// Whether raylib considers `sound` loaded: the five conditions of `IsSoundValid`.
+public isValid : Sound -> Bool
+let isValid sound = sound.frameCount > 0 && AudioStream.isValid sound.stream
+example: isValid valid = true
+example: isValid { valid with
+  stream = { buffer = -1, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+} = true
+example: isValid { valid with
+  stream = { buffer = -4096, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+} = true
+forall s: isValid { s with frameCount = 0 } = false
+forall s: isValid { s with stream = AudioStream.invalid } = false
+forall s: isValid { s with
+  frameCount = 1,
+  stream = { buffer = 1, channels = 1, processor = 0, sampleRate = 1, sampleSize = 1 }
+} = true
+
+/// A sound with no frames and no stream buffer: what raylib returns when loading fails.
+public invalid : Sound
+let invalid = { frameCount = 0, stream = AudioStream.invalid }
+example: isValid invalid = false

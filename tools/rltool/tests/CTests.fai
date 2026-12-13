@@ -965,6 +965,89 @@ let variantFile header snippet entry directives =
     binding
   ]) (oneBinding header snippet entry directives))
 
+let case012 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkBoolLeaf
+
+// The builder and the getters of `Music`: `looping` crosses an `int64_t` and
+// becomes a C `bool`, and its getter returns 1 or 0.
+checkBoolLeaf : Model.Header -> Test.Check
+let checkBoolLeaf header = Expect.all [
+  Expect.equal asText musicBuilderGolden (C.builder (recordNamed header "Music")),
+  Expect.equal asText musicGettersGolden (C.getters (recordNamed header "Music"))
+]
+
+// The builder of `Music`, its one bool leaf assigned through `!= 0`.
+musicBuilderGolden : String
+let musicBuilderGolden = golden [
+  "static Music fai_rl_music(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels, int64_t frameCount, int64_t looping, int64_t ctxType, int64_t ctxData) {",
+  "  Music v;",
+  "  v.stream.buffer = (rAudioBuffer *)(uintptr_t)stream_buffer;",
+  "  v.stream.processor = (rAudioProcessor *)(uintptr_t)stream_processor;",
+  "  v.stream.sampleRate = (unsigned int)stream_sampleRate;",
+  "  v.stream.sampleSize = (unsigned int)stream_sampleSize;",
+  "  v.stream.channels = (unsigned int)stream_channels;",
+  "  v.frameCount = (unsigned int)frameCount;",
+  "  v.looping = looping != 0;",
+  "  v.ctxType = (int)ctxType;",
+  "  v.ctxData = (void *)(uintptr_t)ctxData;",
+  "  return v;",
+  "}"
+]
+
+// The slot and getters of `Music`, its bool leaf returned as 1 or 0.
+musicGettersGolden : String
+let musicGettersGolden = golden [
+  "static Music fai_rl_last_Music;",
+  "",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_stream_buffer(void) { return (int64_t)(uintptr_t)fai_rl_last_Music.stream.buffer; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_stream_processor(void) { return (int64_t)(uintptr_t)fai_rl_last_Music.stream.processor; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_stream_sampleRate(void) { return (int64_t)fai_rl_last_Music.stream.sampleRate; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_stream_sampleSize(void) { return (int64_t)fai_rl_last_Music.stream.sampleSize; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_stream_channels(void) { return (int64_t)fai_rl_last_Music.stream.channels; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_frameCount(void) { return (int64_t)fai_rl_last_Music.frameCount; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_looping(void) { return fai_rl_last_Music.looping ? 1 : 0; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_ctxType(void) { return (int64_t)fai_rl_last_Music.ctxType; }",
+  "FAI_RL_EXPORT int64_t fai_rl_last_music_ctxData(void) { return (int64_t)(uintptr_t)fai_rl_last_Music.ctxData; }"
+]
+
+let case013 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkWaveCopy
+
+// The copy table of `Wave`: `WaveCopy` is the function that copies it, and a
+// `Wave *` parameter is copied before the call.
+checkWaveCopy : Model.Header -> Test.Check
+let checkWaveCopy header = Expect.all [
+  Expect.equal asText waveCopyFunctionGolden (C.copyFunction (recordNamed header "Wave") waveCopyTable),
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT void fai_rl_wave_copy(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data) {",
+    "  fai_rl_last_Wave = WaveCopy(fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data));",
+    "}"
+  ])) (oneExport header "" (entryFor "audio" "WaveCopy") []),
+  Expect.equal shownOne (Ok (golden [
+    "FAI_RL_EXPORT void fai_rl_wave_crop(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data, int64_t init_frame, int64_t final_frame) {",
+    "  Wave wave = fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data);",
+    "  wave = fai_rl_copy_wave(wave);",
+    "  WaveCrop(&wave, (int)init_frame, (int)final_frame);",
+    "  fai_rl_last_Wave = wave;",
+    "}"
+  ])) (oneExport header "" (entryFor "audio" "WaveCrop") [])
+]
+
+// The copy table of `Wave`, as `Tables.copies` holds it.
+waveCopyTable : Tables.CopyTable
+let waveCopyTable = { copy = "WaveCopy", data = "data", raylib = "Wave" }
+
+// The copy function of `Wave`.
+waveCopyFunctionGolden : String
+let waveCopyFunctionGolden = golden [
+  "// The copy of a struct that a function rewrites through its pointer: raylib",
+  "// frees the data of the struct it is given, so the copy takes that place, and",
+  "// the Fai record the export was called with stays valid. One without data is",
+  "// returned as it is.",
+  "static Wave fai_rl_copy_wave(Wave value) {",
+  "  if (!value.data) return value;",
+  "  return WaveCopy(value);",
+  "}"
+]
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "c" [
   Test.test "the 14 exports equal the hand-written shim, function for function" case001,
@@ -977,5 +1060,7 @@ let tests = Test.describe "c" [
   Test.test "a record result stores its struct in its slot and its scalar in the int slot" case008,
   Test.test "an out parameter of an owned struct is copied before the call" case009,
   Test.test "a variant builds its array in a local and passes its size" case010,
-  Test.test "an out image gets its mipmap count reset unless the function makes levels" case011
+  Test.test "an out image gets its mipmap count reset unless the function makes levels" case011,
+  Test.test "a bool struct field is built with != 0 and read as 1 or 0" case012,
+  Test.test "WaveCopy copies a wave before a function rewrites it" case013
 ]

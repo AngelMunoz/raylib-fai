@@ -54,7 +54,7 @@ let committedAllowlist ctx = readText ctx "tools/allowlist.txt"
 committedOverrides : Test.Context -> Result String String / { FileSystem }
 let committedOverrides ctx = readText ctx "tools/overrides.txt"
 
-// The committed allowlist's 318 entries, in file order.
+// The committed allowlist's 373 entries, in file order.
 expectedCommitted : List String
 let expectedCommitted = [
   "InitWindow window",
@@ -374,7 +374,62 @@ let expectedCommitted = [
   "ImageDrawText textures",
   "ImageDrawTextEx textures",
   "ImageDrawTextPro textures",
-  "ImageText textures"
+  "ImageText textures",
+  "InitAudioDevice audio",
+  "CloseAudioDevice audio",
+  "IsAudioDeviceReady audio",
+  "SetMasterVolume audio",
+  "GetMasterVolume audio",
+  "LoadWave audio",
+  "IsWaveValid audio",
+  "LoadSound audio",
+  "LoadSoundFromWave audio",
+  "LoadSoundAlias audio",
+  "IsSoundValid audio",
+  "UnloadWave audio",
+  "UnloadSound audio",
+  "UnloadSoundAlias audio",
+  "ExportWave audio",
+  "ExportWaveAsCode audio",
+  "PlaySound audio",
+  "StopSound audio",
+  "PauseSound audio",
+  "ResumeSound audio",
+  "IsSoundPlaying audio",
+  "SetSoundVolume audio",
+  "SetSoundPitch audio",
+  "SetSoundPan audio",
+  "WaveCopy audio",
+  "WaveCrop audio",
+  "WaveFormat audio",
+  "LoadMusicStream audio",
+  "IsMusicValid audio",
+  "UnloadMusicStream audio",
+  "PlayMusicStream audio",
+  "IsMusicStreamPlaying audio",
+  "UpdateMusicStream audio",
+  "StopMusicStream audio",
+  "PauseMusicStream audio",
+  "ResumeMusicStream audio",
+  "SeekMusicStream audio",
+  "SetMusicVolume audio",
+  "SetMusicPitch audio",
+  "SetMusicPan audio",
+  "GetMusicTimeLength audio",
+  "GetMusicTimePlayed audio",
+  "LoadAudioStream audio",
+  "IsAudioStreamValid audio",
+  "UnloadAudioStream audio",
+  "IsAudioStreamProcessed audio",
+  "PlayAudioStream audio",
+  "PauseAudioStream audio",
+  "ResumeAudioStream audio",
+  "IsAudioStreamPlaying audio",
+  "StopAudioStream audio",
+  "SetAudioStreamVolume audio",
+  "SetAudioStreamPitch audio",
+  "SetAudioStreamPan audio",
+  "SetAudioStreamBufferSizeDefault audio"
 ]
 
 // The committed overrides' 107 directives, in order.
@@ -556,6 +611,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the five directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 318 entries in order" case004,
+  Test.test "the committed allowlist parses to its 373 entries in order" case004,
   Test.test "the committed overrides parse to their 107 directives in order" case005
 ]

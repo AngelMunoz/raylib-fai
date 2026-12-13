@@ -394,7 +394,9 @@ let elementDecls array i =
 leafParam : String -> Records.Leaf -> String
 let leafParam cName leaf = scalarType leaf ++ " " ++ cName ++ "_" ++ leaf.path
 
-// The scalar that carries one leaf across the ABI.
+// The scalar that carries one leaf across the ABI: `double` for a `Float`,
+// `int64_t` for an `Int` or a `Bool` (the C `bool` is one byte on the wire,
+// so it crosses widened).
 scalarType : Records.Leaf -> String
 let scalarType leaf = if leaf.isFloat then "double" else "int64_t"
 
@@ -750,11 +752,14 @@ let builderLines record =
 builderField : Records.Record -> Records.Leaf -> String
 let builderField record leaf = "  v." ++ cPath leaf.path ++ " = " ++ builderCast leaf ++ ";"
 
-// The builder's cast of one leaf: a `Float` leaf narrows, a pointer leaf goes
-// through `uintptr_t`, anything else is cast to its own type.
+// The builder's cast of one leaf: a `Bool` leaf becomes `!= 0`, a `Float`
+// leaf narrows, a pointer leaf goes through `uintptr_t`, anything else is
+// cast to its own type.
 builderCast : Records.Leaf -> String
 let builderCast leaf =
-  if leaf.isFloat then
+  if leaf.isBool then
+    leaf.path ++ " != 0"
+  else if leaf.isFloat then
     "(float)" ++ leaf.path
   else if Text.endsWith "*" leaf.cType then
     "(" ++ leaf.cType ++ ")(uintptr_t)" ++ leaf.path
@@ -772,7 +777,16 @@ let slotLine record = "static " ++ record.name ++ " fai_rl_last_" ++ record.name
 // One leaf's getter line for `record`.
 getterLine : Records.Record -> Records.Leaf -> String
 let getterLine record leaf =
-  "FAI_RL_EXPORT " ++ scalarType leaf ++ " fai_rl_last_" ++ Naming.snake record.name ++ "_" ++ leaf.path ++ "(void) { return " ++ getterCast leaf ++ "fai_rl_last_" ++ record.name ++ "." ++ cPath leaf.path ++ "; }"
+  "FAI_RL_EXPORT " ++ scalarType leaf ++ " fai_rl_last_" ++ Naming.snake record.name ++ "_" ++ leaf.path ++ "(void) { return " ++ getterValue record leaf ++ "; }"
+
+// The value a leaf's getter returns: a `Bool` leaf as `1` or `0`, anything
+// else through its cast.
+getterValue : Records.Record -> Records.Leaf -> String
+let getterValue record leaf =
+  if leaf.isBool then
+    "fai_rl_last_" ++ record.name ++ "." ++ cPath leaf.path ++ " ? 1 : 0"
+  else
+    getterCast leaf ++ "fai_rl_last_" ++ record.name ++ "." ++ cPath leaf.path
 
 // The getter's cast of one leaf: a `Float` leaf widens to `double`, a pointer
 // leaf goes through `uintptr_t`, anything else widens to `int64_t`.
@@ -799,8 +813,8 @@ sampleVector2 : Records.Record
 let sampleVector2 = {
   faiModule = "Vector2",
   leaves = [
-    { cType = "float", isFloat = true, path = "x" },
-    { cType = "float", isFloat = true, path = "y" }
+    { cType = "float", isBool = false, isFloat = true, path = "x" },
+    { cType = "float", isBool = false, isFloat = true, path = "y" }
   ],
   name = "Vector2"
 }
@@ -810,10 +824,10 @@ sampleRectangle : Records.Record
 let sampleRectangle = {
   faiModule = "Rectangle",
   leaves = [
-    { cType = "float", isFloat = true, path = "x" },
-    { cType = "float", isFloat = true, path = "y" },
-    { cType = "float", isFloat = true, path = "width" },
-    { cType = "float", isFloat = true, path = "height" }
+    { cType = "float", isBool = false, isFloat = true, path = "x" },
+    { cType = "float", isBool = false, isFloat = true, path = "y" },
+    { cType = "float", isBool = false, isFloat = true, path = "width" },
+    { cType = "float", isBool = false, isFloat = true, path = "height" }
   ],
   name = "Rectangle"
 }
@@ -823,11 +837,11 @@ sampleImage : Records.Record
 let sampleImage = {
   faiModule = "Image",
   leaves = [
-    { cType = "void *", isFloat = false, path = "data" },
-    { cType = "int", isFloat = false, path = "width" },
-    { cType = "int", isFloat = false, path = "height" },
-    { cType = "int", isFloat = false, path = "mipmaps" },
-    { cType = "int", isFloat = false, path = "format" }
+    { cType = "void *", isBool = false, isFloat = false, path = "data" },
+    { cType = "int", isBool = false, isFloat = false, path = "width" },
+    { cType = "int", isBool = false, isFloat = false, path = "height" },
+    { cType = "int", isBool = false, isFloat = false, path = "mipmaps" },
+    { cType = "int", isBool = false, isFloat = false, path = "format" }
   ],
   name = "Image"
 }

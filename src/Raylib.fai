@@ -34,6 +34,7 @@ public interface Graphics =
   checkCollisionRecs : Rectangle.Rectangle -> Rectangle.Rectangle -> Bool / { Graphics }
   clearBackground : Color.Color -> Unit / { Graphics }
   clearWindowState : Config.Flags -> Unit / { Graphics }
+  closeAudioDevice : Unit -> Unit / { Graphics }
   closeWindow : Unit -> Unit / { Graphics }
   disableCursor : Unit -> Unit / { Graphics }
   disableEventWaiting : Unit -> Unit / { Graphics }
@@ -147,6 +148,8 @@ public interface Graphics =
   exportFontAsCode : Font.Font -> String -> Bool / { Graphics }
   exportImage : Image.Image -> String -> Bool / { Graphics }
   exportImageAsCode : Image.Image -> String -> Bool / { Graphics }
+  exportWave : Wave.Wave -> String -> Bool / { Graphics }
+  exportWaveAsCode : Wave.Wave -> String -> Bool / { Graphics }
   genImageCellular : Int -> Int -> Int -> Image.Image / { Graphics }
   genImageChecked : Int -> Int -> Int -> Int -> Color.Color -> Color.Color -> Image.Image / { Graphics }
   genImageColor : Int -> Int -> Color.Color -> Image.Image / { Graphics }
@@ -182,6 +185,7 @@ public interface Graphics =
   getImageColor : Image.Image -> Int -> Int -> Color.Color / { Graphics }
   getKeyName : Key.Key -> String / { Graphics }
   getKeyPressed : Unit -> Option Key.Key / { Graphics }
+  getMasterVolume : Unit -> Float / { Graphics }
   getMonitorCount : Unit -> Int / { Graphics }
   getMonitorHeight : Int -> Int / { Graphics }
   getMonitorName : Int -> String / { Graphics }
@@ -196,6 +200,8 @@ public interface Graphics =
   getMouseWheelMoveV : Unit -> Vector2.Vector2 / { Graphics }
   getMouseX : Unit -> Int / { Graphics }
   getMouseY : Unit -> Int / { Graphics }
+  getMusicTimeLength : Music.Music -> Float / { Graphics }
+  getMusicTimePlayed : Music.Music -> Float / { Graphics }
   getPixelDataSize : Int -> Int -> PixelFormat.PixelFormat -> Int / { Graphics }
   getRandomValue : Int -> Int -> Int / { Graphics }
   getRenderHeight : Unit -> Int / { Graphics }
@@ -296,7 +302,12 @@ public interface Graphics =
   imageText : String -> Int -> Color.Color -> Image.Image / { Graphics }
   imageTextEx : Font.Font -> String -> Float -> Float -> Color.Color -> Image.Image / { Graphics }
   imageToPot : Image.Image -> Color.Color -> Image.Image / { Graphics }
+  initAudioDevice : Unit -> Unit / { Graphics }
   initWindow : Int -> Int -> String -> Unit / { Graphics }
+  isAudioDeviceReady : Unit -> Bool / { Graphics }
+  isAudioStreamPlaying : AudioStream.AudioStream -> Bool / { Graphics }
+  isAudioStreamProcessed : AudioStream.AudioStream -> Bool / { Graphics }
+  isAudioStreamValid : AudioStream.AudioStream -> Bool / { Graphics }
   isCursorHidden : Unit -> Bool / { Graphics }
   isCursorOnScreen : Unit -> Bool / { Graphics }
   isFontValid : Font.Font -> Bool / { Graphics }
@@ -316,8 +327,13 @@ public interface Graphics =
   isMouseButtonPressed : MouseButton.MouseButton -> Bool / { Graphics }
   isMouseButtonReleased : MouseButton.MouseButton -> Bool / { Graphics }
   isMouseButtonUp : MouseButton.MouseButton -> Bool / { Graphics }
+  isMusicStreamPlaying : Music.Music -> Bool / { Graphics }
+  isMusicValid : Music.Music -> Bool / { Graphics }
   isRenderTextureValid : RenderTexture.RenderTexture -> Bool / { Graphics }
+  isSoundPlaying : Sound.Sound -> Bool / { Graphics }
+  isSoundValid : Sound.Sound -> Bool / { Graphics }
   isTextureValid : Texture.Texture -> Bool / { Graphics }
+  isWaveValid : Wave.Wave -> Bool / { Graphics }
   isWindowFocused : Unit -> Bool / { Graphics }
   isWindowFullscreen : Unit -> Bool / { Graphics }
   isWindowHidden : Unit -> Bool / { Graphics }
@@ -326,6 +342,7 @@ public interface Graphics =
   isWindowReady : Unit -> Bool / { Graphics }
   isWindowResized : Unit -> Bool / { Graphics }
   isWindowState : Config.Flags -> Bool / { Graphics }
+  loadAudioStream : Int -> Int -> Int -> AudioStream.AudioStream / { Graphics }
   loadFont : String -> Font.Font / { Graphics }
   loadFontEx : String -> Int -> Font.Font / { Graphics }
   loadFontFromImage : Image.Image -> Color.Color -> Int -> Font.Font / { Graphics }
@@ -334,29 +351,55 @@ public interface Graphics =
   loadImageFromScreen : Unit -> Image.Image / { Graphics }
   loadImageFromTexture : Texture.Texture -> Image.Image / { Graphics }
   loadImageRaw : String -> Int -> Int -> PixelFormat.PixelFormat -> Int -> Image.Image / { Graphics }
+  loadMusicStream : String -> Music.Music / { Graphics }
   loadRenderTexture : Int -> Int -> RenderTexture.RenderTexture / { Graphics }
   loadRenderTextureEx : Int -> Int -> PixelFormat.PixelFormat -> RenderTexture.RenderTexture / { Graphics }
+  loadSound : String -> Sound.Sound / { Graphics }
+  loadSoundAlias : Sound.Sound -> Sound.Sound / { Graphics }
+  loadSoundFromWave : Wave.Wave -> Sound.Sound / { Graphics }
   loadTexture : String -> Texture.Texture / { Graphics }
   loadTextureFromImage : Image.Image -> Texture.Texture / { Graphics }
+  loadWave : String -> Wave.Wave / { Graphics }
   maximizeWindow : Unit -> Unit / { Graphics }
   measureText : String -> Int -> Int / { Graphics }
   measureTextEx : Font.Font -> String -> Float -> Float -> Vector2.Vector2 / { Graphics }
   minimizeWindow : Unit -> Unit / { Graphics }
   openUrl : String -> Unit / { Graphics }
+  pauseAudioStream : AudioStream.AudioStream -> Unit / { Graphics }
+  pauseMusicStream : Music.Music -> Unit / { Graphics }
+  pauseSound : Sound.Sound -> Unit / { Graphics }
+  playAudioStream : AudioStream.AudioStream -> Unit / { Graphics }
+  playMusicStream : Music.Music -> Unit / { Graphics }
+  playSound : Sound.Sound -> Unit / { Graphics }
   pollInputEvents : Unit -> Unit / { Graphics }
   restoreWindow : Unit -> Unit / { Graphics }
+  resumeAudioStream : AudioStream.AudioStream -> Unit / { Graphics }
+  resumeMusicStream : Music.Music -> Unit / { Graphics }
+  resumeSound : Sound.Sound -> Unit / { Graphics }
+  seekMusicStream : Music.Music -> Float -> Unit / { Graphics }
+  setAudioStreamBufferSizeDefault : Int -> Unit / { Graphics }
+  setAudioStreamPan : AudioStream.AudioStream -> Float -> Unit / { Graphics }
+  setAudioStreamPitch : AudioStream.AudioStream -> Float -> Unit / { Graphics }
+  setAudioStreamVolume : AudioStream.AudioStream -> Float -> Unit / { Graphics }
   setClipboardText : String -> Unit / { Graphics }
   setConfigFlags : Config.Flags -> Unit / { Graphics }
   setExitKey : Key.Key -> Unit / { Graphics }
   setGamepadMappings : String -> Int / { Graphics }
   setGamepadVibration : Int -> Float -> Float -> Float -> Unit / { Graphics }
   setGesturesEnabled : Gesture.Flags -> Unit / { Graphics }
+  setMasterVolume : Float -> Unit / { Graphics }
   setMouseCursor : MouseCursor.MouseCursor -> Unit / { Graphics }
   setMouseOffset : Int -> Int -> Unit / { Graphics }
   setMousePosition : Int -> Int -> Unit / { Graphics }
   setMouseScale : Float -> Float -> Unit / { Graphics }
+  setMusicPan : Music.Music -> Float -> Unit / { Graphics }
+  setMusicPitch : Music.Music -> Float -> Unit / { Graphics }
+  setMusicVolume : Music.Music -> Float -> Unit / { Graphics }
   setRandomSeed : Int -> Unit / { Graphics }
   setShapesTexture : Texture.Texture -> Rectangle.Rectangle -> Unit / { Graphics }
+  setSoundPan : Sound.Sound -> Float -> Unit / { Graphics }
+  setSoundPitch : Sound.Sound -> Float -> Unit / { Graphics }
+  setSoundVolume : Sound.Sound -> Float -> Unit / { Graphics }
   setTargetFps : Int -> Unit / { Graphics }
   setTextLineSpacing : Int -> Unit / { Graphics }
   setTextureFilter : Texture.Texture -> TextureFilter.TextureFilter -> Unit / { Graphics }
@@ -376,15 +419,27 @@ public interface Graphics =
   setWindowState : Config.Flags -> Unit / { Graphics }
   setWindowTitle : String -> Unit / { Graphics }
   showCursor : Unit -> Unit / { Graphics }
+  stopAudioStream : AudioStream.AudioStream -> Unit / { Graphics }
+  stopMusicStream : Music.Music -> Unit / { Graphics }
+  stopSound : Sound.Sound -> Unit / { Graphics }
   swapScreenBuffer : Unit -> Unit / { Graphics }
   takeScreenshot : String -> Unit / { Graphics }
   toggleBorderlessWindowed : Unit -> Unit / { Graphics }
   toggleFullscreen : Unit -> Unit / { Graphics }
+  unloadAudioStream : AudioStream.AudioStream -> Unit / { Graphics }
   unloadFont : Font.Font -> Unit / { Graphics }
   unloadImage : Image.Image -> Unit / { Graphics }
+  unloadMusicStream : Music.Music -> Unit / { Graphics }
   unloadRenderTexture : RenderTexture.RenderTexture -> Unit / { Graphics }
+  unloadSound : Sound.Sound -> Unit / { Graphics }
+  unloadSoundAlias : Sound.Sound -> Unit / { Graphics }
   unloadTexture : Texture.Texture -> Unit / { Graphics }
+  unloadWave : Wave.Wave -> Unit / { Graphics }
+  updateMusicStream : Music.Music -> Unit / { Graphics }
   waitTime : Float -> Unit / { Graphics }
+  waveCopy : Wave.Wave -> Wave.Wave / { Graphics }
+  waveCrop : Wave.Wave -> Int -> Int -> Wave.Wave / { Graphics }
+  waveFormat : Wave.Wave -> Int -> Int -> Int -> Wave.Wave / { Graphics }
   windowShouldClose : Unit -> Bool / { Graphics }
 
 /// The capability instance over the native shim.
@@ -412,6 +467,7 @@ let native = { Graphics with
   checkCollisionRecs rec1 rec2 = Shapes.checkCollisionRecs rec1 rec2,
   clearBackground color = Drawing.clearBackground color,
   clearWindowState flags = Window.clearWindowState flags,
+  closeAudioDevice u = Audio.closeAudioDevice u,
   closeWindow u = Window.closeWindow u,
   disableCursor u = Input.disableCursor u,
   disableEventWaiting u = Window.disableEventWaiting u,
@@ -525,6 +581,8 @@ let native = { Graphics with
   exportFontAsCode font fileName = Text.exportFontAsCode font fileName,
   exportImage image fileName = Textures.exportImage image fileName,
   exportImageAsCode image fileName = Textures.exportImageAsCode image fileName,
+  exportWave wave fileName = Audio.exportWave wave fileName,
+  exportWaveAsCode wave fileName = Audio.exportWaveAsCode wave fileName,
   genImageCellular width height tileSize = Textures.genImageCellular width height tileSize,
   genImageChecked width height checksX checksY col1 col2 = Textures.genImageChecked width height checksX checksY col1 col2,
   genImageColor width height color = Textures.genImageColor width height color,
@@ -560,6 +618,7 @@ let native = { Graphics with
   getImageColor image x y = Textures.getImageColor image x y,
   getKeyName key = Input.getKeyName key,
   getKeyPressed u = Input.getKeyPressed u,
+  getMasterVolume u = Audio.getMasterVolume u,
   getMonitorCount u = Window.getMonitorCount u,
   getMonitorHeight monitor = Window.getMonitorHeight monitor,
   getMonitorName monitor = Window.getMonitorName monitor,
@@ -574,6 +633,8 @@ let native = { Graphics with
   getMouseWheelMoveV u = Input.getMouseWheelMoveV u,
   getMouseX u = Input.getMouseX u,
   getMouseY u = Input.getMouseY u,
+  getMusicTimeLength music = Audio.getMusicTimeLength music,
+  getMusicTimePlayed music = Audio.getMusicTimePlayed music,
   getPixelDataSize width height format = Textures.getPixelDataSize width height format,
   getRandomValue min max = Timing.getRandomValue min max,
   getRenderHeight u = Window.getRenderHeight u,
@@ -674,7 +735,12 @@ let native = { Graphics with
   imageText text fontSize color = Textures.imageText text fontSize color,
   imageTextEx font text fontSize spacing tint = Textures.imageTextEx font text fontSize spacing tint,
   imageToPot image fill = Textures.imageToPot image fill,
+  initAudioDevice u = Audio.initAudioDevice u,
   initWindow width height title = Window.initWindow width height title,
+  isAudioDeviceReady u = Audio.isAudioDeviceReady u,
+  isAudioStreamPlaying stream = Audio.isAudioStreamPlaying stream,
+  isAudioStreamProcessed stream = Audio.isAudioStreamProcessed stream,
+  isAudioStreamValid stream = Audio.isAudioStreamValid stream,
   isCursorHidden u = Input.isCursorHidden u,
   isCursorOnScreen u = Input.isCursorOnScreen u,
   isFontValid font = Text.isFontValid font,
@@ -694,8 +760,13 @@ let native = { Graphics with
   isMouseButtonPressed button = Input.isMouseButtonPressed button,
   isMouseButtonReleased button = Input.isMouseButtonReleased button,
   isMouseButtonUp button = Input.isMouseButtonUp button,
+  isMusicStreamPlaying music = Audio.isMusicStreamPlaying music,
+  isMusicValid music = Audio.isMusicValid music,
   isRenderTextureValid target = Textures.isRenderTextureValid target,
+  isSoundPlaying sound = Audio.isSoundPlaying sound,
+  isSoundValid sound = Audio.isSoundValid sound,
   isTextureValid texture = Textures.isTextureValid texture,
+  isWaveValid wave = Audio.isWaveValid wave,
   isWindowFocused u = Window.isWindowFocused u,
   isWindowFullscreen u = Window.isWindowFullscreen u,
   isWindowHidden u = Window.isWindowHidden u,
@@ -704,6 +775,7 @@ let native = { Graphics with
   isWindowReady u = Window.isWindowReady u,
   isWindowResized u = Window.isWindowResized u,
   isWindowState flag = Window.isWindowState flag,
+  loadAudioStream sampleRate sampleSize channels = Audio.loadAudioStream sampleRate sampleSize channels,
   loadFont fileName = Text.loadFont fileName,
   loadFontEx fileName fontSize = Text.loadFontEx fileName fontSize,
   loadFontFromImage image key firstChar = Text.loadFontFromImage image key firstChar,
@@ -712,29 +784,55 @@ let native = { Graphics with
   loadImageFromScreen u = Textures.loadImageFromScreen u,
   loadImageFromTexture texture = Textures.loadImageFromTexture texture,
   loadImageRaw fileName width height format headerSize = Textures.loadImageRaw fileName width height format headerSize,
+  loadMusicStream fileName = Audio.loadMusicStream fileName,
   loadRenderTexture width height = Textures.loadRenderTexture width height,
   loadRenderTextureEx width height format = Textures.loadRenderTextureEx width height format,
+  loadSound fileName = Audio.loadSound fileName,
+  loadSoundAlias source = Audio.loadSoundAlias source,
+  loadSoundFromWave wave = Audio.loadSoundFromWave wave,
   loadTexture fileName = Textures.loadTexture fileName,
   loadTextureFromImage image = Textures.loadTextureFromImage image,
+  loadWave fileName = Audio.loadWave fileName,
   maximizeWindow u = Window.maximizeWindow u,
   measureText text fontSize = Text.measureText text fontSize,
   measureTextEx font text fontSize spacing = Text.measureTextEx font text fontSize spacing,
   minimizeWindow u = Window.minimizeWindow u,
   openUrl url = Window.openUrl url,
+  pauseAudioStream stream = Audio.pauseAudioStream stream,
+  pauseMusicStream music = Audio.pauseMusicStream music,
+  pauseSound sound = Audio.pauseSound sound,
+  playAudioStream stream = Audio.playAudioStream stream,
+  playMusicStream music = Audio.playMusicStream music,
+  playSound sound = Audio.playSound sound,
   pollInputEvents u = Timing.pollInputEvents u,
   restoreWindow u = Window.restoreWindow u,
+  resumeAudioStream stream = Audio.resumeAudioStream stream,
+  resumeMusicStream music = Audio.resumeMusicStream music,
+  resumeSound sound = Audio.resumeSound sound,
+  seekMusicStream music position = Audio.seekMusicStream music position,
+  setAudioStreamBufferSizeDefault size = Audio.setAudioStreamBufferSizeDefault size,
+  setAudioStreamPan stream pan = Audio.setAudioStreamPan stream pan,
+  setAudioStreamPitch stream pitch = Audio.setAudioStreamPitch stream pitch,
+  setAudioStreamVolume stream volume = Audio.setAudioStreamVolume stream volume,
   setClipboardText text = Window.setClipboardText text,
   setConfigFlags flags = Window.setConfigFlags flags,
   setExitKey key = Input.setExitKey key,
   setGamepadMappings mappings = Input.setGamepadMappings mappings,
   setGamepadVibration gamepad leftMotor rightMotor duration = Input.setGamepadVibration gamepad leftMotor rightMotor duration,
   setGesturesEnabled flags = Input.setGesturesEnabled flags,
+  setMasterVolume volume = Audio.setMasterVolume volume,
   setMouseCursor cursor = Input.setMouseCursor cursor,
   setMouseOffset offsetX offsetY = Input.setMouseOffset offsetX offsetY,
   setMousePosition x y = Input.setMousePosition x y,
   setMouseScale scaleX scaleY = Input.setMouseScale scaleX scaleY,
+  setMusicPan music pan = Audio.setMusicPan music pan,
+  setMusicPitch music pitch = Audio.setMusicPitch music pitch,
+  setMusicVolume music volume = Audio.setMusicVolume music volume,
   setRandomSeed seed = Timing.setRandomSeed seed,
   setShapesTexture texture rec = Shapes.setShapesTexture texture rec,
+  setSoundPan sound pan = Audio.setSoundPan sound pan,
+  setSoundPitch sound pitch = Audio.setSoundPitch sound pitch,
+  setSoundVolume sound volume = Audio.setSoundVolume sound volume,
   setTargetFps fps = Timing.setTargetFps fps,
   setTextLineSpacing spacing = Text.setTextLineSpacing spacing,
   setTextureFilter texture filter = Textures.setTextureFilter texture filter,
@@ -754,14 +852,26 @@ let native = { Graphics with
   setWindowState flags = Window.setWindowState flags,
   setWindowTitle title = Window.setWindowTitle title,
   showCursor u = Input.showCursor u,
+  stopAudioStream stream = Audio.stopAudioStream stream,
+  stopMusicStream music = Audio.stopMusicStream music,
+  stopSound sound = Audio.stopSound sound,
   swapScreenBuffer u = Timing.swapScreenBuffer u,
   takeScreenshot fileName = Textures.takeScreenshot fileName,
   toggleBorderlessWindowed u = Window.toggleBorderlessWindowed u,
   toggleFullscreen u = Window.toggleFullscreen u,
+  unloadAudioStream stream = Audio.unloadAudioStream stream,
   unloadFont font = Text.unloadFont font,
   unloadImage image = Textures.unloadImage image,
+  unloadMusicStream music = Audio.unloadMusicStream music,
   unloadRenderTexture target = Textures.unloadRenderTexture target,
+  unloadSound sound = Audio.unloadSound sound,
+  unloadSoundAlias alias = Audio.unloadSoundAlias alias,
   unloadTexture texture = Textures.unloadTexture texture,
+  unloadWave wave = Audio.unloadWave wave,
+  updateMusicStream music = Audio.updateMusicStream music,
   waitTime seconds = Timing.waitTime seconds,
+  waveCopy wave = Audio.waveCopy wave,
+  waveCrop wave initFrame finalFrame = Audio.waveCrop wave initFrame finalFrame,
+  waveFormat wave sampleRate sampleSize channels = Audio.waveFormat wave sampleRate sampleSize channels,
   windowShouldClose u = Window.windowShouldClose u
 }

@@ -2,8 +2,8 @@ module PlanTests
 
 import errorhandling.Results as Results
 
-// The records and the plan against the vendored header: the nine mapped
-// structs with their leaves, the 374 bindings of the committed inputs, every
+// The records and the plan against the vendored header: the thirteen mapped
+// structs with their leaves, the 429 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, every problem the
 // plan reports, and the pointer rules that refuse what the FFI cannot carry.
 // The test worker runs from the repository root.
@@ -44,12 +44,24 @@ showRecordFull : Records.Record -> String
 let showRecordFull record =
   record.faiModule ++ "." ++ record.name ++ " " ++ Records.showLeaves record
 
+// The record named `name` in `header`, an empty record when there is none.
+recordNamed : Model.Header -> String -> Records.Record
+let recordNamed header name =
+  Results.valueOr (fun _ ->
+    noRecord) (Results.map (fun records ->
+    Option.withDefault noRecord (List.find (fun record ->
+      record.name = name) records)) (Records.records header))
+
+// The record the name lookups fall back to.
+noRecord : Records.Record
+let noRecord = { faiModule = "", leaves = [], name = "" }
+
 // The records of `header`, shown.
 shownRecords : Model.Header -> Result (List String) (List String)
 let shownRecords header =
   Results.map (fun records -> List.map showRecord records) (Records.records header)
 
-// The nine records of the vendored header, in table order.
+// The thirteen records of the vendored header, in table order.
 expectedRecords : List String
 let expectedRecords = [
   "Vector2 x:Float y:Float",
@@ -60,10 +72,14 @@ let expectedRecords = [
   "NPatchInfo source_x:Float source_y:Float source_width:Float source_height:Float left top right bottom layout",
   "GlyphInfo value offsetX offsetY advanceX image_data image_width image_height image_mipmaps image_format",
   "Font baseSize glyphCount glyphPadding texture_id texture_width texture_height texture_mipmaps texture_format recs glyphs",
-  "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
+  "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float",
+  "Wave frameCount sampleRate sampleSize channels data",
+  "AudioStream buffer processor sampleRate sampleSize channels",
+  "Sound stream_buffer stream_processor stream_sampleRate stream_sampleSize stream_channels frameCount",
+  "Music stream_buffer stream_processor stream_sampleRate stream_sampleSize stream_channels frameCount looping:Bool ctxType ctxData"
 ]
 
-// The committed inputs' 374 bindings, in allowlist order.
+// The committed inputs' 429 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
@@ -439,7 +455,62 @@ let expectedBindings = [
   "ImageDrawText[textures] &dst:Image text:String pos_x:Int pos_y:Int font_size:Int color:Color -> Image",
   "ImageDrawTextEx[textures] &dst:Image font:Font text:String position:Vector2 font_size:Float spacing:Float tint:Color -> Image",
   "ImageDrawTextPro[textures] &dst:Image font:Font text:String position:Vector2 origin:Vector2 rotation:Float font_size:Float spacing:Float tint:Color -> Image",
-  "ImageText[textures] text:String font_size:Int color:Color -> Image"
+  "ImageText[textures] text:String font_size:Int color:Color -> Image",
+  "InitAudioDevice[audio] -> Unit",
+  "CloseAudioDevice[audio] -> Unit",
+  "IsAudioDeviceReady[audio] -> Bool",
+  "SetMasterVolume[audio] volume:Float -> Unit",
+  "GetMasterVolume[audio] -> Float",
+  "LoadWave[audio] file_name:String -> Wave",
+  "IsWaveValid[audio] wave:Wave -> Bool",
+  "LoadSound[audio] file_name:String -> Sound",
+  "LoadSoundFromWave[audio] wave:Wave -> Sound",
+  "LoadSoundAlias[audio] source:Sound -> Sound",
+  "IsSoundValid[audio] sound:Sound -> Bool",
+  "UnloadWave[audio] wave:Wave -> Unit",
+  "UnloadSound[audio] sound:Sound -> Unit",
+  "UnloadSoundAlias[audio] alias:Sound -> Unit",
+  "ExportWave[audio] wave:Wave file_name:String -> Bool",
+  "ExportWaveAsCode[audio] wave:Wave file_name:String -> Bool",
+  "PlaySound[audio] sound:Sound -> Unit",
+  "StopSound[audio] sound:Sound -> Unit",
+  "PauseSound[audio] sound:Sound -> Unit",
+  "ResumeSound[audio] sound:Sound -> Unit",
+  "IsSoundPlaying[audio] sound:Sound -> Bool",
+  "SetSoundVolume[audio] sound:Sound volume:Float -> Unit",
+  "SetSoundPitch[audio] sound:Sound pitch:Float -> Unit",
+  "SetSoundPan[audio] sound:Sound pan:Float -> Unit",
+  "WaveCopy[audio] wave:Wave -> Wave",
+  "WaveCrop[audio] &wave:Wave init_frame:Int final_frame:Int -> Wave",
+  "WaveFormat[audio] &wave:Wave sample_rate:Int sample_size:Int channels:Int -> Wave",
+  "LoadMusicStream[audio] file_name:String -> Music",
+  "IsMusicValid[audio] music:Music -> Bool",
+  "UnloadMusicStream[audio] music:Music -> Unit",
+  "PlayMusicStream[audio] music:Music -> Unit",
+  "IsMusicStreamPlaying[audio] music:Music -> Bool",
+  "UpdateMusicStream[audio] music:Music -> Unit",
+  "StopMusicStream[audio] music:Music -> Unit",
+  "PauseMusicStream[audio] music:Music -> Unit",
+  "ResumeMusicStream[audio] music:Music -> Unit",
+  "SeekMusicStream[audio] music:Music position:Float -> Unit",
+  "SetMusicVolume[audio] music:Music volume:Float -> Unit",
+  "SetMusicPitch[audio] music:Music pitch:Float -> Unit",
+  "SetMusicPan[audio] music:Music pan:Float -> Unit",
+  "GetMusicTimeLength[audio] music:Music -> Float",
+  "GetMusicTimePlayed[audio] music:Music -> Float",
+  "LoadAudioStream[audio] sample_rate:Int sample_size:Int channels:Int -> AudioStream",
+  "IsAudioStreamValid[audio] stream:AudioStream -> Bool",
+  "UnloadAudioStream[audio] stream:AudioStream -> Unit",
+  "IsAudioStreamProcessed[audio] stream:AudioStream -> Bool",
+  "PlayAudioStream[audio] stream:AudioStream -> Unit",
+  "PauseAudioStream[audio] stream:AudioStream -> Unit",
+  "ResumeAudioStream[audio] stream:AudioStream -> Unit",
+  "IsAudioStreamPlaying[audio] stream:AudioStream -> Bool",
+  "StopAudioStream[audio] stream:AudioStream -> Unit",
+  "SetAudioStreamVolume[audio] stream:AudioStream volume:Float -> Unit",
+  "SetAudioStreamPitch[audio] stream:AudioStream pitch:Float -> Unit",
+  "SetAudioStreamPan[audio] stream:AudioStream pan:Float -> Unit",
+  "SetAudioStreamBufferSizeDefault[audio] size:Int -> Unit"
 ]
 
 // The committed allowlist, parsed; its problems joined into one text.
@@ -1159,6 +1230,27 @@ let checkRecordResults header = Expect.all [
   ])
 ]
 
+let case023 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkAudioTables
+
+// The audio area, its four structs and the WaveCopy table are exact, and the
+// Music record carries its one Bool leaf.
+checkAudioTables : Model.Header -> Test.Check
+let checkAudioTables header = Expect.all [
+  Expect.equal Int.toString 8 (List.length Tables.areas),
+  Expect.equal Int.toString 13 (List.length Tables.structs),
+  Expect.equal Int.toString 2 (List.length Tables.copies),
+  Expect.isTrue "audio is an area with module Audio" (Tables.findArea "audio" = Some {
+    allowlist = "audio",
+    faiModule = "Audio"
+  }),
+  Expect.isTrue "WaveCopy copies Wave.data" (Tables.findCopy "Wave" = Some {
+    copy = "WaveCopy",
+    data = "data",
+    raylib = "Wave"
+  }),
+  Expect.equal asText "Music stream_buffer stream_processor stream_sampleRate stream_sampleSize stream_channels frameCount looping:Bool ctxType ctxData" (showRecord (recordNamed header "Music"))
+]
+
 let case022 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkVariants
 
 // A `variant` directive binds an array a fixed size at a time.
@@ -1205,9 +1297,9 @@ let checkVariants header = Expect.all [
 
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
-  Test.test "records gives the nine mapped structs with their leaves" case001,
+  Test.test "records gives the thirteen mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 374 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 429 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,
@@ -1226,5 +1318,6 @@ let tests = Test.describe "plan" [
   Test.test "a text parameter is no other pointer" case019,
   Test.test "a Color result, a glyph record and a flag set plan their bindings" case020,
   Test.test "a record result plans its out leaf and its out struct" case021,
-  Test.test "a variant directive binds an array a fixed size at a time" case022
+  Test.test "a variant directive binds an array a fixed size at a time" case022,
+  Test.test "the audio structs, area and WaveCopy table are exact" case023
 ]

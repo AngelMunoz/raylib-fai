@@ -243,6 +243,133 @@ let case011 _ =
     }))
   ]
 
+let case012 _ =
+  let wave = { channels = 1, data = 1, frameCount = 40, sampleRate = 44100, sampleSize = 16 }
+  let stream = { buffer = 1, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+  let sound = { frameCount = 40, stream = stream }
+  let music = { ctxData = 1, ctxType = 3, frameCount = 40, looping = true, stream = stream }
+  Expect.all [
+    Expect.isTrue "Wave { channels = 1, ... }.channels = 1" (wave.channels = 1),
+    Expect.isTrue "Sound { frameCount = 40, stream = ... }.stream.sampleRate = 44100" (sound.stream.sampleRate = 44100),
+    Expect.isTrue "Music { looping = true, ... }.looping = true" (music.looping = true),
+    Expect.isTrue "Music { ctxType = 3, ... }.ctxType = 3" (music.ctxType = 3)
+  ]
+
+let case013 _ =
+  let wave = { channels = 1, data = 1, frameCount = 40, sampleRate = 44100, sampleSize = 16 }
+  let stream = { buffer = 1, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+  let sound = { frameCount = 40, stream = stream }
+  let music = { ctxData = 1, ctxType = 3, frameCount = 40, looping = false, stream = stream }
+  Expect.all [
+    Expect.isTrue "Wave.isValid wave = true" (Wave.isValid wave = true),
+    Expect.isTrue "AudioStream.isValid stream = true" (AudioStream.isValid stream = true),
+    Expect.isTrue "Sound.isValid sound = true" (Sound.isValid sound = true),
+    Expect.isTrue "Music.isValid music = true" (Music.isValid music = true)
+  ]
+
+let case014 _ =
+  let wave = { channels = 1, data = 1, frameCount = 40, sampleRate = 44100, sampleSize = 16 }
+  let stream = { buffer = 1, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+  let sound = { frameCount = 40, stream = stream }
+  let music = { ctxData = 1, ctxType = 3, frameCount = 40, looping = false, stream = stream }
+  Expect.all [
+    Expect.isTrue "Wave.isValid { data = 0 } = false" (not (Wave.isValid { wave with data = 0 })),
+    Expect.isTrue "Wave.isValid { frameCount = 0 } = false" (not (Wave.isValid { wave with
+      frameCount = 0
+    })),
+    Expect.isTrue "Wave.isValid { sampleRate = 0 } = false" (not (Wave.isValid { wave with
+      sampleRate = 0
+    })),
+    Expect.isTrue "Wave.isValid { sampleSize = 0 } = false" (not (Wave.isValid { wave with
+      sampleSize = 0
+    })),
+    Expect.isTrue "Wave.isValid { channels = 0 } = false" (not (Wave.isValid { wave with
+      channels = 0
+    })),
+    Expect.isTrue "AudioStream.isValid { buffer = 0 } = false" (not (AudioStream.isValid { stream with
+      buffer = 0
+    })),
+    Expect.isTrue "AudioStream.isValid { sampleRate = 0 } = false" (not (AudioStream.isValid { stream with
+      sampleRate = 0
+    })),
+    Expect.isTrue "AudioStream.isValid { sampleSize = 0 } = false" (not (AudioStream.isValid { stream with
+      sampleSize = 0
+    })),
+    Expect.isTrue "AudioStream.isValid { channels = 0 } = false" (not (AudioStream.isValid { stream with
+      channels = 0
+    })),
+    Expect.isTrue "Sound.isValid { frameCount = 0 } = false" (not (Sound.isValid { sound with
+      frameCount = 0
+    })),
+    Expect.isTrue "Sound.isValid { stream = AudioStream.invalid } = false" (not (Sound.isValid { sound with
+      stream = AudioStream.invalid
+    })),
+    Expect.isTrue "Music.isValid { ctxData = 0 } = false" (not (Music.isValid { music with
+      ctxData = 0
+    })),
+    Expect.isTrue "Music.isValid { frameCount = 0 } = false" (not (Music.isValid { music with
+      frameCount = 0
+    })),
+    Expect.isTrue "Music.isValid { stream.sampleRate = 0 } = false" (not (Music.isValid { music with
+      stream = { stream with sampleRate = 0 }
+    })),
+    Expect.isTrue "Music.isValid { stream.sampleSize = 0 } = false" (not (Music.isValid { music with
+      stream = { stream with sampleSize = 0 }
+    })),
+    Expect.isTrue "Music.isValid { stream.channels = 0 } = false" (not (Music.isValid { music with
+      stream = { stream with channels = 0 }
+    }))
+  ]
+
+let case015 _ =
+  let wave = { channels = 1, data = 1, frameCount = 40, sampleRate = 44100, sampleSize = 16 }
+  let stream = { buffer = 1, channels = 1, processor = 0, sampleRate = 44100, sampleSize = 16 }
+  let sound = { frameCount = 40, stream = stream }
+  let music = { ctxData = 1, ctxType = 3, frameCount = 40, looping = false, stream = stream }
+  Expect.all [
+    Expect.isTrue "Wave.invalid = { channels = 0, data = 0, frameCount = 0, sampleRate = 0, sampleSize = 0 }" (Wave.invalid = {
+      channels = 0,
+      data = 0,
+      frameCount = 0,
+      sampleRate = 0,
+      sampleSize = 0
+    }),
+    Expect.isTrue "AudioStream.invalid = { buffer = 0, channels = 0, processor = 0, sampleRate = 0, sampleSize = 0 }" (AudioStream.invalid = {
+      buffer = 0,
+      channels = 0,
+      processor = 0,
+      sampleRate = 0,
+      sampleSize = 0
+    }),
+    Expect.isTrue "Sound.invalid = { frameCount = 0, stream = AudioStream.invalid }" (Sound.invalid = {
+      frameCount = 0,
+      stream = AudioStream.invalid
+    }),
+    Expect.isTrue "Music.invalid = { ctxData = 0, ctxType = 0, frameCount = 0, looping = false, stream = AudioStream.invalid }" (Music.invalid = {
+      ctxData = 0,
+      ctxType = 0,
+      frameCount = 0,
+      looping = false,
+      stream = AudioStream.invalid
+    }),
+    Expect.isTrue "Wave.isValid with data = -1 is true" (Wave.isValid { wave with data = -1 }),
+    Expect.isTrue "Wave.isValid with data = -4096 is true" (Wave.isValid { wave with
+      data = -4096
+    }),
+    Expect.isTrue "AudioStream.isValid with buffer = -1 is true" (AudioStream.isValid { stream with
+      buffer = -1
+    }),
+    Expect.isTrue "Sound.isValid with stream.buffer = -4096 is true" (Sound.isValid { sound with
+      stream = { stream with buffer = -4096 }
+    }),
+    Expect.isTrue "Music.isValid with ctxData = -1 is true" (Music.isValid { music with
+      ctxData = -1
+    }),
+    Expect.isTrue "Music.isValid with ctxData = -4096 is true" (Music.isValid { music with
+      ctxData = -4096
+    })
+  ]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "RecordSpec" [
   Test.test "Vector2 and Rectangle literals build and their fields read back" case001,
@@ -255,5 +382,9 @@ let tests = Test.describe "RecordSpec" [
   Test.test "invalid is the zeroed record of each type" case008,
   Test.test "a negative field fails too" case009,
   Test.test "GlyphInfo nests its image and reads its fields" case010,
-  Test.test "a pointer address with bit 63 set is valid" case011
+  Test.test "a pointer address with bit 63 set is valid" case011,
+  Test.test "Wave, AudioStream, Sound and Music build and their fields read back" case012,
+  Test.test "a valid record of each audio type is valid" case013,
+  Test.test "each audio validity check fails on each of its fields" case014,
+  Test.test "audio invalid is the zeroed record and negative pointers are valid" case015
 ]

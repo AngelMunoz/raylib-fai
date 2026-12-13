@@ -1,0 +1,55 @@
+module Wave
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Wave`, waveform data stored in CPU memory; `data` is an `Int`
+/// holding the address of the first element.
+public type Wave = {
+  channels : Int,
+  data : Int,
+  frameCount : Int,
+  sampleRate : Int,
+  sampleSize : Int
+}
+example: {
+  channels = 1,
+  data = 1,
+  frameCount = 40,
+  sampleRate = 44100,
+  sampleSize = 16
+}.frameCount = 40
+example: {
+  channels = 1,
+  data = 1,
+  frameCount = 40,
+  sampleRate = 44100,
+  sampleSize = 16
+}.sampleRate = 44100
+
+// A wave with every field valid, for the examples and laws below.
+let valid = { channels = 1, data = 1, frameCount = 40, sampleRate = 44100, sampleSize = 16 }
+
+/// Whether raylib considers `wave` loaded: the five conditions of `IsWaveValid`.
+public isValid : Wave -> Bool
+let isValid wave =
+  wave.data <> 0 && wave.frameCount > 0 && wave.sampleRate > 0 && wave.sampleSize > 0 && wave.channels > 0
+example: isValid valid = true
+example: isValid { valid with data = -1 } = true
+example: isValid { valid with data = -4096 } = true
+forall w: isValid { w with data = 0 } = false
+forall w: isValid { w with frameCount = 0 } = false
+forall w: isValid { w with sampleRate = 0 } = false
+forall w: isValid { w with sampleSize = 0 } = false
+forall w: isValid { w with channels = 0 } = false
+forall w: isValid { w with
+  channels = 1,
+  data = 1,
+  frameCount = 1,
+  sampleRate = 1,
+  sampleSize = 1
+} = true
+
+/// A wave with no data: what raylib returns when loading fails.
+public invalid : Wave
+let invalid = { channels = 0, data = 0, frameCount = 0, sampleRate = 0, sampleSize = 0 }
+example: isValid invalid = false

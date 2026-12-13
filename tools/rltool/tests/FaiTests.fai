@@ -1041,6 +1041,70 @@ let checkVariants header =
     Expect.isTrue "the capability's instance calls the area's method" (String.contains moduleText "  drawLineStrip3 points1 points2 points3 color = Shapes.drawLineStrip3 points1 points2 points3 color")
   ]
 
+let case011 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkBoolLeaf
+
+// The `Music` slot reader reads `looping` as a `Bool`, and a wrapper passes
+// the bool field to its raw foreign without conversion; `WaveCopy` reads its
+// result back through the `Wave` slot.
+checkBoolLeaf : Model.Header -> Test.Check
+let checkBoolLeaf header = Expect.all [
+  Expect.equal (fun rendered ->
+    rendered) musicSlotGolden (Fai.slotBlock (recordNamed header "Music")),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `SetMusicVolume`: Set volume for music (1.0 is max level).",
+    "internal setMusicVolume : Music.Music -> Float -> Unit / { Raylib.Graphics }",
+    "let setMusicVolume music volume =",
+    "  setMusicVolumeRaw music.stream.buffer music.stream.processor music.stream.sampleRate music.stream.sampleSize music.stream.channels music.frameCount music.looping music.ctxType music.ctxData volume"
+  ])) (oneWrapper header "" (entryFor "audio" "SetMusicVolume") []),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `WaveCopy`: Copy a wave to a new wave.",
+    "internal waveCopy : Wave.Wave -> Wave.Wave / { Raylib.Graphics }",
+    "let waveCopy wave =",
+    "  let _ = waveCopyRaw wave.frameCount wave.sampleRate wave.sampleSize wave.channels wave.data",
+    "  Slots.readWave ()"
+  ])) (oneWrapper header "" (entryFor "audio" "WaveCopy") [])
+]
+
+// The slot block of `Music`, its nested stream literal and its Bool leaf.
+musicSlotGolden : String
+let musicSlotGolden = golden [
+  "foreign \"fai_rl_last_music_stream_buffer\" lastMusicStreamBufferRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_music_stream_processor\" lastMusicStreamProcessorRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_music_stream_sampleRate\" lastMusicStreamSamplerateRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_music_stream_sampleSize\" lastMusicStreamSamplesizeRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_music_stream_channels\" lastMusicStreamChannelsRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_music_frameCount\" lastMusicFramecountRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_music_looping\" lastMusicLoopingRaw : Unit -> Bool / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_music_ctxType\" lastMusicCtxtypeRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "foreign \"fai_rl_last_music_ctxData\" lastMusicCtxdataRaw : Unit -> Int / { Raylib.Graphics }",
+  "",
+  "/// The `Music` in its slot, every leaf read at once.",
+  "internal readMusic : Unit -> Music.Music / { Raylib.Graphics }",
+  "let readMusic u =",
+  "  let stream = {",
+  "    buffer = lastMusicStreamBufferRaw u,",
+  "    channels = lastMusicStreamChannelsRaw u,",
+  "    processor = lastMusicStreamProcessorRaw u,",
+  "    sampleRate = lastMusicStreamSamplerateRaw u,",
+  "    sampleSize = lastMusicStreamSamplesizeRaw u",
+  "  }",
+  "  {",
+  "    ctxData = lastMusicCtxdataRaw u,",
+  "    ctxType = lastMusicCtxtypeRaw u,",
+  "    frameCount = lastMusicFramecountRaw u,",
+  "    looping = lastMusicLoopingRaw u,",
+  "    stream = stream",
+  "  }"
+]
+
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "fai" [
   Test.test "the Window module of the former inputs is exact" case001,
@@ -1052,5 +1116,6 @@ let tests = Test.describe "fai" [
   Test.test "the two load-image bindings name their raw foreigns apart" case007,
   Test.test "a record result types its area module and reads its slots" case008,
   Test.test "a wrapper that rewrites an owned image says it takes a copy" case009,
-  Test.test "a variant takes one parameter per element and names itself with its size" case010
+  Test.test "a variant takes one parameter per element and names itself with its size" case010,
+  Test.test "a bool leaf reads and passes as Bool, and WaveCopy reads its slot" case011
 ]

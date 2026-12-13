@@ -314,7 +314,7 @@ let getterForeign record leaf =
 
 // The Fai scalar one leaf crosses back as.
 leafScalar : Records.Leaf -> String
-let leafScalar leaf = if leaf.isFloat then "Float" else "Int"
+let leafScalar leaf = if leaf.isFloat then "Float" else if leaf.isBool then "Bool" else "Int"
 
 // One leaf walked into a reader: its getter expression and the path left to
 // walk.

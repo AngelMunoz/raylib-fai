@@ -12,16 +12,16 @@ Everything below is the first release, `0.1.0`, not tagged yet.
 
 ### Added
 
-- `Raylib.Graphics`, a capability for `fai 0.1.0` over raylib 6.2: 318
-  functions as 374 methods, the window, monitor, timing, drawing, input,
-  gesture, shape, text, texture and image functions a 2D program needs.
+- `Raylib.Graphics`, a capability for `fai 0.1.0` over raylib 6.2: 373
+  functions as 429 methods, the window, monitor, timing, drawing, input,
+  gesture, shape, text, texture, image and audio functions a 2D program needs.
 - Eleven typed enumerations (`Key`, `MouseButton`, `LogType`, `BlendMode`,
   `PixelFormat`, …) and two flag sets (`Config`, `Gesture`), generated from
   `raylib.h`, and the 26 named colors of the header.
 - The record types `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`,
-  `RenderTexture`, `NPatchInfo`, `GlyphInfo` and `Font`. A function that
-  returns several things returns one record: `loadImageAnim`,
-  `checkCollisionLines`.
+  `RenderTexture`, `NPatchInfo`, `GlyphInfo`, `Font`, `Wave`,
+  `AudioStream`, `Sound` and `Music`. A function that returns several things
+  returns one record: `loadImageAnim`, `checkCollisionLines`.
 - raylib's color functions written in Fai with their laws, each with a value
   taken from raylib: `Color.fade`, `Color.tint`, `Color.brightness`,
   `Color.contrast`, `Color.alpha`, `Color.alphaBlend`, `Color.lerp`,
@@ -29,6 +29,9 @@ Everything below is the first release, `0.1.0`, not tagged yet.
 - Pure image functions. raylib frees the data of an image it rewrites, so the
   shim hands it a copy: `imageCrop`, `imageResize`, the `imageDraw*` family
   and the rest return a new image and leave the one given untouched.
+- Audio: the device, wave and sound loading, editing and playback, music
+  file streaming and raw audio stream control, 55 functions; a wave is copied
+  before `waveCrop` or `waveFormat` rewrites it, as an image is.
 - Fixed-size variants for the functions that take an array of points or
   images, one method per size: `drawLineStrip3`, `drawTriangleFan5`,
   `drawSplineCatmullRom4`, `checkCollisionPointPoly4`,
@@ -41,7 +44,8 @@ Everything below is the first release, `0.1.0`, not tagged yet.
 - A `[[platform]]` block per target of `fai 0.1.0`, with the raylib 6.2
   package of each pinned by SHA-256.
 - The examples `hello-world`, `proofs` (13 checks of every crossing shape) and
-  `gallery` (227 checks over every bound function an unattended run can call).
+  `gallery` (248 checks over every bound function an unattended run can call,
+  the audio ones skipped when no device opens).
 - The MIT License for the package's own sources, the generated binding, the
   shim and the tool (`LICENSE`). The vendored raylib header keeps its zlib
   license and the example font its OFL.

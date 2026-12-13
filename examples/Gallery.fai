@@ -21,6 +21,10 @@ let fontFile = "examples/resources/anonymous_pro_bold.ttf"
 // two 1x1 frames, a red one then a blue one.
 let animFile = "examples/resources/two_frames.gif"
 
+// The tiny 16-bit mono 44100 Hz WAV the audio checks load, from the repository
+// root: 40 frames of a 440 Hz tone.
+let beepFile = "examples/resources/beep.wav"
+
 // One named check.
 type Check = { label : String, ok : Bool }
 
@@ -135,6 +139,142 @@ let timingScene r =
     passed "waitTime waits" (later - start >= 0.009),
     passed "getRandomValue stays in its range" (firstDie >= 1 && firstDie <= 6 && secondDie >= 1 && secondDie <= 6),
     passed "setRandomSeed makes the sequence repeat" (again = firstDie)
+  ]
+
+// The wave calls outside a frame, and their checks; the caller unloads `wave`.
+waveScene : AppRuntime -> Wave.Wave -> List Check / { FileSystem, Raylib.Graphics }
+let waveScene r wave =
+  let valid = r.raylib.isWaveValid wave
+  let copy = r.raylib.waveCopy wave
+  let copyValid = Wave.isValid copy
+  let cropped = r.raylib.waveCrop copy 0 20
+  let croppedOk = cropped.frameCount = 20
+  let formatSource = r.raylib.waveCopy wave
+  let formatted = r.raylib.waveFormat formatSource 22050 16 1
+  let formattedOk =
+    formatted.frameCount > 0 && formatted.sampleRate = 22050 && formatted.sampleSize = 16 && formatted.channels = 1
+  let stillValid = Wave.isValid wave
+  let exported = r.raylib.exportWave cropped "gallery-wave.wav"
+  let coded = r.raylib.exportWaveAsCode cropped "gallery-wave.h"
+  let waveInvalid = not (Wave.isValid Wave.invalid)
+  let streamInvalid = not (AudioStream.isValid AudioStream.invalid)
+  let soundInvalid = not (Sound.isValid Sound.invalid)
+  let musicInvalid = not (Music.isValid Music.invalid)
+  let _ = r.raylib.unloadWave formatted
+  let _ = r.raylib.unloadWave formatSource
+  let _ = r.raylib.unloadWave cropped
+  let _ = r.raylib.unloadWave copy
+  [
+    passed "loadWave loads the 40-frame mono 44100 Hz fixture" (valid && wave.frameCount = 40 && wave.channels = 1 && wave.sampleRate = 44100 && wave.sampleSize = 16),
+    passed "waveCopy copies the wave" copyValid,
+    passed "waveCrop keeps the 20 frames it was given" croppedOk,
+    passed "waveFormat converts to 22050 Hz mono 16-bit" formattedOk,
+    passed "waveCopy and waveCrop leave the source wave valid" stillValid,
+    passed "exportWave writes its file" (exported && present r "gallery-wave.wav"),
+    passed "exportWaveAsCode writes its file" (coded && present r "gallery-wave.h"),
+    passed "the invalid wave, stream, sound and music records are invalid" (waveInvalid && streamInvalid && soundInvalid && musicInvalid)
+  ]
+
+// The sound calls, and their checks: they run only when the audio device opened.
+soundScene : AppRuntime -> Wave.Wave -> List Check / { Raylib.Graphics }
+let soundScene r wave =
+  let fileSound = r.raylib.loadSound beepFile
+  let waveSound = r.raylib.loadSoundFromWave wave
+  let alias = r.raylib.loadSoundAlias waveSound
+  let valid = r.raylib.isSoundValid waveSound
+  let invalid = r.raylib.isSoundValid Sound.invalid
+  let _ = r.raylib.setSoundVolume waveSound 0.5
+  let _ = r.raylib.setSoundPitch waveSound 1.0
+  let _ = r.raylib.setSoundPan waveSound 0.0
+  let _ = r.raylib.playSound waveSound
+  let _ = r.raylib.isSoundPlaying waveSound
+  let _ = r.raylib.pauseSound waveSound
+  let _ = r.raylib.resumeSound waveSound
+  let _ = r.raylib.stopSound waveSound
+  let _ = r.raylib.unloadSoundAlias alias
+  let _ = r.raylib.unloadSound waveSound
+  let _ = r.raylib.unloadSound fileSound
+  [
+    passed "loadSound loads the fixture" (Sound.isValid fileSound),
+    passed "loadSoundFromWave loads the fixture's wave" (Sound.isValid waveSound && valid),
+    passed "loadSoundAlias loads an alias" (Sound.isValid alias),
+    passed "isSoundValid rejects Sound.invalid" (not invalid)
+  ]
+
+// The music calls, and their checks: they run only when the audio device opened.
+musicScene : AppRuntime -> List Check / { Raylib.Graphics }
+let musicScene r =
+  let music = r.raylib.loadMusicStream beepFile
+  let valid = r.raylib.isMusicValid music
+  let invalid = r.raylib.isMusicValid Music.invalid
+  let _ = r.raylib.setMusicVolume music 0.5
+  let _ = r.raylib.setMusicPitch music 1.0
+  let _ = r.raylib.setMusicPan music 0.0
+  let _ = r.raylib.playMusicStream music
+  let _ = r.raylib.isMusicStreamPlaying music
+  let _ = r.raylib.updateMusicStream music
+  let length = r.raylib.getMusicTimeLength music
+  let played = r.raylib.getMusicTimePlayed music
+  let _ = r.raylib.seekMusicStream music 0.0
+  let _ = r.raylib.pauseMusicStream music
+  let _ = r.raylib.resumeMusicStream music
+  let _ = r.raylib.stopMusicStream music
+  let _ = r.raylib.unloadMusicStream music
+  [
+    passed "loadMusicStream loads the fixture" (Music.isValid music && valid),
+    passed "getMusicTimeLength is positive" (length > 0.0),
+    passed "getMusicTimePlayed is not negative" (played >= 0.0),
+    passed "isMusicValid rejects Music.invalid" (not invalid)
+  ]
+
+// The audio stream calls, and their checks: they run only when the audio device opened.
+streamScene : AppRuntime -> List Check / { Raylib.Graphics }
+let streamScene r =
+  let _ = r.raylib.setAudioStreamBufferSizeDefault 4096
+  let stream = r.raylib.loadAudioStream 44100 16 1
+  let valid = r.raylib.isAudioStreamValid stream
+  let invalid = r.raylib.isAudioStreamValid AudioStream.invalid
+  let _ = r.raylib.isAudioStreamProcessed stream
+  let _ = r.raylib.setAudioStreamVolume stream 0.5
+  let _ = r.raylib.setAudioStreamPitch stream 1.0
+  let _ = r.raylib.setAudioStreamPan stream 0.0
+  let _ = r.raylib.playAudioStream stream
+  let _ = r.raylib.isAudioStreamPlaying stream
+  let _ = r.raylib.pauseAudioStream stream
+  let _ = r.raylib.resumeAudioStream stream
+  let _ = r.raylib.stopAudioStream stream
+  let _ = r.raylib.unloadAudioStream stream
+  [
+    passed "loadAudioStream gives the format it was asked for" (valid && stream.sampleRate = 44100 && stream.sampleSize = 16 && stream.channels = 1),
+    passed "isAudioStreamValid rejects AudioStream.invalid" (not invalid)
+  ]
+
+// The audio device, wave and, when it opened, sound, music and stream calls,
+// and their checks; the device is always closed and the source wave unloaded.
+audioScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
+let audioScene r =
+  let _ = r.raylib.initAudioDevice ()
+  let ready = r.raylib.isAudioDeviceReady ()
+  let wave = r.raylib.loadWave beepFile
+  let waves = waveScene r wave
+  let device = if ready then deviceScene r wave else []
+  let _ = r.raylib.unloadWave wave
+  let _ = r.raylib.closeAudioDevice ()
+  List.concat [waves, device]
+
+// The device calls and the sound, music and stream calls, once a device opened.
+deviceScene : AppRuntime -> Wave.Wave -> List Check / { Raylib.Graphics }
+let deviceScene r wave =
+  let _ = r.raylib.setMasterVolume 0.75
+  let master = r.raylib.getMasterVolume ()
+  let sounds = soundScene r wave
+  let music = musicScene r
+  let streams = streamScene r
+  List.concat [
+    [passed "setMasterVolume sets the volume getMasterVolume reads" (close (master - 0.75))],
+    sounds,
+    music,
+    streams
   ]
 
 // The texture and image calls outside a frame, and their checks.
@@ -1531,6 +1671,8 @@ let cleanup r =
   let _ = remove r "gallery-export.h"
   let _ = remove r "gallery-raw.raw"
   let _ = remove r "gallery-font.h"
+  let _ = remove r "gallery-wave.wav"
+  let _ = remove r "gallery-wave.h"
   remove r "gallery-shot.png"
 
 // The frame loop's resources in use: a render target, a texture and a font,
@@ -1570,6 +1712,7 @@ let main r =
   let _ = r.raylib.setConfigFlags Config.windowAlwaysRun
   let _ = r.raylib.initWindow windowWidth windowHeight "raylib-fai gallery"
   let _ = r.raylib.setTargetFps 60
+  let audio = audioScene r
   let first = windowScene r
   let monitors = monitorScene r
   let second = timingScene r
@@ -1592,6 +1735,7 @@ let main r =
   let _ = cleanup r
   let _ = r.raylib.closeWindow ()
   report r.console (List.concat [
+    audio,
     first,
     monitors,
     second,

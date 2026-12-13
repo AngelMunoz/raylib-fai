@@ -6,20 +6,22 @@ import errorhandling.Traverse as Traverse
 // crosses the shim as, and what `gen` reads back through the slot getters.
 /// One leaf of a mapped struct after flattening: its path from the struct
 /// (`x`, `texture_id`), whether it crosses as a `Float` (`double`) instead of
-/// an `Int` (`int64_t`), and its type as the header spells it (`float`,
-/// `unsigned int`, `void *`).
-public type Leaf = { cType : String, isFloat : Bool, path : String }
+/// an `Int` (`int64_t`), whether it crosses as a `Bool` (`int64_t` on the wire)
+/// instead of an `Int`, and its type as the header spells it (`float`,
+/// `bool`, `unsigned int`, `void *`).
+public type Leaf = { cType : String, isBool : Bool, isFloat : Bool, path : String }
 
 /// A mapped struct with its leaves, in header order. `faiModule` is the Fai
 /// module holding the record (`module` is a keyword).
 public type Record = { faiModule : String, leaves : List Leaf, name : String }
 
 /// The mapped structs of `Tables.structs` with their leaves, flattened from
-/// `header`. A `float` or `double` field is a `Float` leaf; an `int`,
-/// `unsigned int` or pointer field is an `Int` leaf; a nested mapped struct is
-/// flattened into its leaves, each path prefixed with the field's name and
-/// `_`; anything else is the error `the field <struct>.<field> cannot be
-/// mapped: <type>`. Every problem is reported at once, in table order.
+/// `header`. A `float` or `double` field is a `Float` leaf; a `bool` field is
+/// a `Bool` leaf; an `int`, `unsigned int` or pointer field is an `Int` leaf;
+/// a nested mapped struct is flattened into its leaves, each path prefixed
+/// with the field's name and `_`; anything else is the error `the field
+/// <struct>.<field> cannot be mapped: <type>`. Every problem is reported at
+/// once, in table order.
 public records : Model.Header -> Result (List Record) (List String)
 let records header =
   let (built, problems) = Traverse.partitionResults (List.map (recordOf header) Tables.structs)
@@ -77,11 +79,13 @@ let shaped header owner prefix name resolved =
   if hasUnderscore name then
     Err ["the field " ++ owner ++ "." ++ name ++ " cannot be mapped: a name with an underscore"]
   else if Types.isBase Model.Float resolved || Types.isBase Model.Double resolved then
-    Ok [{ cType = Types.show resolved, isFloat = true, path = pathOf prefix name }]
+    Ok [{ cType = Types.show resolved, isBool = false, isFloat = true, path = pathOf prefix name }]
+  else if Types.isBase Model.Bool resolved then
+    Ok [{ cType = Types.show resolved, isBool = true, isFloat = false, path = pathOf prefix name }]
   else if Types.isBase Model.Int resolved || Types.isBase Model.UInt resolved then
-    Ok [{ cType = Types.show resolved, isFloat = false, path = pathOf prefix name }]
+    Ok [{ cType = Types.show resolved, isBool = false, isFloat = false, path = pathOf prefix name }]
   else if isPointer resolved then
-    Ok [{ cType = Types.show resolved, isFloat = false, path = pathOf prefix name }]
+    Ok [{ cType = Types.show resolved, isBool = false, isFloat = false, path = pathOf prefix name }]
   else
     nestedOrError header owner prefix name resolved
 
@@ -143,24 +147,28 @@ unmappable : String -> String -> Model.CType -> String
 let unmappable owner name resolved =
   "the field " ++ owner ++ "." ++ name ++ " cannot be mapped: " ++ Types.show resolved
 
-/// One record's leaves as text, each as `<path>` or `<path>:Float`, separated
-/// by spaces.
+/// One record's leaves as text, each as `<path>`, `<path>:Float` or
+/// `<path>:Bool`, separated by spaces.
 public showLeaves : Record -> String
 let showLeaves record = String.join " " (List.map leafText record.leaves)
 
 // One leaf as text.
 leafText : Leaf -> String
-let leafText leaf = if leaf.isFloat then leaf.path ++ ":Float" else leaf.path
+let leafText leaf =
+  if leaf.isFloat then
+    leaf.path ++ ":Float"
+  else if leaf.isBool then leaf.path ++ ":Bool" else leaf.path
 example: showLeaves vector2 = "x:Float y:Float"
 example: showLeaves image = "data width height mipmaps format"
+example: showLeaves music = "stream_buffer stream_processor stream_sampleRate stream_sampleSize stream_channels frameCount looping:Bool ctxType ctxData"
 
 // The mapped record of `Vector2`, all float leaves.
 vector2 : Record
 let vector2 = {
   faiModule = "Vector2",
   leaves = [
-    { cType = "float", isFloat = true, path = "x" },
-    { cType = "float", isFloat = true, path = "y" }
+    { cType = "float", isBool = false, isFloat = true, path = "x" },
+    { cType = "float", isBool = false, isFloat = true, path = "y" }
   ],
   name = "Vector2"
 }
@@ -170,13 +178,32 @@ image : Record
 let image = {
   faiModule = "Image",
   leaves = [
-    { cType = "void *", isFloat = false, path = "data" },
-    { cType = "int", isFloat = false, path = "width" },
-    { cType = "int", isFloat = false, path = "height" },
-    { cType = "int", isFloat = false, path = "mipmaps" },
-    { cType = "int", isFloat = false, path = "format" }
+    { cType = "void *", isBool = false, isFloat = false, path = "data" },
+    { cType = "int", isBool = false, isFloat = false, path = "width" },
+    { cType = "int", isBool = false, isFloat = false, path = "height" },
+    { cType = "int", isBool = false, isFloat = false, path = "mipmaps" },
+    { cType = "int", isBool = false, isFloat = false, path = "format" }
   ],
   name = "Image"
+}
+
+// The mapped record of `Music`, its stream flattened and its `looping` the one
+// bool leaf.
+music : Record
+let music = {
+  faiModule = "Music",
+  leaves = [
+    { cType = "rAudioBuffer *", isBool = false, isFloat = false, path = "stream_buffer" },
+    { cType = "rAudioProcessor *", isBool = false, isFloat = false, path = "stream_processor" },
+    { cType = "unsigned int", isBool = false, isFloat = false, path = "stream_sampleRate" },
+    { cType = "unsigned int", isBool = false, isFloat = false, path = "stream_sampleSize" },
+    { cType = "unsigned int", isBool = false, isFloat = false, path = "stream_channels" },
+    { cType = "unsigned int", isBool = false, isFloat = false, path = "frameCount" },
+    { cType = "bool", isBool = true, isFloat = false, path = "looping" },
+    { cType = "int", isBool = false, isFloat = false, path = "ctxType" },
+    { cType = "void *", isBool = false, isFloat = false, path = "ctxData" }
+  ],
+  name = "Music"
 }
 example: records emptyHeader = Err [
   "the header has no struct Vector2",
@@ -187,7 +214,11 @@ example: records emptyHeader = Err [
   "the header has no struct NPatchInfo",
   "the header has no struct GlyphInfo",
   "the header has no struct Font",
-  "the header has no struct Camera2D"
+  "the header has no struct Camera2D",
+  "the header has no struct Wave",
+  "the header has no struct AudioStream",
+  "the header has no struct Sound",
+  "the header has no struct Music"
 ]
 
 // A header with nothing in it.

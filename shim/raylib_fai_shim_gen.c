@@ -106,6 +106,51 @@ static NPatchInfo fai_rl_n_patch_info(double source_x, double source_y, double s
   return v;
 }
 
+static Wave fai_rl_wave(int64_t frameCount, int64_t sampleRate, int64_t sampleSize, int64_t channels, int64_t data) {
+  Wave v;
+  v.frameCount = (unsigned int)frameCount;
+  v.sampleRate = (unsigned int)sampleRate;
+  v.sampleSize = (unsigned int)sampleSize;
+  v.channels = (unsigned int)channels;
+  v.data = (void *)(uintptr_t)data;
+  return v;
+}
+
+static Sound fai_rl_sound(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels, int64_t frameCount) {
+  Sound v;
+  v.stream.buffer = (rAudioBuffer *)(uintptr_t)stream_buffer;
+  v.stream.processor = (rAudioProcessor *)(uintptr_t)stream_processor;
+  v.stream.sampleRate = (unsigned int)stream_sampleRate;
+  v.stream.sampleSize = (unsigned int)stream_sampleSize;
+  v.stream.channels = (unsigned int)stream_channels;
+  v.frameCount = (unsigned int)frameCount;
+  return v;
+}
+
+static Music fai_rl_music(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels, int64_t frameCount, int64_t looping, int64_t ctxType, int64_t ctxData) {
+  Music v;
+  v.stream.buffer = (rAudioBuffer *)(uintptr_t)stream_buffer;
+  v.stream.processor = (rAudioProcessor *)(uintptr_t)stream_processor;
+  v.stream.sampleRate = (unsigned int)stream_sampleRate;
+  v.stream.sampleSize = (unsigned int)stream_sampleSize;
+  v.stream.channels = (unsigned int)stream_channels;
+  v.frameCount = (unsigned int)frameCount;
+  v.looping = looping != 0;
+  v.ctxType = (int)ctxType;
+  v.ctxData = (void *)(uintptr_t)ctxData;
+  return v;
+}
+
+static AudioStream fai_rl_audio_stream(int64_t buffer, int64_t processor, int64_t sampleRate, int64_t sampleSize, int64_t channels) {
+  AudioStream v;
+  v.buffer = (rAudioBuffer *)(uintptr_t)buffer;
+  v.processor = (rAudioProcessor *)(uintptr_t)processor;
+  v.sampleRate = (unsigned int)sampleRate;
+  v.sampleSize = (unsigned int)sampleSize;
+  v.channels = (unsigned int)channels;
+  return v;
+}
+
 // The copy of a struct that a function rewrites through its pointer: raylib
 // frees the data of the struct it is given, so the copy takes that place, and
 // the Fai record the export was called with stays valid. One without data is
@@ -113,6 +158,15 @@ static NPatchInfo fai_rl_n_patch_info(double source_x, double source_y, double s
 static Image fai_rl_copy_image(Image value) {
   if (!value.data) return value;
   return ImageCopy(value);
+}
+
+// The copy of a struct that a function rewrites through its pointer: raylib
+// frees the data of the struct it is given, so the copy takes that place, and
+// the Fai record the export was called with stays valid. One without data is
+// returned as it is.
+static Wave fai_rl_copy_wave(Wave value) {
+  if (!value.data) return value;
+  return WaveCopy(value);
 }
 
 // --- Result slots -------------------------------------------------------
@@ -190,6 +244,43 @@ FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_width(void) { return (int
 FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_height(void) { return (int64_t)fai_rl_last_RenderTexture.depth.height; }
 FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_mipmaps(void) { return (int64_t)fai_rl_last_RenderTexture.depth.mipmaps; }
 FAI_RL_EXPORT int64_t fai_rl_last_render_texture_depth_format(void) { return (int64_t)fai_rl_last_RenderTexture.depth.format; }
+
+static Wave fai_rl_last_Wave;
+
+FAI_RL_EXPORT int64_t fai_rl_last_wave_frameCount(void) { return (int64_t)fai_rl_last_Wave.frameCount; }
+FAI_RL_EXPORT int64_t fai_rl_last_wave_sampleRate(void) { return (int64_t)fai_rl_last_Wave.sampleRate; }
+FAI_RL_EXPORT int64_t fai_rl_last_wave_sampleSize(void) { return (int64_t)fai_rl_last_Wave.sampleSize; }
+FAI_RL_EXPORT int64_t fai_rl_last_wave_channels(void) { return (int64_t)fai_rl_last_Wave.channels; }
+FAI_RL_EXPORT int64_t fai_rl_last_wave_data(void) { return (int64_t)(uintptr_t)fai_rl_last_Wave.data; }
+
+static Sound fai_rl_last_Sound;
+
+FAI_RL_EXPORT int64_t fai_rl_last_sound_stream_buffer(void) { return (int64_t)(uintptr_t)fai_rl_last_Sound.stream.buffer; }
+FAI_RL_EXPORT int64_t fai_rl_last_sound_stream_processor(void) { return (int64_t)(uintptr_t)fai_rl_last_Sound.stream.processor; }
+FAI_RL_EXPORT int64_t fai_rl_last_sound_stream_sampleRate(void) { return (int64_t)fai_rl_last_Sound.stream.sampleRate; }
+FAI_RL_EXPORT int64_t fai_rl_last_sound_stream_sampleSize(void) { return (int64_t)fai_rl_last_Sound.stream.sampleSize; }
+FAI_RL_EXPORT int64_t fai_rl_last_sound_stream_channels(void) { return (int64_t)fai_rl_last_Sound.stream.channels; }
+FAI_RL_EXPORT int64_t fai_rl_last_sound_frameCount(void) { return (int64_t)fai_rl_last_Sound.frameCount; }
+
+static Music fai_rl_last_Music;
+
+FAI_RL_EXPORT int64_t fai_rl_last_music_stream_buffer(void) { return (int64_t)(uintptr_t)fai_rl_last_Music.stream.buffer; }
+FAI_RL_EXPORT int64_t fai_rl_last_music_stream_processor(void) { return (int64_t)(uintptr_t)fai_rl_last_Music.stream.processor; }
+FAI_RL_EXPORT int64_t fai_rl_last_music_stream_sampleRate(void) { return (int64_t)fai_rl_last_Music.stream.sampleRate; }
+FAI_RL_EXPORT int64_t fai_rl_last_music_stream_sampleSize(void) { return (int64_t)fai_rl_last_Music.stream.sampleSize; }
+FAI_RL_EXPORT int64_t fai_rl_last_music_stream_channels(void) { return (int64_t)fai_rl_last_Music.stream.channels; }
+FAI_RL_EXPORT int64_t fai_rl_last_music_frameCount(void) { return (int64_t)fai_rl_last_Music.frameCount; }
+FAI_RL_EXPORT int64_t fai_rl_last_music_looping(void) { return fai_rl_last_Music.looping ? 1 : 0; }
+FAI_RL_EXPORT int64_t fai_rl_last_music_ctxType(void) { return (int64_t)fai_rl_last_Music.ctxType; }
+FAI_RL_EXPORT int64_t fai_rl_last_music_ctxData(void) { return (int64_t)(uintptr_t)fai_rl_last_Music.ctxData; }
+
+static AudioStream fai_rl_last_AudioStream;
+
+FAI_RL_EXPORT int64_t fai_rl_last_audio_stream_buffer(void) { return (int64_t)(uintptr_t)fai_rl_last_AudioStream.buffer; }
+FAI_RL_EXPORT int64_t fai_rl_last_audio_stream_processor(void) { return (int64_t)(uintptr_t)fai_rl_last_AudioStream.processor; }
+FAI_RL_EXPORT int64_t fai_rl_last_audio_stream_sampleRate(void) { return (int64_t)fai_rl_last_AudioStream.sampleRate; }
+FAI_RL_EXPORT int64_t fai_rl_last_audio_stream_sampleSize(void) { return (int64_t)fai_rl_last_AudioStream.sampleSize; }
+FAI_RL_EXPORT int64_t fai_rl_last_audio_stream_channels(void) { return (int64_t)fai_rl_last_AudioStream.channels; }
 
 // A record result's int or bool, in one slot read as either.
 
@@ -1863,3 +1954,236 @@ FAI_RL_EXPORT int64_t fai_rl_export_font_as_code(int64_t font_baseSize, int64_t 
 FAI_RL_EXPORT void fai_rl_get_glyph_info(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, int64_t codepoint) {
   fai_rl_last_GlyphInfo = GetGlyphInfo(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), (int)codepoint);
 }
+
+// --- audio --------------------------------------------------------------
+
+FAI_RL_EXPORT void fai_rl_init_audio_device(void) { InitAudioDevice(); }
+
+FAI_RL_EXPORT void fai_rl_close_audio_device(void) { CloseAudioDevice(); }
+
+FAI_RL_EXPORT int64_t fai_rl_is_audio_device_ready(void) { return IsAudioDeviceReady() ? 1 : 0; }
+
+FAI_RL_EXPORT void fai_rl_set_master_volume(double volume) { SetMasterVolume((float)volume); }
+
+FAI_RL_EXPORT double fai_rl_get_master_volume(void) { return (double)GetMasterVolume(); }
+
+FAI_RL_EXPORT void fai_rl_load_wave(const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Wave = LoadWave(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_wave_valid(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data) {
+  return IsWaveValid(fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_load_sound(const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Sound = LoadSound(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_load_sound_from_wave(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data) {
+  fai_rl_last_Sound = LoadSoundFromWave(fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data));
+}
+
+FAI_RL_EXPORT void fai_rl_load_sound_alias(int64_t source_stream_buffer, int64_t source_stream_processor, int64_t source_stream_sampleRate, int64_t source_stream_sampleSize, int64_t source_stream_channels, int64_t source_frameCount) {
+  fai_rl_last_Sound = LoadSoundAlias(fai_rl_sound(source_stream_buffer, source_stream_processor, source_stream_sampleRate, source_stream_sampleSize, source_stream_channels, source_frameCount));
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_sound_valid(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount) {
+  return IsSoundValid(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_unload_wave(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data) {
+  UnloadWave(fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data));
+}
+
+FAI_RL_EXPORT void fai_rl_unload_sound(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount) {
+  UnloadSound(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount));
+}
+
+FAI_RL_EXPORT void fai_rl_unload_sound_alias(int64_t alias_stream_buffer, int64_t alias_stream_processor, int64_t alias_stream_sampleRate, int64_t alias_stream_sampleSize, int64_t alias_stream_channels, int64_t alias_frameCount) {
+  UnloadSoundAlias(fai_rl_sound(alias_stream_buffer, alias_stream_processor, alias_stream_sampleRate, alias_stream_sampleSize, alias_stream_channels, alias_frameCount));
+}
+
+FAI_RL_EXPORT int64_t fai_rl_export_wave(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data, const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  int64_t result = ExportWave(fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data), t.text ? t.text : "") ? 1 : 0;
+  fai_rl_text_free(&t);
+  return result;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_export_wave_as_code(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data, const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  int64_t result = ExportWaveAsCode(fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data), t.text ? t.text : "") ? 1 : 0;
+  fai_rl_text_free(&t);
+  return result;
+}
+
+FAI_RL_EXPORT void fai_rl_play_sound(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount) {
+  PlaySound(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount));
+}
+
+FAI_RL_EXPORT void fai_rl_stop_sound(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount) {
+  StopSound(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount));
+}
+
+FAI_RL_EXPORT void fai_rl_pause_sound(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount) {
+  PauseSound(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount));
+}
+
+FAI_RL_EXPORT void fai_rl_resume_sound(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount) {
+  ResumeSound(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount));
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_sound_playing(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount) {
+  return IsSoundPlaying(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_set_sound_volume(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount, double volume) {
+  SetSoundVolume(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount), (float)volume);
+}
+
+FAI_RL_EXPORT void fai_rl_set_sound_pitch(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount, double pitch) {
+  SetSoundPitch(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount), (float)pitch);
+}
+
+FAI_RL_EXPORT void fai_rl_set_sound_pan(int64_t sound_stream_buffer, int64_t sound_stream_processor, int64_t sound_stream_sampleRate, int64_t sound_stream_sampleSize, int64_t sound_stream_channels, int64_t sound_frameCount, double pan) {
+  SetSoundPan(fai_rl_sound(sound_stream_buffer, sound_stream_processor, sound_stream_sampleRate, sound_stream_sampleSize, sound_stream_channels, sound_frameCount), (float)pan);
+}
+
+FAI_RL_EXPORT void fai_rl_wave_copy(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data) {
+  fai_rl_last_Wave = WaveCopy(fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data));
+}
+
+FAI_RL_EXPORT void fai_rl_wave_crop(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data, int64_t init_frame, int64_t final_frame) {
+  Wave wave = fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data);
+  wave = fai_rl_copy_wave(wave);
+  WaveCrop(&wave, (int)init_frame, (int)final_frame);
+  fai_rl_last_Wave = wave;
+}
+
+FAI_RL_EXPORT void fai_rl_wave_format(int64_t wave_frameCount, int64_t wave_sampleRate, int64_t wave_sampleSize, int64_t wave_channels, int64_t wave_data, int64_t sample_rate, int64_t sample_size, int64_t channels) {
+  Wave wave = fai_rl_wave(wave_frameCount, wave_sampleRate, wave_sampleSize, wave_channels, wave_data);
+  wave = fai_rl_copy_wave(wave);
+  WaveFormat(&wave, (int)sample_rate, (int)sample_size, (int)channels);
+  fai_rl_last_Wave = wave;
+}
+
+FAI_RL_EXPORT void fai_rl_load_music_stream(const char *file_name, int64_t file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, file_name, file_name_len);
+  fai_rl_last_Music = LoadMusicStream(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_music_valid(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  return IsMusicValid(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_unload_music_stream(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  UnloadMusicStream(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData));
+}
+
+FAI_RL_EXPORT void fai_rl_play_music_stream(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  PlayMusicStream(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData));
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_music_stream_playing(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  return IsMusicStreamPlaying(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_update_music_stream(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  UpdateMusicStream(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData));
+}
+
+FAI_RL_EXPORT void fai_rl_stop_music_stream(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  StopMusicStream(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData));
+}
+
+FAI_RL_EXPORT void fai_rl_pause_music_stream(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  PauseMusicStream(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData));
+}
+
+FAI_RL_EXPORT void fai_rl_resume_music_stream(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  ResumeMusicStream(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData));
+}
+
+FAI_RL_EXPORT void fai_rl_seek_music_stream(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData, double position) {
+  SeekMusicStream(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData), (float)position);
+}
+
+FAI_RL_EXPORT void fai_rl_set_music_volume(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData, double volume) {
+  SetMusicVolume(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData), (float)volume);
+}
+
+FAI_RL_EXPORT void fai_rl_set_music_pitch(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData, double pitch) {
+  SetMusicPitch(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData), (float)pitch);
+}
+
+FAI_RL_EXPORT void fai_rl_set_music_pan(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData, double pan) {
+  SetMusicPan(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData), (float)pan);
+}
+
+FAI_RL_EXPORT double fai_rl_get_music_time_length(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  return (double)GetMusicTimeLength(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData));
+}
+
+FAI_RL_EXPORT double fai_rl_get_music_time_played(int64_t music_stream_buffer, int64_t music_stream_processor, int64_t music_stream_sampleRate, int64_t music_stream_sampleSize, int64_t music_stream_channels, int64_t music_frameCount, int64_t music_looping, int64_t music_ctxType, int64_t music_ctxData) {
+  return (double)GetMusicTimePlayed(fai_rl_music(music_stream_buffer, music_stream_processor, music_stream_sampleRate, music_stream_sampleSize, music_stream_channels, music_frameCount, music_looping, music_ctxType, music_ctxData));
+}
+
+FAI_RL_EXPORT void fai_rl_load_audio_stream(int64_t sample_rate, int64_t sample_size, int64_t channels) {
+  fai_rl_last_AudioStream = LoadAudioStream((unsigned int)sample_rate, (unsigned int)sample_size, (unsigned int)channels);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_audio_stream_valid(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels) {
+  return IsAudioStreamValid(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_unload_audio_stream(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels) {
+  UnloadAudioStream(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels));
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_audio_stream_processed(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels) {
+  return IsAudioStreamProcessed(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_play_audio_stream(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels) {
+  PlayAudioStream(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels));
+}
+
+FAI_RL_EXPORT void fai_rl_pause_audio_stream(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels) {
+  PauseAudioStream(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels));
+}
+
+FAI_RL_EXPORT void fai_rl_resume_audio_stream(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels) {
+  ResumeAudioStream(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels));
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_audio_stream_playing(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels) {
+  return IsAudioStreamPlaying(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels)) ? 1 : 0;
+}
+
+FAI_RL_EXPORT void fai_rl_stop_audio_stream(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels) {
+  StopAudioStream(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels));
+}
+
+FAI_RL_EXPORT void fai_rl_set_audio_stream_volume(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels, double volume) {
+  SetAudioStreamVolume(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels), (float)volume);
+}
+
+FAI_RL_EXPORT void fai_rl_set_audio_stream_pitch(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels, double pitch) {
+  SetAudioStreamPitch(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels), (float)pitch);
+}
+
+FAI_RL_EXPORT void fai_rl_set_audio_stream_pan(int64_t stream_buffer, int64_t stream_processor, int64_t stream_sampleRate, int64_t stream_sampleSize, int64_t stream_channels, double pan) {
+  SetAudioStreamPan(fai_rl_audio_stream(stream_buffer, stream_processor, stream_sampleRate, stream_sampleSize, stream_channels), (float)pan);
+}
+
+FAI_RL_EXPORT void fai_rl_set_audio_stream_buffer_size_default(int64_t size) { SetAudioStreamBufferSizeDefault((int)size); }
