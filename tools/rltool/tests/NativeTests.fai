@@ -418,11 +418,10 @@ let case015 _ = Expect.all [
 ]
 
 let case016 _ = Expect.all [
-  Expect.equal showText (Ok (Native.join [
-    "D:\\Win",
-    "System32",
-    "tar.exe"
-  ])) (Ok (if Path.nativeEncoding = "windows" then Native.extractor "D:\\Win" else "tar")),
+  Expect.equal showText (Ok (if Path.nativeEncoding = "windows" then
+    Native.join ["D:\\Win", "System32", "tar.exe"]
+  else
+    "tar")) (Ok (if Path.nativeEncoding = "windows" then Native.extractor "D:\\Win" else "tar")),
   Expect.equal showText (Ok "E:\\repo") (Ok (Native.unprefixed "\\\\?\\E:\\repo")),
   Expect.equal showText (Ok "E:\\repo") (Ok (Native.unprefixed "E:\\repo")),
   Expect.equal showText (Ok "C:\\Windows") (Ok Native.defaultSystemRoot)
