@@ -8,7 +8,10 @@ implemented over a small C shim.
 functions work through both run paths of `fai 0.1.0` on Windows on ARM: the
 window, monitor, timing, drawing, input, gesture, shape, text, texture, image,
 audio and shader functions that a 2D program needs, with the strips, fans,
-splines and polygons that take points a size at a time. raylib's color
+splines and polygons that take points a size at a time, and 24 hand-written
+helpers for what the FFI cannot express directly: UTF-8 fonts and text,
+texture updates from an image, the dropped-file list, point buffers of any
+length, a non-variadic trace log and a 3x3 image kernel. raylib's color
 functions are written in Fai with their laws, and a function that returns
 several things, such as `loadImageAnim` or `checkCollisionLines`, comes back as
 one record. The enumerations, the named colors, the capability, the C shim and
@@ -43,7 +46,7 @@ fai run -C . -p rltool --no-daemon -- fetch       # official prebuilt raylib int
 fai run -C . -p rltool --no-daemon -- build       # native/<target>/raylib_fai_shim.{dll,lib}
 fai run -C . --no-daemon                          # JIT: loads the shim DLL, opens the example window
 fai run -C . --no-daemon --bin proofs             # 13 checks of every crossing shape; ends with `proofs: 13 passed, 0 failed`
-fai run -C . --no-daemon --bin gallery            # calls the bound functions and checks what is deterministic; ends with `gallery: 261 passed, 0 failed`
+fai run -C . --no-daemon --bin gallery            # calls the bound functions and checks what is deterministic; ends with `gallery: 289 passed, 0 failed`
 fai run -C . -p rltool --no-daemon -- exe proofs  # AOT: fai build inside the Visual Studio environment, exe beside the DLL
 native\aarch64-pc-windows-msvc\proofs.exe          # the same 13 checks from the built executable
 ```
@@ -88,19 +91,26 @@ cannot carry (SPEC.md, section 8.3). They have no binding:
 
 | Need | Functions |
 |---|---|
-| A byte buffer | `LoadImageFromMemory`, `LoadImageAnimFromMemory`, `ExportImageToMemory`, `GetPixelColor`, `SetPixelColor`, `LoadImageColors`, `LoadImagePalette`, `ImageKernelConvolution`, `LoadWaveFromMemory`, `UpdateSound`, `LoadWaveSamples`, `UnloadWaveSamples`, `LoadMusicStreamFromMemory`, `UpdateAudioStream` |
+| A byte buffer | `LoadImageFromMemory`, `LoadImageAnimFromMemory`, `ExportImageToMemory`, `GetPixelColor`, `SetPixelColor`, `LoadImageColors`, `LoadImagePalette`, `LoadWaveFromMemory`, `UpdateSound`, `LoadWaveSamples`, `UnloadWaveSamples`, `LoadMusicStreamFromMemory`, `UpdateAudioStream` |
 | A callback | `SetAudioStreamCallback`, `AttachAudioStreamProcessor`, `DetachAudioStreamProcessor`, `AttachAudioMixedProcessor`, `DetachAudioMixedProcessor` |
-| A pixel or glyph buffer | `UpdateTexture`, `UpdateTextureRec`, `UnloadImageColors`, `UnloadImagePalette`, `UnloadFontData` |
-| A codepoint list | `DrawTextCodepoints`, `MeasureTextCodepoints`, `LoadFontFromMemory`, `LoadFontData`, `GenImageFontAtlas` |
+| A pixel or glyph buffer | `UnloadImageColors`, `UnloadImagePalette`, `UnloadFontData` |
+| A codepoint list | `LoadFontFromMemory`, `LoadFontData`, `GenImageFontAtlas` |
 | A raw shader value buffer | `SetShaderValue`, `SetShaderValueV` |
 | A raw pointer | `GetWindowHandle` |
 
-`loadFontEx` is bound without its codepoints: it loads raylib's default
-charset. `loadImageAnim` gives the size of one frame and the frame count; the
+The hand-written extras cover what the raw forms cannot: `updateTextureFromImage`
+and `updateTextureRecFromImage` take an `Image`, `imageKernelConvolution3x3`
+takes a fixed 3x3 kernel, and `drawTextCodepointsUtf8` and
+`measureTextCodepointsUtf8` take a UTF-8 `String`.
+
+`loadFontEx` is bound without its codepoints; `loadFontExUtf8` loads the
+codepoints of a UTF-8 string, and an empty string loads the default 95
+glyphs. `loadImageAnim` gives the size of one frame and the frame count; the
 other frames follow in its data, which no bound function reads.
 `imageDrawTextPro` is bound but draws nothing: raylib 6.2 leaves it a `TODO`.
 A function that takes an array of points or images is bound a size at a time
-(next section). The direct shader calls are bound, with typed setters for the
+(next section); a strip, fan or triangle strip of any length uses the dynamic
+point buffer. The direct shader calls are bound, with typed setters for the
 float, vec2, vec3, vec4 and int uniforms; `setShaderValue` and
 `setShaderValueV` still need a raw buffer. The 3D and VR modes, and the text,
 file and memory utilities, are out of scope.
@@ -148,8 +158,9 @@ stream loads.
 ### Shaders
 
 The shader mode and the shader records are there: `loadShader`,
-`loadShaderFromMemory`, `loadFragmentShaderFromMemory` (raylib's default vertex
-shader), `isShaderValid`, `getShaderLocation`, `getShaderLocationAttrib`,
+`loadShaderFromMemory`, `loadFragmentShader` (a fragment shader file with
+raylib's default vertex shader), `loadFragmentShaderFromMemory` (the same from
+a source string), `isShaderValid`, `getShaderLocation`, `getShaderLocationAttrib`,
 `beginShaderMode` and `endShaderMode`, `setShaderValueMatrix`,
 `setShaderValueTexture` and `unloadShader`. raylib's `SetShaderValue` needs
 a raw value; the typed extras set a `Float`, an `Int`, or a `Vector2` (and
@@ -168,6 +179,55 @@ let _ = r.raylib.unloadShader shader
 `Matrix.unit` is the 4x4 identity matrix; `getCameraMatrix2D` returns the
 camera's matrix. `Shader.isValid` is raylib's check: a positive id and a
 non-null location array.
+
+### Practical 2D helpers
+
+The eighteen practical helpers below cover what the generated scalar ABI
+cannot. They are merged into `Raylib.Graphics` like the generated bindings:
+
+- **A fragment shader file.** `loadFragmentShader file` loads a fragment
+  shader file with raylib's default vertex shader; the source-string form is
+  `loadFragmentShaderFromMemory`.
+- **UTF-8 fonts and text.** `loadFontExUtf8 file size "Héllo αβΩ"` loads the
+  codepoints of the string; an empty string loads raylib's default 95 glyphs.
+  `drawTextCodepointsUtf8` draws them and `measureTextCodepointsUtf8` measures
+  them. `getGlyphInfo`, `drawTextCodepoint` and the rest still take a `Char`.
+- **Texture updates from an image.** `updateTextureFromImage texture image`
+  copies a whole image when its size and pixel format match the texture;
+  `updateTextureRecFromImage texture rec image` copies a rectangle, and the
+  image must be exactly the rectangle's size. Both return `false` and leave the
+  texture alone when a check fails.
+- **Dropped files.** `getDroppedFileCount ()`, `getDroppedFilePath index` and
+  `unloadDroppedFiles ()` read raylib's list one path at a time; an index
+  outside the list is `""`. `unloadDroppedFiles` frees the list and makes
+  `isFileDropped` false until the next drop.
+- **Any number of points.** `pointsClear ()`, `pointsPush { x, y }`,
+  `pointsCount ()`, `drawLineStripBuffered`, `drawTriangleFanBuffered`,
+  `drawTriangleStripBuffered` and `checkCollisionPointPolyBuffered` use a
+  C-side buffer, so a strip, fan or polygon has no fixed size. A triangle fan
+  pivots on its first point, and the points must wind counterclockwise on this
+  renderer; `pointsClear` keeps the buffer's storage.
+- **A non-variadic trace log.** `traceLog LogType.Debug text` passes `text` as
+  the message, never as a format string, so `%s`, `%n` and `100%` in it are
+  printed.
+- **A 3x3 image kernel.** `imageKernelConvolution3x3 image k00 ... k22`
+  returns a copy with one mipmap level and leaves the image given untouched,
+  like the other image functions.
+
+```fai
+let font = r.raylib.loadFontExUtf8 "font.ttf" 24 "Héllo αβΩ"
+let size = r.raylib.measureTextCodepointsUtf8 font "Héllo αβΩ" 24.0 1.0
+let _ = r.raylib.drawTextCodepointsUtf8 font "Héllo αβΩ" { x = 10.0, y = 10.0 } 24.0 1.0 Color.black
+
+let _ = r.raylib.pointsClear ()
+let _ = r.raylib.pointsPush { x = 16.0, y = 16.0 }
+let _ = r.raylib.pointsPush { x = 16.0, y = 6.0 }
+let _ = r.raylib.pointsPush { x = 6.0, y = 26.0 }
+let _ = r.raylib.pointsPush { x = 26.0, y = 26.0 }
+let inside = r.raylib.checkCollisionPointPolyBuffered { x = 16.0, y = 16.0 }
+let _ = r.raylib.drawTriangleFanBuffered Color.white
+let _ = r.raylib.pointsClear ()
+```
 
 ### Ownership
 
@@ -188,7 +248,9 @@ Three results hold data the binding does not own:
 
 The FFI has no arrays, so a function that takes several points or images is
 bound once per size. Each size is one `variant` line in `tools/overrides.txt`,
-and the shim builds the array raylib asks for:
+and the shim builds the array raylib asks for. A strip, fan, triangle strip or
+point-poly collision of any length uses the dynamic point buffer above; the
+fixed sizes remain for the one-call forms and for the image draws:
 
 ```fai
 let fan = r.raylib.drawTriangleFan3 { x = 50.0, y = 40.0 } { x = 10.0, y = 80.0 } { x = 90.0, y = 80.0 }
@@ -257,9 +319,9 @@ line, `ok` or `failed`.
 | `src/Color.fai` | the `Color` type, its generated named colors, and raylib's color functions written in Fai with their laws |
 | `src/<Enum>.fai` | generated enumeration unions (`Key`, `LogType`, …) and the `Config` and `Gesture` flag sets |
 | `src/<Type>.fai` | the record types: `Vector2`, `Rectangle`, `Camera2d`, `Matrix`, `Shader`, `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `GlyphInfo`, `Font`, `Wave`, `AudioStream`, `Sound`, `Music` |
-| `src/Extras.fai` | hand-written wrappers over the shim's extras: the typed uniform setters and `loadFragmentShaderFromMemory` |
+| `src/Extras.fai` | hand-written wrappers over the shim's extras: the typed uniform setters, the fragment shader loaders, the UTF-8 font and text helpers, the image-to-texture updates, the dropped-file reader, the dynamic point buffer, `traceLog` and the 3x3 kernel |
 | `shim/raylib_fai_shim.h` | the hand-written half of the C shim: the export macro and the string and color helpers |
-| `shim/raylib_fai_shim_extras.c` | hand-written exports the generated scalar ABI cannot carry, included at the end of the generated half |
+| `shim/raylib_fai_shim_extras.c` | hand-written exports the generated scalar ABI cannot carry: uniform setters, shader loaders, UTF-8 codepoint buffers, image-to-texture updates, dropped files, the growing point buffer, `TraceLog` and a 3x3 kernel; included at the end of the generated half |
 | `shim/raylib_fai_shim_gen.c` | the generated half: one export per binding, the struct builders, the copy of a rewritten image and the result slots |
 | `tools/` | `allowlist.txt` and `overrides.txt` |
 | `changelog.md` | what changed; everything in it is the first release, not tagged yet |

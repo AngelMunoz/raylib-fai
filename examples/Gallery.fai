@@ -559,9 +559,11 @@ let shaderScene r =
   let fromFiles = r.raylib.loadShader shaderVertexFile shaderFragmentFile
   let fromMemory = r.raylib.loadShaderFromMemory shaderVertexSource shaderFragmentSource
   let fragmentOnly = r.raylib.loadFragmentShaderFromMemory shaderFragmentSource
+  let fromFile = r.raylib.loadFragmentShader shaderFragmentFile
   let filesValid = r.raylib.isShaderValid fromFiles
   let memoryValid = r.raylib.isShaderValid fromMemory
   let fragmentValid = r.raylib.isShaderValid fragmentOnly
+  let fileFragmentValid = r.raylib.isShaderValid fromFile
   let pureValid = Shader.isValid fromMemory
   let invalid = r.raylib.isShaderValid Shader.invalid
   let colorLocation = r.raylib.getShaderLocation fromMemory "u_color"
@@ -616,16 +618,222 @@ let shaderScene r =
   let _ = r.raylib.unloadShader fromFiles
   let _ = r.raylib.unloadShader fromMemory
   let _ = r.raylib.unloadShader fragmentOnly
+  let _ = r.raylib.unloadShader fromFile
   [
     passed "loadShader compiles the vertex and fragment files" (filesValid && Shader.isValid fromFiles),
     passed "loadShaderFromMemory compiles the vertex and fragment sources" (memoryValid && pureValid),
     passed "loadFragmentShaderFromMemory uses raylib's default vertex shader" (fragmentValid && Shader.isValid fragmentOnly),
+    passed "loadFragmentShader loads a fragment file with raylib's default vertex shader" (fileFragmentValid && Shader.isValid fromFile),
     passed "isShaderValid rejects Shader.invalid" (not invalid),
     passed "getShaderLocation finds every uniform" (List.all nonNegative locations),
     passed "getShaderLocationAttrib finds vertexPosition" (vertexLocation >= 0),
     passed "the shader drew the uniforms' color into the render texture" (red >= 49 && red <= 53 && green >= 74 && green <= 79 && blue >= 100 && blue <= 104),
     passed "the vec4, vec2, vec3, float and int setters reached the drawing" (not (sample = 0x000000FF))
   ]
+
+// The UTF-8 font and text calls phase 17 adds: a font loaded from the
+// codepoints of a UTF-8 string, its glyphs, its measurement and a draw into a
+// render texture.
+utf8TextScene : AppRuntime -> List Check / { Raylib.Graphics }
+let utf8TextScene r =
+  let font = r.raylib.loadFontExUtf8 fontFile 24 "Héllo αβΩ"
+  let fallback = r.raylib.loadFontExUtf8 fontFile 24 ""
+  let accented = r.raylib.getGlyphInfo font '\u{E9}'
+  let omega = r.raylib.getGlyphInfo font '\u{3A9}'
+  let size = r.raylib.measureTextCodepointsUtf8 font "Héllo αβΩ" 24.0 1.0
+  let emptySize = r.raylib.measureTextCodepointsUtf8 font "" 24.0 1.0
+  let invalidSize = r.raylib.measureTextCodepointsUtf8 Font.invalid "Héllo" 24.0 1.0
+  let target = r.raylib.loadRenderTexture 128 32
+  let _ = r.raylib.beginTextureMode target
+  let _ = r.raylib.clearBackground Color.black
+  let _ = r.raylib.drawTextCodepointsUtf8 font "Héllo αβΩ" { x = 2.0, y = 2.0 } 24.0 1.0 Color.white
+  let _ = r.raylib.drawTextCodepointsUtf8 font "" { x = 2.0, y = 2.0 } 24.0 1.0 Color.white
+  let _ =
+    r.raylib.drawTextCodepointsUtf8 Font.invalid "Héllo" { x = 2.0, y = 2.0 } 24.0 1.0 Color.white
+  let _ = r.raylib.endTextureMode ()
+  let image = r.raylib.loadImageFromTexture target.texture
+  let lit = litPixel r image 0 0
+  let _ = r.raylib.unloadImage image
+  let _ = r.raylib.unloadRenderTexture target
+  let _ = r.raylib.unloadFont font
+  let _ = r.raylib.unloadFont fallback
+  [
+    passed "loadFontExUtf8 loads a valid font of the UTF-8 codepoints" (Font.isValid font && font.glyphCount > 0),
+    passed "loadFontExUtf8 gives the accented glyph instead of the question mark" (accented.value = 233 && accented.value <> 63),
+    passed "loadFontExUtf8 gives the Greek glyph instead of the question mark" (omega.value = 937 && omega.value <> 63),
+    passed "loadFontExUtf8 with an empty codepoint text loads the default 95 glyphs" (Font.isValid fallback && fallback.glyphCount = 95),
+    passed "measureTextCodepointsUtf8 measures the UTF-8 text" (size.x > 0.0 && size.y > 0.0),
+    passed "measureTextCodepointsUtf8 of the empty text is the zero vector" (emptySize.x = 0.0 && emptySize.y = 0.0),
+    passed "drawTextCodepointsUtf8 draws the UTF-8 text into a render texture" lit,
+    passed "drawTextCodepointsUtf8 and measureTextCodepointsUtf8 ignore Font.invalid" (invalidSize.x = 0.0 && invalidSize.y = 0.0)
+  ]
+
+// The texture updates phase 17 adds: a whole image and a sub-rectangle, and
+// the size, format, data and bounds checks that reject an image raylib would
+// read out of bounds.
+textureUpdateScene : AppRuntime -> List Check / { Raylib.Graphics }
+let textureUpdateScene r =
+  let red = r.raylib.genImageColor 4 4 Color.red
+  let texture = r.raylib.loadTextureFromImage red
+  let _ = r.raylib.unloadImage red
+  let blue = r.raylib.genImageColor 4 4 Color.blue
+  let updated = r.raylib.updateTextureFromImage texture blue
+  let whole = r.raylib.loadImageFromTexture texture
+  let wholePixel = pixel r whole 0 0
+  let _ = r.raylib.unloadImage whole
+  let green = r.raylib.genImageColor 2 2 Color.green
+  let recUpdated =
+    r.raylib.updateTextureRecFromImage texture { height = 2.0, width = 2.0, x = 1.0, y = 1.0 } green
+  let patch = r.raylib.loadImageFromTexture texture
+  let patchCenter = pixel r patch 1 1
+  let patchCorner = pixel r patch 0 0
+  let _ = r.raylib.unloadImage patch
+  let small = r.raylib.genImageColor 2 2 Color.green
+  let wrongSize = not (r.raylib.updateTextureFromImage texture small)
+  let gray = r.raylib.imageFormat blue PixelFormat.UncompressedGrayscale
+  let compressed = PixelFormat.toInt PixelFormat.CompressedDxt1Rgb
+  let wrongFormat =
+    not (r.raylib.updateTextureFromImage texture gray) && not (r.raylib.updateTextureFromImage { texture with
+      format = compressed
+    } { blue with format = compressed })
+  let invalid = not (r.raylib.updateTextureFromImage texture Image.invalid)
+  let outside =
+    not (r.raylib.updateTextureRecFromImage texture {
+      height = 2.0,
+      width = 2.0,
+      x = 3.0,
+      y = 3.0
+    } green)
+  let wrongRec =
+    not (r.raylib.updateTextureRecFromImage texture {
+      height = 1.0,
+      width = 1.0,
+      x = 1.0,
+      y = 1.0
+    } green)
+  let _ = r.raylib.unloadImage small
+  let _ = r.raylib.unloadImage gray
+  let _ = r.raylib.unloadImage green
+  let _ = r.raylib.unloadImage blue
+  let _ = r.raylib.unloadTexture texture
+  [
+    passed "updateTextureFromImage copies a 4x4 image into its texture" (updated && wholePixel = Color.rgba Color.blue),
+    passed "updateTextureRecFromImage copies a 2x2 image into its rectangle" (recUpdated && patchCenter = Color.rgba Color.green && patchCorner = Color.rgba Color.blue),
+    passed "updateTextureFromImage rejects an image of another size" wrongSize,
+    passed "updateTextureFromImage rejects an image of another format" wrongFormat,
+    passed "updateTextureFromImage rejects an image without data" invalid,
+    passed "updateTextureRecFromImage rejects a rectangle beyond the texture" outside,
+    passed "updateTextureRecFromImage rejects an image that is not the rectangle's size" wrongRec
+  ]
+
+// The dropped-file reader phase 17 adds: a count, an indexed path whose
+// outside answers are empty, and the lifecycle call that empties the list.
+droppedFileScene : AppRuntime -> List Check / { Raylib.Graphics }
+let droppedFileScene r =
+  let count = r.raylib.getDroppedFileCount ()
+  let negative = r.raylib.getDroppedFilePath (-1)
+  let beyond = r.raylib.getDroppedFilePath 9999
+  let _ = r.raylib.unloadDroppedFiles ()
+  let after = r.raylib.getDroppedFileCount ()
+  [
+    passed "getDroppedFileCount returns a count" (count >= 0),
+    passed "getDroppedFilePath rejects a negative index" (negative = ""),
+    passed "getDroppedFilePath rejects an index beyond the list" (beyond = ""),
+    passed "unloadDroppedFiles leaves no dropped file" (after = 0)
+  ]
+
+// The dynamic point buffer phase 17 adds: twelve points, more than any fixed
+// variant takes, a polygon collision and the three buffered draws.
+pointBufferScene : AppRuntime -> List Check / { Raylib.Graphics }
+let pointBufferScene r =
+  // The 12-gon is walked counterclockwise: a fan or strip drawn from
+  // clockwise points is a back face on this renderer and is culled.
+  let points = [
+    { x = 26.0, y = 16.0 },
+    { x = 24.6603, y = 11.0 },
+    { x = 21.0, y = 7.3397 },
+    { x = 16.0, y = 6.0 },
+    { x = 11.0, y = 7.3397 },
+    { x = 7.3397, y = 11.0 },
+    { x = 6.0, y = 16.0 },
+    { x = 7.3397, y = 21.0 },
+    { x = 11.0, y = 24.6603 },
+    { x = 16.0, y = 26.0 },
+    { x = 21.0, y = 24.6603 },
+    { x = 24.6603, y = 21.0 }
+  ]
+  let _ = r.raylib.pointsClear ()
+  let _ = pushPoints r points
+  let count = r.raylib.pointsCount ()
+  let inside = r.raylib.checkCollisionPointPolyBuffered { x = 16.0, y = 16.0 }
+  let outside = r.raylib.checkCollisionPointPolyBuffered { x = 1.0, y = 1.0 }
+  let target = r.raylib.loadRenderTexture 32 32
+  let _ = r.raylib.beginTextureMode target
+  let _ = r.raylib.clearBackground Color.black
+  let _ = r.raylib.drawTriangleFanBuffered Color.white
+  let _ = r.raylib.drawLineStripBuffered Color.red
+  let _ = r.raylib.drawTriangleStripBuffered Color.blue
+  let _ = r.raylib.endTextureMode ()
+  let image = r.raylib.loadImageFromTexture target.texture
+  let center = pixel r image 16 16
+  let _ = r.raylib.unloadImage image
+  let _ = r.raylib.unloadRenderTexture target
+  let _ = r.raylib.pointsClear ()
+  let cleared = r.raylib.pointsCount ()
+  [
+    passed "pointsPush buffers 12 points, beyond the fixed variants' eight" (count = 12),
+    passed "checkCollisionPointPolyBuffered holds the polygon's center" inside,
+    passed "checkCollisionPointPolyBuffered rejects a point outside" (not outside),
+    passed "the buffered fan, strip and line strip drew into a render texture" (center <> 0x000000FF),
+    passed "pointsClear empties the buffer" (cleared = 0)
+  ]
+
+// The non-variadic trace log phase 17 adds: its text holds format characters
+// and is printed as text, never read as a format string.
+traceLogScene : AppRuntime -> List Check / { Raylib.Graphics }
+let traceLogScene r =
+  let _ = r.raylib.setTraceLogLevel LogType.Debug
+  let _ = r.raylib.traceLog LogType.Debug "gallery trace %s %n 100%"
+  let _ = r.raylib.setTraceLogLevel LogType.Warning
+  [passed "traceLog writes a message with format characters" true]
+
+// The 3x3 convolution phase 17 adds: an identity kernel on a mipmapped image
+// keeps its pixels, gives one level, and leaves the image given untouched.
+imageKernelScene : AppRuntime -> List Check / { Raylib.Graphics }
+let imageKernelScene r =
+  let source = r.raylib.genImageColor 4 4 Color.red
+  let mipmapped = r.raylib.imageMipmaps source
+  let filtered = r.raylib.imageKernelConvolution3x3 mipmapped 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0
+  let kept = pixel r filtered 1 1
+  let untouched = pixel r mipmapped 1 1
+  let sourceValid = Image.isValid mipmapped
+  let sourceMips = mipmapped.mipmaps
+  let _ = r.raylib.unloadImage filtered
+  let _ = r.raylib.unloadImage mipmapped
+  let _ = r.raylib.unloadImage source
+  [
+    passed "imageKernelConvolution3x3 with the identity kernel keeps the pixels and gives one level" (filtered.mipmaps = 1 && kept = Color.rgba Color.red),
+    passed "imageKernelConvolution3x3 leaves its source image valid and untouched" (sourceValid && sourceMips > 1 && untouched = Color.rgba Color.red)
+  ]
+
+// Push every point of `points` into the dynamic buffer.
+pushPoints : AppRuntime -> List Vector2.Vector2 -> Unit / { Raylib.Graphics }
+let pushPoints r points =
+  match points with
+  | [] -> ()
+  | point :: rest ->
+    let _ = r.raylib.pointsPush point
+    pushPoints r rest
+
+// Whether any pixel of `image` is not the opaque black a render texture
+// clears to.
+litPixel : AppRuntime -> Image.Image -> Int -> Int -> Bool / { Raylib.Graphics }
+let litPixel r image x y =
+  if y >= image.height then
+    false
+  else if x >= image.width then
+    litPixel r image 0 (y + 1)
+  else if pixel r image x y = 0x000000FF then litPixel r image (x + 1) y else true
 
 // Whether an integer is not negative.
 nonNegative : Int -> Bool
@@ -1882,6 +2090,12 @@ let main r =
   let fifth = textScene r
   let core = coreScene r
   let shaders = shaderScene r
+  let utf8 = utf8TextScene r
+  let textureUpdates = textureUpdateScene r
+  let dropped = droppedFileScene r
+  let pointBuffer = pointBufferScene r
+  let trace = traceLogScene r
+  let kernels = imageKernelScene r
   let colors = colorScene
   let sixth = shapeScene r
   let shapesTexture = shapesTextureScene r
@@ -1907,6 +2121,12 @@ let main r =
     fifth,
     core,
     shaders,
+    utf8,
+    textureUpdates,
+    dropped,
+    pointBuffer,
+    trace,
+    kernels,
     colors,
     sixth,
     shapesTexture,

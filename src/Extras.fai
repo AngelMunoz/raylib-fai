@@ -2,7 +2,8 @@ module Extras
 
 // Hand-written helpers over the shim's extras (SPEC.md 9.3): raylib's
 // `SetShaderValue` needs the address of a value whose C type the caller picks,
-// which the generated scalar ABI cannot express, so one export per uniform type
+// and a codepoint list, a dropped-file list or a point array needs a buffer,
+// which the generated scalar ABI cannot express, so one export per such call
 // lives in shim/raylib_fai_shim_extras.c.
 foreign "fai_rl_load_fragment_shader_from_memory" loadFragmentShaderFromMemoryRaw : String -> Unit / { Raylib.Graphics }
 
@@ -48,3 +49,138 @@ foreign "fai_rl_set_shader_value_vec4" setShaderValueVec4Raw : Int -> Int -> Int
 internal setShaderValueVec4 : Shader.Shader -> Int -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
 let setShaderValueVec4 shader location x y z w =
   setShaderValueVec4Raw shader.id shader.locs location x y z w
+
+foreign "fai_rl_load_fragment_shader" loadFragmentShaderRaw : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadShader` with raylib's default vertex shader and `fsFileName` as
+/// the fragment shader: raylib reads `NULL` as "use the default", and an empty
+/// file name passes `NULL` too.
+internal loadFragmentShader : String -> Shader.Shader / { Raylib.Graphics }
+let loadFragmentShader fsFileName =
+  let _ = loadFragmentShaderRaw fsFileName
+  Slots.readShader ()
+
+foreign "fai_rl_load_font_ex_utf8" loadFontExUtf8Raw : String -> Int -> String -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadFontEx` with the codepoints of a UTF-8 string. An empty
+/// `codepointsText` loads raylib's default 95 glyphs, as `loadFontEx` does.
+internal loadFontExUtf8 : String -> Int -> String -> Font.Font / { Raylib.Graphics }
+let loadFontExUtf8 fileName fontSize codepointsText =
+  let _ = loadFontExUtf8Raw fileName fontSize codepointsText
+  Slots.readFont ()
+
+foreign "fai_rl_draw_text_codepoints_utf8" drawTextCodepointsUtf8Raw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Float -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTextCodepoints` with the codepoints of a UTF-8 string.
+internal drawTextCodepointsUtf8 : Font.Font -> String -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+let drawTextCodepointsUtf8 font text position fontSize spacing tint =
+  drawTextCodepointsUtf8Raw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs text position.x position.y fontSize spacing (Color.rgba tint)
+
+foreign "fai_rl_measure_text_codepoints_utf8" measureTextCodepointsUtf8Raw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `MeasureTextCodepoints` with the codepoints of a UTF-8 string.
+internal measureTextCodepointsUtf8 : Font.Font -> String -> Float -> Float -> Vector2.Vector2 / { Raylib.Graphics }
+let measureTextCodepointsUtf8 font text fontSize spacing =
+  let _ =
+    measureTextCodepointsUtf8Raw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs text fontSize spacing
+  Slots.readVector2 ()
+
+foreign "fai_rl_update_texture_from_image" updateTextureFromImageRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `UpdateTexture` with the pixels of `image`, when the image matches
+/// the texture's size and format; `false` when it does not.
+internal updateTextureFromImage : Texture.Texture -> Image.Image -> Bool / { Raylib.Graphics }
+let updateTextureFromImage texture image =
+  updateTextureFromImageRaw texture.id texture.width texture.height texture.mipmaps texture.format image.data image.width image.height image.mipmaps image.format
+
+foreign "fai_rl_update_texture_rec_from_image" updateTextureRecFromImageRaw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Int -> Int -> Int -> Int -> Int -> Bool / { Raylib.Graphics }
+
+/// raylib's `UpdateTextureRec` with the pixels of `image`, when the image is
+/// exactly the size of `rec` and the rectangle lies inside the texture;
+/// `false` when it does not.
+internal updateTextureRecFromImage : Texture.Texture -> Rectangle.Rectangle -> Image.Image -> Bool / { Raylib.Graphics }
+let updateTextureRecFromImage texture rec image =
+  updateTextureRecFromImageRaw texture.id texture.width texture.height texture.mipmaps texture.format rec.x rec.y rec.width rec.height image.data image.width image.height image.mipmaps image.format
+
+foreign "fai_rl_get_dropped_file_count" getDroppedFileCountRaw : Unit -> Int / { Raylib.Graphics }
+
+/// raylib's `LoadDroppedFiles` as a count: the number of files the window holds.
+internal getDroppedFileCount : Unit -> Int / { Raylib.Graphics }
+let getDroppedFileCount u = getDroppedFileCountRaw u
+
+foreign "fai_rl_get_dropped_file_path" getDroppedFilePathRaw : Int -> String / { Raylib.Graphics }
+
+/// One path of raylib's dropped-file list, or `""` for an index outside it or a
+/// path that is not valid UTF-8.
+internal getDroppedFilePath : Int -> String / { Raylib.Graphics }
+let getDroppedFilePath index = getDroppedFilePathRaw index
+
+foreign "fai_rl_unload_dropped_files" unloadDroppedFilesRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// raylib's `UnloadDroppedFiles`: free the dropped-file list and make the window
+/// report no dropped file until files are dropped again.
+internal unloadDroppedFiles : Unit -> Unit / { Raylib.Graphics }
+let unloadDroppedFiles u = unloadDroppedFilesRaw u
+
+foreign "fai_rl_points_clear" pointsClearRaw : Unit -> Unit / { Raylib.Graphics }
+
+/// Empty the shim's dynamic point buffer without freeing its storage.
+internal pointsClear : Unit -> Unit / { Raylib.Graphics }
+let pointsClear u = pointsClearRaw u
+
+foreign "fai_rl_points_count" pointsCountRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The number of points in the shim's dynamic point buffer.
+internal pointsCount : Unit -> Int / { Raylib.Graphics }
+let pointsCount u = pointsCountRaw u
+
+foreign "fai_rl_points_push" pointsPushRaw : Float -> Float -> Unit / { Raylib.Graphics }
+
+/// Append `point` to the shim's dynamic point buffer, which grows as needed.
+internal pointsPush : Vector2.Vector2 -> Unit / { Raylib.Graphics }
+let pointsPush point = pointsPushRaw point.x point.y
+
+foreign "fai_rl_draw_line_strip_buffered" drawLineStripBufferedRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawLineStrip` over the shim's buffered points, when it holds two
+/// or more.
+internal drawLineStripBuffered : Color.Color -> Unit / { Raylib.Graphics }
+let drawLineStripBuffered color = drawLineStripBufferedRaw (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_fan_buffered" drawTriangleFanBufferedRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleFan` over the shim's buffered points, when it holds
+/// three or more.
+internal drawTriangleFanBuffered : Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleFanBuffered color = drawTriangleFanBufferedRaw (Color.rgba color)
+
+foreign "fai_rl_draw_triangle_strip_buffered" drawTriangleStripBufferedRaw : Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `DrawTriangleStrip` over the shim's buffered points, when it holds
+/// three or more.
+internal drawTriangleStripBuffered : Color.Color -> Unit / { Raylib.Graphics }
+let drawTriangleStripBuffered color = drawTriangleStripBufferedRaw (Color.rgba color)
+
+foreign "fai_rl_check_collision_point_poly_buffered" checkCollisionPointPolyBufferedRaw : Float -> Float -> Bool / { Raylib.Graphics }
+
+/// raylib's `CheckCollisionPointPoly` over the shim's buffered points, when it
+/// holds three or more; `false` otherwise.
+internal checkCollisionPointPolyBuffered : Vector2.Vector2 -> Bool / { Raylib.Graphics }
+let checkCollisionPointPolyBuffered point = checkCollisionPointPolyBufferedRaw point.x point.y
+
+foreign "fai_rl_trace_log" traceLogRaw : Int -> String -> Unit / { Raylib.Graphics }
+
+/// raylib's `TraceLog`: `text` is the message, never its format, so a `%` in it
+/// is printed and not read as a format directive.
+internal traceLog : LogType.LogType -> String -> Unit / { Raylib.Graphics }
+let traceLog logLevel text = traceLogRaw (LogType.toInt logLevel) text
+
+foreign "fai_rl_image_kernel_convolution_3x3" imageKernelConvolution3x3Raw : Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `ImageKernelConvolution` with a 3x3 kernel, on a copy of `image`;
+/// `image` is left as it was and the result holds one mipmap level.
+internal imageKernelConvolution3x3 : Image.Image -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Image.Image / { Raylib.Graphics }
+let imageKernelConvolution3x3 image k00 k01 k02 k10 k11 k12 k20 k21 k22 =
+  let _ =
+    imageKernelConvolution3x3Raw image.data image.width image.height image.mipmaps image.format k00 k01 k02 k10 k11 k12 k20 k21 k22
+  Slots.readImage ()

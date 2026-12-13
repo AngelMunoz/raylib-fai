@@ -116,7 +116,9 @@ public type Extra = {
 }
 
 /// The hand-written functions merged into the capability (SPEC.md 9.3): the
-/// typed uniform setters and the fragment-only shader loader over `Extras`.
+/// fragment-only shader loaders, the typed uniform setters, the UTF-8 font and
+/// text helpers, the image-to-texture updates, the dropped-file reader, the
+/// dynamic point buffer, `traceLog` and the 3x3 kernel over `Extras`.
 public extras : List Extra
 let extras = [
   {
@@ -160,6 +162,122 @@ let extras = [
       "w : Float"
     ],
     result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "loadFragmentShader",
+    params = ["fsFileName : String"],
+    result = "Shader.Shader",
+    targetModule = "Extras"
+  },
+  {
+    method = "loadFontExUtf8",
+    params = ["fileName : String", "fontSize : Int", "codepointsText : String"],
+    result = "Font.Font",
+    targetModule = "Extras"
+  },
+  {
+    method = "drawTextCodepointsUtf8",
+    params = [
+      "font : Font.Font",
+      "text : String",
+      "position : Vector2.Vector2",
+      "fontSize : Float",
+      "spacing : Float",
+      "tint : Color.Color"
+    ],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "measureTextCodepointsUtf8",
+    params = ["font : Font.Font", "text : String", "fontSize : Float", "spacing : Float"],
+    result = "Vector2.Vector2",
+    targetModule = "Extras"
+  },
+  {
+    method = "updateTextureFromImage",
+    params = ["texture : Texture.Texture", "image : Image.Image"],
+    result = "Bool",
+    targetModule = "Extras"
+  },
+  {
+    method = "updateTextureRecFromImage",
+    params = ["texture : Texture.Texture", "rec : Rectangle.Rectangle", "image : Image.Image"],
+    result = "Bool",
+    targetModule = "Extras"
+  },
+  {
+    method = "getDroppedFileCount",
+    params = ["u : Unit"],
+    result = "Int",
+    targetModule = "Extras"
+  },
+  {
+    method = "getDroppedFilePath",
+    params = ["index : Int"],
+    result = "String",
+    targetModule = "Extras"
+  },
+  {
+    method = "unloadDroppedFiles",
+    params = ["u : Unit"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  { method = "pointsClear", params = ["u : Unit"], result = "Unit", targetModule = "Extras" },
+  { method = "pointsCount", params = ["u : Unit"], result = "Int", targetModule = "Extras" },
+  {
+    method = "pointsPush",
+    params = ["point : Vector2.Vector2"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "drawLineStripBuffered",
+    params = ["color : Color.Color"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "drawTriangleFanBuffered",
+    params = ["color : Color.Color"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "drawTriangleStripBuffered",
+    params = ["color : Color.Color"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "checkCollisionPointPolyBuffered",
+    params = ["point : Vector2.Vector2"],
+    result = "Bool",
+    targetModule = "Extras"
+  },
+  {
+    method = "traceLog",
+    params = ["logLevel : LogType.LogType", "text : String"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "imageKernelConvolution3x3",
+    params = [
+      "image : Image.Image",
+      "k00 : Float",
+      "k01 : Float",
+      "k02 : Float",
+      "k10 : Float",
+      "k11 : Float",
+      "k12 : Float",
+      "k20 : Float",
+      "k21 : Float",
+      "k22 : Float"
+    ],
+    result = "Image.Image",
     targetModule = "Extras"
   }
 ]

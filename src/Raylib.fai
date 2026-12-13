@@ -30,6 +30,7 @@ public interface Graphics =
   checkCollisionPointPoly6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
   checkCollisionPointPoly7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
   checkCollisionPointPoly8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
+  checkCollisionPointPolyBuffered : Vector2.Vector2 -> Bool / { Graphics }
   checkCollisionPointRec : Vector2.Vector2 -> Rectangle.Rectangle -> Bool / { Graphics }
   checkCollisionPointTriangle : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
   checkCollisionRecs : Rectangle.Rectangle -> Rectangle.Rectangle -> Bool / { Graphics }
@@ -65,6 +66,7 @@ public interface Graphics =
   drawLineStrip6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawLineStrip7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawLineStrip8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawLineStripBuffered : Color.Color -> Unit / { Graphics }
   drawLineV : Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawPixel : Int -> Int -> Color.Color -> Unit / { Graphics }
   drawPixelV : Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
@@ -115,6 +117,7 @@ public interface Graphics =
   drawSplineSegmentLinear : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
   drawTextCodepoint : Font.Font -> Char -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawTextCodepointsUtf8 : Font.Font -> String -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Graphics }
   drawTextEx : Font.Font -> String -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Graphics }
   drawTextPro : Font.Font -> String -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Float -> Float -> Color.Color -> Unit / { Graphics }
   drawTexture : Texture.Texture -> Int -> Int -> Color.Color -> Unit / { Graphics }
@@ -130,6 +133,7 @@ public interface Graphics =
   drawTriangleFan6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTriangleFan7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTriangleFan8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleFanBuffered : Color.Color -> Unit / { Graphics }
   drawTriangleGradient : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Color.Color -> Color.Color -> Unit / { Graphics }
   drawTriangleLines : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTriangleLinesEx : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
@@ -139,6 +143,7 @@ public interface Graphics =
   drawTriangleStrip6 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTriangleStrip7 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
   drawTriangleStrip8 : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Color.Color -> Unit / { Graphics }
+  drawTriangleStripBuffered : Color.Color -> Unit / { Graphics }
   enableCursor : Unit -> Unit / { Graphics }
   enableEventWaiting : Unit -> Unit / { Graphics }
   endBlendMode : Unit -> Unit / { Graphics }
@@ -169,6 +174,8 @@ public interface Graphics =
   getCodepointCount : String -> Int / { Graphics }
   getCollisionRec : Rectangle.Rectangle -> Rectangle.Rectangle -> Rectangle.Rectangle / { Graphics }
   getCurrentMonitor : Unit -> Int / { Graphics }
+  getDroppedFileCount : Unit -> Int / { Graphics }
+  getDroppedFilePath : Int -> String / { Graphics }
   getFontDefault : Unit -> Font.Font / { Graphics }
   getFps : Unit -> Int / { Graphics }
   getFrameTime : Unit -> Float / { Graphics }
@@ -298,6 +305,7 @@ public interface Graphics =
   imageFormat : Image.Image -> PixelFormat.PixelFormat -> Image.Image / { Graphics }
   imageFromChannel : Image.Image -> Int -> Image.Image / { Graphics }
   imageFromImage : Image.Image -> Rectangle.Rectangle -> Image.Image / { Graphics }
+  imageKernelConvolution3x3 : Image.Image -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Float -> Image.Image / { Graphics }
   imageMipmaps : Image.Image -> Image.Image / { Graphics }
   imageResize : Image.Image -> Int -> Int -> Image.Image / { Graphics }
   imageResizeCanvas : Image.Image -> Int -> Int -> Int -> Int -> Color.Color -> Image.Image / { Graphics }
@@ -353,7 +361,9 @@ public interface Graphics =
   loadAudioStream : Int -> Int -> Int -> AudioStream.AudioStream / { Graphics }
   loadFont : String -> Font.Font / { Graphics }
   loadFontEx : String -> Int -> Font.Font / { Graphics }
+  loadFontExUtf8 : String -> Int -> String -> Font.Font / { Graphics }
   loadFontFromImage : Image.Image -> Color.Color -> Char -> Font.Font / { Graphics }
+  loadFragmentShader : String -> Shader.Shader / { Graphics }
   loadFragmentShaderFromMemory : String -> Shader.Shader / { Graphics }
   loadImage : String -> Image.Image / { Graphics }
   loadImageAnim : String -> Textures.ImageAnim / { Graphics }
@@ -373,6 +383,7 @@ public interface Graphics =
   loadWave : String -> Wave.Wave / { Graphics }
   maximizeWindow : Unit -> Unit / { Graphics }
   measureText : String -> Int -> Int / { Graphics }
+  measureTextCodepointsUtf8 : Font.Font -> String -> Float -> Float -> Vector2.Vector2 / { Graphics }
   measureTextEx : Font.Font -> String -> Float -> Float -> Vector2.Vector2 / { Graphics }
   minimizeWindow : Unit -> Unit / { Graphics }
   openUrl : String -> Unit / { Graphics }
@@ -382,6 +393,9 @@ public interface Graphics =
   playAudioStream : AudioStream.AudioStream -> Unit / { Graphics }
   playMusicStream : Music.Music -> Unit / { Graphics }
   playSound : Sound.Sound -> Unit / { Graphics }
+  pointsClear : Unit -> Unit / { Graphics }
+  pointsCount : Unit -> Int / { Graphics }
+  pointsPush : Vector2.Vector2 -> Unit / { Graphics }
   pollInputEvents : Unit -> Unit / { Graphics }
   restoreWindow : Unit -> Unit / { Graphics }
   resumeAudioStream : AudioStream.AudioStream -> Unit / { Graphics }
@@ -444,7 +458,9 @@ public interface Graphics =
   takeScreenshot : String -> Unit / { Graphics }
   toggleBorderlessWindowed : Unit -> Unit / { Graphics }
   toggleFullscreen : Unit -> Unit / { Graphics }
+  traceLog : LogType.LogType -> String -> Unit / { Graphics }
   unloadAudioStream : AudioStream.AudioStream -> Unit / { Graphics }
+  unloadDroppedFiles : Unit -> Unit / { Graphics }
   unloadFont : Font.Font -> Unit / { Graphics }
   unloadImage : Image.Image -> Unit / { Graphics }
   unloadMusicStream : Music.Music -> Unit / { Graphics }
@@ -455,6 +471,8 @@ public interface Graphics =
   unloadTexture : Texture.Texture -> Unit / { Graphics }
   unloadWave : Wave.Wave -> Unit / { Graphics }
   updateMusicStream : Music.Music -> Unit / { Graphics }
+  updateTextureFromImage : Texture.Texture -> Image.Image -> Bool / { Graphics }
+  updateTextureRecFromImage : Texture.Texture -> Rectangle.Rectangle -> Image.Image -> Bool / { Graphics }
   waitTime : Float -> Unit / { Graphics }
   waveCopy : Wave.Wave -> Wave.Wave / { Graphics }
   waveCrop : Wave.Wave -> Int -> Int -> Wave.Wave / { Graphics }
@@ -482,6 +500,7 @@ let native = { Graphics with
   checkCollisionPointPoly6 point points1 points2 points3 points4 points5 points6 = Shapes.checkCollisionPointPoly6 point points1 points2 points3 points4 points5 points6,
   checkCollisionPointPoly7 point points1 points2 points3 points4 points5 points6 points7 = Shapes.checkCollisionPointPoly7 point points1 points2 points3 points4 points5 points6 points7,
   checkCollisionPointPoly8 point points1 points2 points3 points4 points5 points6 points7 points8 = Shapes.checkCollisionPointPoly8 point points1 points2 points3 points4 points5 points6 points7 points8,
+  checkCollisionPointPolyBuffered point = Extras.checkCollisionPointPolyBuffered point,
   checkCollisionPointRec point rec = Shapes.checkCollisionPointRec point rec,
   checkCollisionPointTriangle point p1 p2 p3 = Shapes.checkCollisionPointTriangle point p1 p2 p3,
   checkCollisionRecs rec1 rec2 = Shapes.checkCollisionRecs rec1 rec2,
@@ -517,6 +536,7 @@ let native = { Graphics with
   drawLineStrip6 points1 points2 points3 points4 points5 points6 color = Shapes.drawLineStrip6 points1 points2 points3 points4 points5 points6 color,
   drawLineStrip7 points1 points2 points3 points4 points5 points6 points7 color = Shapes.drawLineStrip7 points1 points2 points3 points4 points5 points6 points7 color,
   drawLineStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color = Shapes.drawLineStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color,
+  drawLineStripBuffered color = Extras.drawLineStripBuffered color,
   drawLineV startPos endPos color = Shapes.drawLineV startPos endPos color,
   drawPixel posX posY color = Shapes.drawPixel posX posY color,
   drawPixelV position color = Shapes.drawPixelV position color,
@@ -567,6 +587,7 @@ let native = { Graphics with
   drawSplineSegmentLinear p1 p2 thick color = Shapes.drawSplineSegmentLinear p1 p2 thick color,
   drawText text posX posY fontSize color = Text.drawText text posX posY fontSize color,
   drawTextCodepoint font codepoint position fontSize tint = Text.drawTextCodepoint font codepoint position fontSize tint,
+  drawTextCodepointsUtf8 font text position fontSize spacing tint = Extras.drawTextCodepointsUtf8 font text position fontSize spacing tint,
   drawTextEx font text position fontSize spacing tint = Text.drawTextEx font text position fontSize spacing tint,
   drawTextPro font text position origin rotation fontSize spacing tint = Text.drawTextPro font text position origin rotation fontSize spacing tint,
   drawTexture texture posX posY tint = Textures.drawTexture texture posX posY tint,
@@ -582,6 +603,7 @@ let native = { Graphics with
   drawTriangleFan6 points1 points2 points3 points4 points5 points6 color = Shapes.drawTriangleFan6 points1 points2 points3 points4 points5 points6 color,
   drawTriangleFan7 points1 points2 points3 points4 points5 points6 points7 color = Shapes.drawTriangleFan7 points1 points2 points3 points4 points5 points6 points7 color,
   drawTriangleFan8 points1 points2 points3 points4 points5 points6 points7 points8 color = Shapes.drawTriangleFan8 points1 points2 points3 points4 points5 points6 points7 points8 color,
+  drawTriangleFanBuffered color = Extras.drawTriangleFanBuffered color,
   drawTriangleGradient v1 v2 v3 c1 c2 c3 = Shapes.drawTriangleGradient v1 v2 v3 c1 c2 c3,
   drawTriangleLines v1 v2 v3 color = Shapes.drawTriangleLines v1 v2 v3 color,
   drawTriangleLinesEx v1 v2 v3 thick color = Shapes.drawTriangleLinesEx v1 v2 v3 thick color,
@@ -591,6 +613,7 @@ let native = { Graphics with
   drawTriangleStrip6 points1 points2 points3 points4 points5 points6 color = Shapes.drawTriangleStrip6 points1 points2 points3 points4 points5 points6 color,
   drawTriangleStrip7 points1 points2 points3 points4 points5 points6 points7 color = Shapes.drawTriangleStrip7 points1 points2 points3 points4 points5 points6 points7 color,
   drawTriangleStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color = Shapes.drawTriangleStrip8 points1 points2 points3 points4 points5 points6 points7 points8 color,
+  drawTriangleStripBuffered color = Extras.drawTriangleStripBuffered color,
   enableCursor u = Input.enableCursor u,
   enableEventWaiting u = Window.enableEventWaiting u,
   endBlendMode u = Drawing.endBlendMode u,
@@ -621,6 +644,8 @@ let native = { Graphics with
   getCodepointCount text = Text.getCodepointCount text,
   getCollisionRec rec1 rec2 = Shapes.getCollisionRec rec1 rec2,
   getCurrentMonitor u = Window.getCurrentMonitor u,
+  getDroppedFileCount u = Extras.getDroppedFileCount u,
+  getDroppedFilePath index = Extras.getDroppedFilePath index,
   getFontDefault u = Text.getFontDefault u,
   getFps u = Timing.getFps u,
   getFrameTime u = Timing.getFrameTime u,
@@ -750,6 +775,7 @@ let native = { Graphics with
   imageFormat image newFormat = Textures.imageFormat image newFormat,
   imageFromChannel image selectedChannel = Textures.imageFromChannel image selectedChannel,
   imageFromImage image rec = Textures.imageFromImage image rec,
+  imageKernelConvolution3x3 image k00 k01 k02 k10 k11 k12 k20 k21 k22 = Extras.imageKernelConvolution3x3 image k00 k01 k02 k10 k11 k12 k20 k21 k22,
   imageMipmaps image = Textures.imageMipmaps image,
   imageResize image newWidth newHeight = Textures.imageResize image newWidth newHeight,
   imageResizeCanvas image newWidth newHeight offsetX offsetY fill = Textures.imageResizeCanvas image newWidth newHeight offsetX offsetY fill,
@@ -805,7 +831,9 @@ let native = { Graphics with
   loadAudioStream sampleRate sampleSize channels = Audio.loadAudioStream sampleRate sampleSize channels,
   loadFont fileName = Text.loadFont fileName,
   loadFontEx fileName fontSize = Text.loadFontEx fileName fontSize,
+  loadFontExUtf8 fileName fontSize codepointsText = Extras.loadFontExUtf8 fileName fontSize codepointsText,
   loadFontFromImage image key firstChar = Text.loadFontFromImage image key firstChar,
+  loadFragmentShader fsFileName = Extras.loadFragmentShader fsFileName,
   loadFragmentShaderFromMemory code = Extras.loadFragmentShaderFromMemory code,
   loadImage fileName = Textures.loadImage fileName,
   loadImageAnim fileName = Textures.loadImageAnim fileName,
@@ -825,6 +853,7 @@ let native = { Graphics with
   loadWave fileName = Audio.loadWave fileName,
   maximizeWindow u = Window.maximizeWindow u,
   measureText text fontSize = Text.measureText text fontSize,
+  measureTextCodepointsUtf8 font text fontSize spacing = Extras.measureTextCodepointsUtf8 font text fontSize spacing,
   measureTextEx font text fontSize spacing = Text.measureTextEx font text fontSize spacing,
   minimizeWindow u = Window.minimizeWindow u,
   openUrl url = Window.openUrl url,
@@ -834,6 +863,9 @@ let native = { Graphics with
   playAudioStream stream = Audio.playAudioStream stream,
   playMusicStream music = Audio.playMusicStream music,
   playSound sound = Audio.playSound sound,
+  pointsClear u = Extras.pointsClear u,
+  pointsCount u = Extras.pointsCount u,
+  pointsPush point = Extras.pointsPush point,
   pollInputEvents u = Timing.pollInputEvents u,
   restoreWindow u = Window.restoreWindow u,
   resumeAudioStream stream = Audio.resumeAudioStream stream,
@@ -896,7 +928,9 @@ let native = { Graphics with
   takeScreenshot fileName = Textures.takeScreenshot fileName,
   toggleBorderlessWindowed u = Window.toggleBorderlessWindowed u,
   toggleFullscreen u = Window.toggleFullscreen u,
+  traceLog logLevel text = Extras.traceLog logLevel text,
   unloadAudioStream stream = Audio.unloadAudioStream stream,
+  unloadDroppedFiles u = Extras.unloadDroppedFiles u,
   unloadFont font = Text.unloadFont font,
   unloadImage image = Textures.unloadImage image,
   unloadMusicStream music = Audio.unloadMusicStream music,
@@ -907,6 +941,8 @@ let native = { Graphics with
   unloadTexture texture = Textures.unloadTexture texture,
   unloadWave wave = Audio.unloadWave wave,
   updateMusicStream music = Audio.updateMusicStream music,
+  updateTextureFromImage texture image = Extras.updateTextureFromImage texture image,
+  updateTextureRecFromImage texture rec image = Extras.updateTextureRecFromImage texture rec image,
   waitTime seconds = Timing.waitTime seconds,
   waveCopy wave = Audio.waveCopy wave,
   waveCrop wave initFrame finalFrame = Audio.waveCrop wave initFrame finalFrame,
