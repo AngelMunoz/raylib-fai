@@ -14,9 +14,9 @@ public type ParamPlan =
   | FlagsParam { cName : String, table : Tables.EnumTable }
   | FloatParam String
   | IntParam String
+  | UIntParam String
   | OutLeafParam { cName : String, cType : String, faiType : String }
   | OutStructParam { cName : String, record : Records.Record }
-  | PointerParam { cName : String, cType : String }
   | StructParam { cName : String, record : Records.Record }
   | ArrayParam { cName : String, count : Int, record : Records.Record }
   | TextParam String
@@ -316,9 +316,9 @@ let paramText plan =
   | FlagsParam flags -> flags.cName ++ ":" ++ flags.table.faiModule ++ ".Flags"
   | FloatParam name -> name ++ ":Float"
   | IntParam name -> name ++ ":Int"
+  | UIntParam name -> name ++ ":Int"
   | OutLeafParam out -> "&" ++ out.cName
   | OutStructParam out -> "&" ++ out.cName ++ ":" ++ out.record.name
-  | PointerParam pointer -> pointer.cName ++ ":Int"
   | StructParam struct -> struct.cName ++ ":" ++ struct.record.name
   | ArrayParam array ->
     String.join " " (List.map (elementText array) (List.range 1 (array.count + 1)))
@@ -591,12 +591,17 @@ scalarName : Model.Param -> String
 let scalarName param = Naming.snake param.name
 
 // An `int` or `unsigned int` parameter: the enumeration or flag set of its
-// `param` directive, or a plain `Int`.
+// `param` directive, or a plain `Int` that C casts to the parameter's own
+// type, `(unsigned int)` for the unsigned one.
 enumOrInt : Context -> Model.Param -> Result ParamPlan String
 let enumOrInt context param =
   match paramDirectiveFor context param.name with
   | Some (Overrides.Param d) -> enumOfKind param d
-  | _ -> Ok (IntParam (scalarName param))
+  | _ ->
+    if unsignedOf context.aliases param.ctype then
+      Ok (UIntParam (scalarName param))
+    else
+      Ok (IntParam (scalarName param))
 
 // The usable `param` directive for the parameter named `parameter`, if any.
 paramDirectiveFor : Context -> String -> Option Overrides.Directive
@@ -659,14 +664,14 @@ recordFor : Context -> String -> Option Records.Record
 let recordFor context name = List.find (fun record -> record.name = name) context.records
 
 // The one case a pointer parameter falls in, decided once: an array of a
-// record, the out parameter, another struct pointer, an address, an out leaf,
-// or an out parameter; the FFI carries the out parameter, the address and the
-// out leaf of a record result.
+// record, the out parameter, another struct pointer, a read-only pointer to
+// anything but a struct, an out leaf, or an out parameter; the FFI carries the
+// out parameter and the out leaf of a record result, and refuses the rest.
 type PointerSort =
   | AnArrayOf Records.Record
   | TheOutParam Records.Record
   | AnotherStructPointer
-  | AnAddress
+  | APlainPointer
   | TheOutLeaf Model.CType
   | AnOutParam
 
@@ -707,17 +712,18 @@ let structSort context rest resolved record =
   else
     AnotherStructPointer
 
-// The sort of a pointer to anything but a mapped struct: an address when it is
-// read-only, an out leaf when the function records its result and the leaf is
-// an int or a bool, refused as an out parameter otherwise.
+// The sort of a pointer to anything but a mapped struct: a plain pointer when
+// it is read-only, an out leaf when the function records its result and the
+// leaf is an int or a bool, refused as an out parameter otherwise.
 leafSort : Context -> Model.CType -> PointerSort
 let leafSort context resolved =
   if readOnlyOf resolved then
-    AnAddress
+    APlainPointer
   else if outLeafType context resolved <> "" then TheOutLeaf (innerOf resolved) else AnOutParam
 
-// The plan of a pointer parameter from its sort: the three sorts the FFI
-// carries plan, the two others report their problem.
+// The plan of a pointer parameter from its sort: the two sorts the FFI
+// carries plan, the two others report their problem; a read-only pointer to
+// anything but a struct crosses as nothing the FFI can carry.
 plannedPointer : Context -> Model.Param -> Model.CType -> PointerSort -> Result ParamPlan String
 let plannedPointer context param resolved sort =
   match sort with
@@ -725,7 +731,8 @@ let plannedPointer context param resolved sort =
   | TheOutParam record -> Ok (OutStructParam { cName = scalarName param, record = record })
   | AnotherStructPointer ->
     Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved ++ ", a pointer that is not the one out parameter of a function with a void result")
-  | AnAddress -> Ok (PointerParam { cName = scalarName param, cType = Types.show resolved })
+  | APlainPointer ->
+    Err ("the parameter " ++ context.function ++ "." ++ param.name ++ " cannot be mapped: " ++ Types.show resolved ++ ", a pointer the FFI cannot carry")
   | TheOutLeaf inner ->
     Ok (OutLeafParam {
       cName = scalarName param,
@@ -1059,6 +1066,10 @@ intOf : List Model.Alias -> Model.CType -> Bool
 let intOf aliases ctype =
   let resolved = Types.resolve aliases ctype
   Types.isBase Model.Int resolved || Types.isBase Model.UInt resolved
+
+// Whether a type is an `unsigned int`, aliases followed.
+unsignedOf : List Model.Alias -> Model.CType -> Bool
+let unsignedOf aliases ctype = Types.isBase Model.UInt (Types.resolve aliases ctype)
 
 // The declaration named `name` in the header, `None` when there is none.
 findDecl : String -> List Model.Decl -> Option Model.Decl

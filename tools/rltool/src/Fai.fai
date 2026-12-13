@@ -756,9 +756,9 @@ let paramTypes plan =
   | Plan.FlagsParam flags -> [flagsType flags.table]
   | Plan.FloatParam _ -> ["Float"]
   | Plan.IntParam _ -> ["Int"]
+  | Plan.UIntParam _ -> ["Int"]
   | Plan.OutLeafParam leaf -> [leaf.faiType]
   | Plan.OutStructParam out -> [recordType out.record]
-  | Plan.PointerParam _ -> ["Int"]
   | Plan.StructParam struct -> [recordType struct.record]
   | Plan.TextParam _ -> ["String"]
 
@@ -837,10 +837,10 @@ let rawParamTypes result plan =
   | Plan.FlagsParam _ -> ["Int"]
   | Plan.FloatParam _ -> ["Float"]
   | Plan.IntParam _ -> ["Int"]
+  | Plan.UIntParam _ -> ["Int"]
   | Plan.OutLeafParam _ -> []
   | Plan.OutStructParam out ->
     if isRecordResult result then [] else List.map leafScalar out.record.leaves
-  | Plan.PointerParam _ -> ["Int"]
   | Plan.StructParam struct -> List.map leafScalar struct.record.leaves
   | Plan.TextParam _ -> ["String"]
 
@@ -951,10 +951,10 @@ let argOf binding plan =
   ]
   | Plan.FloatParam name -> [paramName name]
   | Plan.IntParam name -> [paramName name]
+  | Plan.UIntParam name -> [paramName name]
   | Plan.OutLeafParam _ -> []
   | Plan.OutStructParam out ->
     if isRecordResult binding.result then [] else leafArgs (paramName out.cName) out.record
-  | Plan.PointerParam pointer -> [paramName pointer.cName]
   | Plan.StructParam struct -> leafArgs (paramName struct.cName) struct.record
   | Plan.TextParam name -> [paramName name]
 
@@ -1002,9 +1002,9 @@ let paramFaiNames plan =
   | Plan.FlagsParam flags -> [paramName flags.cName]
   | Plan.FloatParam name -> [paramName name]
   | Plan.IntParam name -> [paramName name]
+  | Plan.UIntParam name -> [paramName name]
   | Plan.OutLeafParam leaf -> [paramName leaf.cName]
   | Plan.OutStructParam out -> [paramName out.cName]
-  | Plan.PointerParam pointer -> [paramName pointer.cName]
   | Plan.StructParam struct -> [paramName struct.cName]
   | Plan.TextParam name -> [paramName name]
 

@@ -20,6 +20,50 @@ subdir = "packages/errorhandling"
 rev = "sha1:b7a2c43bb8341bf4f7ae5d893231154d1c35b161"
 
 [[packages]]
+id = "p-4c81bd87aaf0784c6bbae743343620205d3cb866e09b5e4978684b6b94155f2f"
+version = "0.1.0"
+manifest-fingerprint = "blake3:2bf87f6be175c46981fb6563947fd6a257d57f1626e42b5c3c1fd89c6895e39f"
+
+[packages.logical]
+path = "."
+
+[packages.source]
+path = "."
+
+[[packages]]
+id = "p-6668a6d2c7db53e900ed49e1aa816dc71ee657db6cd689d0c53a9c454d886cbc"
+version = "0.1.0"
+manifest-fingerprint = "blake3:f044586f83e40eb909a961f931d19d609d5404028c94a9c92ad62580922d77b5"
+
+[packages.logical]
+path = "."
+
+[packages.source]
+path = "."
+
+[[packages]]
+id = "p-93daea74db91a8bf22584687a270b761d1ff9897f7799059c95f5b3f31914b18"
+version = "0.1.0"
+manifest-fingerprint = "blake3:b3bea701f16091d0441d72a67e9a710074479aebdee184d80302a283b48a26e0"
+
+[packages.logical]
+path = "."
+
+[packages.source]
+path = "."
+
+[[packages]]
+id = "p-a16bc6cd481c6cc77cebbe3075dd0a5a6e337322bd9d61ec62ce4577ec75c403"
+version = "0.1.0"
+manifest-fingerprint = "blake3:fa5f3ef8dcc8b6a9bd61400edc70c0e825150ef1cb5b8f89a287c9ace7ab174f"
+
+[packages.logical]
+path = "."
+
+[packages.source]
+path = "."
+
+[[packages]]
 id = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
 version = "0.1.0"
 manifest-fingerprint = "blake3:38c5f17543acbdd1e1b556a3ffa5dbae2d6087cc9cea0648599acf926fc74ea6"
@@ -41,6 +85,28 @@ path = "."
 [packages.source]
 path = "."
 
+[[packages]]
+id = "p-f65d7da280096c6e7772039c99789407235a823051c6107649ba5c9036dce425"
+version = "0.1.0"
+manifest-fingerprint = "blake3:eba5d4da0d84e4eb958d4513b417f331d56e42777f9f318fa82bba22af563057"
+
+[packages.logical]
+path = "."
+
+[packages.source]
+path = "."
+
+[[graphs]]
+id = "g-78efb6e1988eed7fde4ccf9d7907974fdf909173a58775a157e282007b4fe39c"
+root = "."
+target = "aarch64-apple-darwin"
+root-package = "p-f65d7da280096c6e7772039c99789407235a823051c6107649ba5c9036dce425"
+input-fingerprint = "blake3:47112bd5800b552f2f26d4a976d8b82b874c3372ed7464b3afa1d1926d9e9c65"
+packages = ["p-f65d7da280096c6e7772039c99789407235a823051c6107649ba5c9036dce425"]
+edges = []
+branches = []
+resolved-with = "0.1.0"
+
 [[graphs]]
 id = "g-4e36e76dfc3041739487f53516a68c4ad82b8cb87c1b78809a018602fc3dc09e"
 root = "."
@@ -53,11 +119,150 @@ branches = []
 resolved-with = "0.1.0"
 
 [[graphs]]
+id = "g-7eb45546b72174e1dc51725404a6c11a80219521769eb6967383521e5096b750"
+root = "."
+target = "aarch64-unknown-linux-gnu"
+root-package = "p-93daea74db91a8bf22584687a270b761d1ff9897f7799059c95f5b3f31914b18"
+input-fingerprint = "blake3:c9e45de62afd51da6535bffaf185893370d6ded3cd41abf20a9f6c8de15e89bd"
+packages = ["p-93daea74db91a8bf22584687a270b761d1ff9897f7799059c95f5b3f31914b18"]
+edges = []
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs]]
+id = "g-61c0d1e208b1d0725f17a385a2f7bfc4451b452a90cb80af78c0dac6289fad98"
+root = "."
+target = "x86_64-apple-darwin"
+root-package = "p-6668a6d2c7db53e900ed49e1aa816dc71ee657db6cd689d0c53a9c454d886cbc"
+input-fingerprint = "blake3:5ff5eb5362f45ffd227d2b0fd3b8c7c18ee0fd6f4be878e6c8348a81d8ac7222"
+packages = ["p-6668a6d2c7db53e900ed49e1aa816dc71ee657db6cd689d0c53a9c454d886cbc"]
+edges = []
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs]]
+id = "g-def167ab4547376358370a99bf31888604ddfd917887528dac52180c32b65260"
+root = "."
+target = "x86_64-pc-windows-msvc"
+root-package = "p-a16bc6cd481c6cc77cebbe3075dd0a5a6e337322bd9d61ec62ce4577ec75c403"
+input-fingerprint = "blake3:2273a1dd00dda1aa1899507710f7c440e145fc291a99566a9a7bcbd901e6dec8"
+packages = ["p-a16bc6cd481c6cc77cebbe3075dd0a5a6e337322bd9d61ec62ce4577ec75c403"]
+edges = []
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs]]
+id = "g-919abc5cc699cc5ac1f4baef9c03eb2f91fc153d8395856a61c5df9167668181"
+root = "."
+target = "x86_64-unknown-linux-gnu"
+root-package = "p-4c81bd87aaf0784c6bbae743343620205d3cb866e09b5e4978684b6b94155f2f"
+input-fingerprint = "blake3:f0718ecbc0b11407588022947e747a3751d0b7d27ae64469d94732d216336035"
+packages = ["p-4c81bd87aaf0784c6bbae743343620205d3cb866e09b5e4978684b6b94155f2f"]
+edges = []
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs]]
+id = "g-992671e52912b9e8f71588445e3778aede630eda0b298e30d2fcf9409f29af2c"
+root = "tools/rltool"
+target = "aarch64-apple-darwin"
+root-package = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+input-fingerprint = "blake3:c3e151bdb1a75758de5e1d7a28255af64476569d770832f44d2790b635d202e5"
+packages = [
+    "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81",
+    "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3",
+]
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs.edges]]
+from = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+alias = "errorhandling"
+kind = "normal"
+to = "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81"
+
+[[graphs]]
 id = "g-3b16f8523909282253577382dd49b7ff8151108e7b7539aabe3ecf19c7621266"
 root = "tools/rltool"
 target = "aarch64-pc-windows-msvc"
 root-package = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
 input-fingerprint = "blake3:96aff91e2cd80078dae5dceccff2608a35f1c5d06f39a8cdba4a8b706320a181"
+packages = [
+    "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81",
+    "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3",
+]
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs.edges]]
+from = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+alias = "errorhandling"
+kind = "normal"
+to = "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81"
+
+[[graphs]]
+id = "g-d1e891c8e543e2e9913f9f18cbd38e26256c45793bca7c1ee1a9e88ecdda8aa8"
+root = "tools/rltool"
+target = "aarch64-unknown-linux-gnu"
+root-package = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+input-fingerprint = "blake3:d71d3833e586b4acea92b4db60ad65feaac07fe4f72f57fddf6650fa9071fc19"
+packages = [
+    "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81",
+    "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3",
+]
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs.edges]]
+from = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+alias = "errorhandling"
+kind = "normal"
+to = "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81"
+
+[[graphs]]
+id = "g-57a11feea2fab591eaec1fec8f49eac890eb67fa92b4a343d998a76a5db56f29"
+root = "tools/rltool"
+target = "x86_64-apple-darwin"
+root-package = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+input-fingerprint = "blake3:8eeda279e4036c94e00c00e0d7690916977a2e5f8bb23fcdab0ac112070aaa7a"
+packages = [
+    "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81",
+    "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3",
+]
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs.edges]]
+from = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+alias = "errorhandling"
+kind = "normal"
+to = "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81"
+
+[[graphs]]
+id = "g-d418bfc44a8d6322b83e0ef9b32bbdbfcb0f18bbf3407400098d29e159d3ec75"
+root = "tools/rltool"
+target = "x86_64-pc-windows-msvc"
+root-package = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+input-fingerprint = "blake3:1c8460e361d12afdc827332f6476fa2baf894f07ae6b2ea8c15f56714faf00b7"
+packages = [
+    "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81",
+    "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3",
+]
+branches = []
+resolved-with = "0.1.0"
+
+[[graphs.edges]]
+from = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+alias = "errorhandling"
+kind = "normal"
+to = "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81"
+
+[[graphs]]
+id = "g-5551c663498658f5a6d8294bfcd5112f5c18470a2e6fc8773d65a9f9d1202a4f"
+root = "tools/rltool"
+target = "x86_64-unknown-linux-gnu"
+root-package = "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3"
+input-fingerprint = "blake3:7bc9e29b62e692913e991ae4aaef6986914985a57c43c694f73a1a249e5450e3"
 packages = [
     "p-445be826cdf7f8f1ace27bdebebd1425bf7f6308483121ca55cd1b2ca009fb81",
     "p-a31d6fcb198c98dd52c50cc4f4410f85394b105a536ec17ebe657b90addbe7c3",

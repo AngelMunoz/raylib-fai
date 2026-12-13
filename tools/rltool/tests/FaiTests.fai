@@ -429,11 +429,10 @@ let checkShapes header = Expect.all [
     "  Slots.readTexture ()"
   ])) (oneWrapper header mipmapsSnippet (entryFor "textures" "GenTextureMipmaps") []),
   Expect.equal shownText (Ok (golden [
-    "/// raylib's `UpdateTexture`: Update GPU texture with new data (pixels should be able to fill texture).",
-    "internal updateTexture : Texture.Texture -> Int -> Unit / { Raylib.Graphics }",
-    "let updateTexture texture pixels =",
-    "  updateTextureRaw texture.id texture.width texture.height texture.mipmaps texture.format pixels"
-  ])) (oneWrapper header updateSnippet (entryFor "textures" "UpdateTexture") []),
+    "/// raylib's `SetSeed`.",
+    "internal setSeed : Int -> Unit / { Raylib.Graphics }",
+    "let setSeed seed = setSeedRaw seed"
+  ])) (oneWrapper header setSeedSnippet (entryFor "timing" "SetSeed") []),
   Expect.equal shownText (Ok (golden [
     "/// raylib's `GetGamepadName`: Get gamepad internal name id.",
     "internal getGamepadName : Int -> String / { Raylib.Graphics }",
@@ -637,8 +636,8 @@ snatchSnippet : String
 let snatchSnippet = "RLAPI void Snatch(int A1);"
 
 // One `RLAPI` declaration snippet per shape.
-updateSnippet : String
-let updateSnippet = "RLAPI void UpdateTexture(Texture2D texture, const void *pixels);"
+setSeedSnippet : String
+let setSeedSnippet = "RLAPI void SetSeed(unsigned int seed);"
 
 mode2dSnippet : String
 let mode2dSnippet = "RLAPI void BeginMode2D(Camera2D camera);"

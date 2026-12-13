@@ -35,7 +35,7 @@ let runCode run = Results.mapError (fun message -> [message]) (Host.codeOf run)
 placedBuild : Host.Host 'e -> Native.Place -> Result String (List String) / 'e
 let placedBuild host place =
   match place.system with
-  | Native.Msvc vcvars -> msvcBuild host place vcvars
+  | Native.Msvc toolchain -> msvcBuild host place toolchain
   | Native.Apple -> ccBuild host place
   | Native.Linux -> ccBuild host place
 
@@ -53,17 +53,17 @@ directoryOf : Host.Host 'e -> Native.Place -> Result Unit (List String) / 'e
 let directoryOf host place = Host.attempt (fun _ -> host.makeDirectories place.native)
 
 // The MSVC build for `place`: raylib's check, the directory, the studio, the batch.
-msvcBuild : Host.Host 'e -> Native.Place -> String -> Result String (List String) / 'e
-let msvcBuild host place vcvars =
+msvcBuild : Host.Host 'e -> Native.Place -> Native.MsvcToolchain -> Result String (List String) / 'e
+let msvcBuild host place toolchain =
   Host.attempt (fun _ ->
     checkedRaylib host place) |> Results.bind (fun _ ->
     directoryOf host place) |> Results.bind (fun _ ->
-    visualStudio host |> Results.bind (msvcBatch host place vcvars))
+    visualStudio host toolchain |> Results.bind (msvcBatch host place toolchain))
 
 // The shim's command lines in the batch, once the studio is known.
-msvcBatch : Host.Host 'e -> Native.Place -> String -> String -> Result String (List String) / 'e
-let msvcBatch host place vcvars studio =
-  inMsvc host place studio vcvars (Native.shimLines place) |> Results.map (fun _ ->
+msvcBatch : Host.Host 'e -> Native.Place -> Native.MsvcToolchain -> String -> Result String (List String) / 'e
+let msvcBatch host place toolchain studio =
+  inMsvc host place studio toolchain.vcvars Native.buildBatchName (Native.shimLines place) |> Results.map (fun _ ->
     Native.builtShim place)
 
 // The `cc` build for `place`: raylib's check, the directory, the compiler.
@@ -92,20 +92,20 @@ let codeShim place run code =
     Err [Native.failed code place.root (Host.output run)]
 
 // Visual Studio's installation path, found through vswhere beside the installer.
-visualStudio : Host.Host 'e -> Result String (List String) / 'e
-let visualStudio host =
+visualStudio : Host.Host 'e -> Native.MsvcToolchain -> Result String (List String) / 'e
+let visualStudio host toolchain =
   Host.attempt (fun _ ->
-    Results.ofOption vswhereMissing (host.getEnv "ProgramFiles(x86)")) |> Results.bind (asked host)
+    Results.ofOption vswhereMissing (host.getEnv "ProgramFiles(x86)")) |> Results.bind (asked host toolchain)
 
 // The message when vswhere or the variable behind it is missing.
 vswhereMissing : String
 let vswhereMissing = "vswhere.exe not found: Visual Studio or its Build Tools are required"
 
 // The studio asked of vswhere at `programFiles`, when the tool is there.
-asked : Host.Host 'e -> String -> Result String (List String) / 'e
-let asked host programFiles =
+asked : Host.Host 'e -> Native.MsvcToolchain -> String -> Result String (List String) / 'e
+let asked host toolchain programFiles =
   let tool = vswhereAt programFiles
-  Host.attempt (fun _ -> host.fileExists tool) |> Results.bind (queried host tool)
+  Host.attempt (fun _ -> host.fileExists tool) |> Results.bind (queried host tool toolchain)
 
 // The vswhere tool beside the installer under `programFiles`.
 vswhereAt : String -> String
@@ -117,21 +117,23 @@ let vswhereAt programFiles = Native.join [
 ]
 
 // The studio queried from the tool, when it exists.
-queried : Host.Host 'e -> String -> Bool -> Result String (List String) / 'e
-let queried host tool exists =
+queried : Host.Host 'e -> String -> Native.MsvcToolchain -> Bool -> Result String (List String) / 'e
+let queried host tool toolchain exists =
   if exists then
-    Host.attempt (fun _ -> host.run (Host.request tool vswhereArguments)) |> Results.bind answered
+    Host.attempt (fun _ ->
+      host.run (Host.request tool (vswhereArguments toolchain))) |> Results.bind answered
   else
     Err [vswhereMissing]
 
-// The arguments of the vswhere query.
-vswhereArguments : List String
-let vswhereArguments = [
+// The arguments of the vswhere query: the toolchain component the target's
+// installation must hold.
+vswhereArguments : Native.MsvcToolchain -> List String
+let vswhereArguments toolchain = [
   "-latest",
   "-products",
   "*",
   "-requires",
-  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+  toolchain.component,
   "-property",
   "installationPath"
 ]
@@ -146,28 +148,28 @@ let answered run =
 noStudioMessage : String
 let noStudioMessage = "no Visual Studio installation with the C++ toolchain was found"
 
-// Writes `place`'s batch for `studio` and `vcvars` with `lines`, then runs it
-// and removes it; a failed write, run or removal is a problem.
-inMsvc : Host.Host 'e -> Native.Place -> String -> String -> List String -> Result Unit (List String) / 'e
-let inMsvc host place studio vcvars lines =
+// Writes the batch named `batch` for `studio` and `vcvars` with `lines`, then
+// runs it and removes it; a failed write, run or removal is a problem.
+inMsvc : Host.Host 'e -> Native.Place -> String -> String -> String -> List String -> Result Unit (List String) / 'e
+let inMsvc host place studio vcvars batch lines =
   Host.attempt (fun _ ->
-    host.writeFile place.batch (Native.batch place studio vcvars lines)) |> Results.bind (fun _ ->
-    runBatch host place)
+    host.writeFile (Native.batchPath place batch) (Native.batch place studio vcvars lines)) |> Results.bind (fun _ ->
+    runBatch host place batch)
 
-// Runs the batch of `place` and removes it in every case.
-runBatch : Host.Host 'e -> Native.Place -> Result Unit (List String) / 'e
-let runBatch host place =
-  let outcome = batchRun host place
-  let removed = host.removeFile place.batch
-  joined place outcome removed
+// Runs the batch named `batch` of `place` and removes it in every case.
+runBatch : Host.Host 'e -> Native.Place -> String -> Result Unit (List String) / 'e
+let runBatch host place batch =
+  let outcome = batchRun host place batch
+  let removed = host.removeFile (Native.batchPath place batch)
+  joined place batch outcome removed
 
 // The batch outcome of the cmd.exe run, before the removal.
-batchRun : Host.Host 'e -> Native.Place -> Result Unit (List String) / 'e
-let batchRun host place =
+batchRun : Host.Host 'e -> Native.Place -> String -> Result Unit (List String) / 'e
+let batchRun host place batch =
   host.run (Host.request "cmd.exe" [
     "/d",
     "/c",
-    Native.batchName
+    batch
   ]) |> Results.mapError startProblem |> Results.bind (ended place)
 
 // A run that could not start.
@@ -185,25 +187,29 @@ let codeEnded place run code =
   if code = 0 then Ok () else Err [Native.failed code place.native (Host.output run)]
 
 // The outcome with the batch removal's problem accounted for when there is one.
-joined : Native.Place -> Result Unit (List String) -> Result Unit String -> Result Unit (List String)
-let joined place outcome removed =
+joined : Native.Place -> String -> Result Unit (List String) -> Result Unit String -> Result Unit (List String)
+let joined place batch outcome removed =
   match removed with
   | Ok () -> outcome
-  | Err problem -> withRemoval place outcome problem
+  | Err problem -> withRemoval place batch outcome problem
 
 // The outcome once the batch could not be removed: its problems with the
 // removal's message appended, or that message alone when the batch succeeded.
-withRemoval : Native.Place -> Result Unit (List String) -> String -> Result Unit (List String)
-let withRemoval place outcome problem =
-  Results.either (fun _ -> Err [removalProblem place problem]) (appendProblem place problem) outcome
+withRemoval : Native.Place -> String -> Result Unit (List String) -> String -> Result Unit (List String)
+let withRemoval place batch outcome problem =
+  Results.either (fun _ -> Err [
+    removalProblem place batch problem
+  ]) (appendProblem place batch problem) outcome
 
 // The problems with the removal's message appended.
-appendProblem : Native.Place -> String -> List String -> Result Unit (List String)
-let appendProblem place problem problems = Err (List.append problems [removalProblem place problem])
+appendProblem : Native.Place -> String -> String -> List String -> Result Unit (List String)
+let appendProblem place batch problem problems =
+  Err (List.append problems [removalProblem place batch problem])
 
-// The removal problem of `place` as one message.
-removalProblem : Native.Place -> String -> String
-let removalProblem place problem = "could not remove " ++ place.batch ++ ": " ++ problem
+// The removal problem of `place`'s batch as one message.
+removalProblem : Native.Place -> String -> String -> String
+let removalProblem place batch problem =
+  "could not remove " ++ Native.batchPath place batch ++ ": " ++ problem
 
 // The exe build for `place`: the shim check, then the rest.
 placedExe : Host.Host 'e -> String -> Native.Place -> Result String (List String) / 'e
@@ -228,19 +234,20 @@ let shimPresent place exists = if exists then Ok () else Err (Native.missingShim
 systemExe : Host.Host 'e -> String -> Native.Place -> Result String (List String) / 'e
 let systemExe host name place =
   match place.system with
-  | Native.Msvc vcvars -> msvcExe host name place vcvars
+  | Native.Msvc toolchain -> msvcExe host name place toolchain
   | Native.Apple -> plainExe host name place
   | Native.Linux -> plainExe host name place
 
-// The MSVC exe build: the studio, then `fai build` in the batch.
-msvcExe : Host.Host 'e -> String -> Native.Place -> String -> Result String (List String) / 'e
-let msvcExe host name place vcvars =
-  visualStudio host |> Results.bind (studioExe host name place vcvars)
+// The MSVC exe build: the studio, then `fai build` in the batch named for the
+// executable.
+msvcExe : Host.Host 'e -> String -> Native.Place -> Native.MsvcToolchain -> Result String (List String) / 'e
+let msvcExe host name place toolchain =
+  visualStudio host toolchain |> Results.bind (studioExe host name place toolchain)
 
 // The batch run of `fai build` once the studio is known.
-studioExe : Host.Host 'e -> String -> Native.Place -> String -> String -> Result String (List String) / 'e
-let studioExe host name place vcvars studio =
-  inMsvc host place studio vcvars [
+studioExe : Host.Host 'e -> String -> Native.Place -> Native.MsvcToolchain -> String -> Result String (List String) / 'e
+let studioExe host name place toolchain studio =
+  inMsvc host place studio toolchain.vcvars (Native.exeBatchName name) [
     Native.exeLine place name
   ] |> Results.map (fun _ -> Native.builtExe place name)
 

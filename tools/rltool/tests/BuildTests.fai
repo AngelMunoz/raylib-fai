@@ -11,6 +11,11 @@ infoLine : String
 let infoLine =
   "{\"schemaVersion\":1,\"version\":\"0.1.0\",\"target\":\"aarch64-pc-windows-msvc\",\"profile\":\"release\"}"
 
+// The `fai build-info` line of the x64 Windows target.
+x64InfoLine : String
+let x64InfoLine =
+  "{\"schemaVersion\":1,\"version\":\"0.1.0\",\"target\":\"x86_64-pc-windows-msvc\",\"profile\":\"release\"}"
+
 // The `fai build-info` line of an Apple target.
 appleInfoLine : String
 let appleInfoLine =
@@ -77,11 +82,23 @@ let studioAnswer = "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\n"
 
 // The scripted run that answers the Windows target.
 info : Host.Request * Host.Run
-let info = (Host.request "fai" ["build-info"], ran infoLine 0)
+let info = (Host.request "fai" ["build-info", "--no-daemon"], ran infoLine 0)
 
-// The arguments of the vswhere query.
+// The arguments of the vswhere query, for the ARM64 toolchain.
 vswhereArguments : List String
 let vswhereArguments = [
+  "-latest",
+  "-products",
+  "*",
+  "-requires",
+  "Microsoft.VisualStudio.Component.VC.Tools.ARM64",
+  "-property",
+  "installationPath"
+]
+
+// The same arguments for the x64 toolchain.
+x64VswhereArguments : List String
+let x64VswhereArguments = [
   "-latest",
   "-products",
   "*",
@@ -95,9 +112,13 @@ let vswhereArguments = [
 vswhere : Host.Request * Host.Run
 let vswhere = (Host.request vswhereTool vswhereArguments, ran studioAnswer 0)
 
-// The scripted run of the batch, silent and successful.
+// The scripted run of the build's batch, silent and successful.
 batchOk : Host.Request * Host.Run
-let batchOk = (Host.request "cmd.exe" ["/d", "/c", Native.batchName], ran "" 0)
+let batchOk = (Host.request "cmd.exe" ["/d", "/c", Native.buildBatchName], ran "" 0)
+
+// The scripted run of `exe`'s batch for `hello-world`.
+exeBatchOk : Host.Request * Host.Run
+let exeBatchOk = (Host.request "cmd.exe" ["/d", "/c", Native.exeBatchName "hello-world"], ran "" 0)
 
 // The script of a Windows build that succeeds.
 windowsRuns : List (Host.Request * Host.Run)
@@ -123,8 +144,8 @@ let case002 _ =
   Expect.equal showOutcome (Err [
     "could not remove " ++ Native.join [
       "root",
-      Native.batchName
-    ] ++ ": removed " ++ Native.join ["root", Native.batchName]
+      Native.buildBatchName
+    ] ++ ": removed " ++ Native.join ["root", Native.buildBatchName]
   ]) (Build.build (FakeHost.fake [
     entry raylibEntry,
     entry vswhereTool
@@ -135,7 +156,7 @@ let case002 _ =
 // `build` whose batch cannot be written stops there, before anything runs.
 let case003 _ =
   Expect.equal showOutcome (Err [
-    "wrote " ++ Native.join ["root", Native.batchName]
+    "wrote " ++ Native.join ["root", Native.buildBatchName]
   ]) (Build.build (FakeHost.reportingWrites [
     entry raylibEntry,
     entry vswhereTool
@@ -159,7 +180,11 @@ let case005 _ =
   ]) (windowsBuild [
     info,
     vswhere,
-    (Host.request "cmd.exe" ["/d", "/c", Native.batchName], ran "shim.c(1): fatal error C1083\n" 92)
+    (Host.request "cmd.exe" [
+      "/d",
+      "/c",
+      Native.buildBatchName
+    ], ran "shim.c(1): fatal error C1083\n" 92)
   ])
 
 // `build` when `fai` cannot run reports the run failure.
@@ -173,7 +198,10 @@ let case007 _ =
   Expect.equal showOutcome (Err [
     "target 'wasm32-unknown-unknown' needs a compiler environment this project does not set up yet (see SPEC.md)"
   ]) (Build.build (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
-    (Host.request "fai" ["build-info"], ran "{\"target\":\"wasm32-unknown-unknown\"}" 0)
+    (Host.request "fai" [
+      "build-info",
+      "--no-daemon"
+    ], ran "{\"target\":\"wasm32-unknown-unknown\"}" 0)
   ]))
 
 // `build` on an Apple target runs `cc` and reports the dylib.
@@ -186,7 +214,7 @@ let case008 _ =
   ])) (Build.build (FakeHost.fake [
     entry appleRaylib
   ] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
-    (Host.request "fai" ["build-info"], ran appleInfoLine 0),
+    (Host.request "fai" ["build-info", "--no-daemon"], ran appleInfoLine 0),
     (Host.request "cc" (Native.shimArguments (placeOf "aarch64-apple-darwin")), ran "" 0)
   ]))
 
@@ -197,7 +225,7 @@ let case009 _ =
   ]) (Build.build (FakeHost.fake [
     entry appleRaylib
   ] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
-    (Host.request "fai" ["build-info"], ran appleInfoLine 0),
+    (Host.request "fai" ["build-info", "--no-daemon"], ran appleInfoLine 0),
     (Host.request "cc" (Native.shimArguments (placeOf "aarch64-apple-darwin")), ran "cc: no such file\n" 1)
   ]))
 
@@ -209,7 +237,6 @@ let placeOf target = Results.either identity (fun _ -> emptyPlace) (Native.place
 // The place the forcing falls back to; never used in this suite.
 emptyPlace : Native.Place
 let emptyPlace = {
-  batch = "",
   importLibrary = "",
   library = "",
   native = "",
@@ -239,7 +266,7 @@ let case011 _ =
     entry vswhereTool
   ] |> FakeHost.withDirectory "root" |> FakeHost.withEnv [
     programFiles
-  ] |> FakeHost.withRuns windowsRuns) "hello-world")
+  ] |> FakeHost.withRuns [info, vswhere, exeBatchOk]) "hello-world")
 
 // `exe` whose batch exits 1 reports the code, the native directory and the output.
 let case012 _ =
@@ -253,7 +280,11 @@ let case012 _ =
   ] |> FakeHost.withRuns [
     info,
     vswhere,
-    (Host.request "cmd.exe" ["/d", "/c", Native.batchName], ran "FAI0003: program not found\n" 1)
+    (Host.request "cmd.exe" [
+      "/d",
+      "/c",
+      Native.exeBatchName "hello-world"
+    ], ran "FAI0003: program not found\n" 1)
   ]) "hello-world")
 
 // `exe` refuses an empty name and a name with other characters; the host is
@@ -276,7 +307,7 @@ let case014 _ =
   ] ++ ", where libraylib_fai_shim.so is)")) (Build.exe (FakeHost.fake [
     entry linuxShim
   ] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
-    (Host.request "fai" ["build-info"], ran linuxInfoLine 0),
+    (Host.request "fai" ["build-info", "--no-daemon"], ran linuxInfoLine 0),
     (Host.request "fai" [
       "build",
       "-C",
@@ -311,6 +342,23 @@ let case016 _ =
     (Host.request vswhereTool vswhereArguments, ran "" 0)
   ]) "hello-world")
 
+// `build` asks vswhere for the C++ component of the target's own architecture.
+let case017 _ =
+  let x64Dir = Native.join ["root", "native", "x86_64-pc-windows-msvc"]
+  Expect.equal showOutcome (Ok ("built " ++ Native.join [
+    x64Dir,
+    "raylib_fai_shim.{dll,lib}"
+  ])) (Build.build (FakeHost.fake [
+    entry (Native.join [x64Dir, "raylib", "lib", "raylib.lib"]),
+    entry vswhereTool
+  ] |> FakeHost.withDirectory "root" |> FakeHost.withEnv [
+    programFiles
+  ] |> FakeHost.withRuns [
+    (Host.request "fai" ["build-info", "--no-daemon"], ran x64InfoLine 0),
+    (Host.request vswhereTool x64VswhereArguments, ran studioAnswer 0),
+    (Host.request "cmd.exe" ["/d", "/c", Native.buildBatchName], ran "" 0)
+  ]))
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "build" [
   Test.test "build compiles the shim in a Visual Studio batch and reports it" case001,
@@ -328,5 +376,6 @@ let tests = Test.describe "build" [
   Test.test "exe refuses an empty name and a name with other characters" case013,
   Test.test "exe on a Linux target runs fai build with the exact arguments" case014,
   Test.test "exe without ProgramFiles(x86) reports the vswhere message" case015,
-  Test.test "exe when vswhere answers nothing reports the no-studio message" case016
+  Test.test "exe when vswhere answers nothing reports the no-studio message" case016,
+  Test.test "build asks vswhere for the target's own toolchain component" case017
 ]

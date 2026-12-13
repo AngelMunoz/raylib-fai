@@ -444,11 +444,10 @@ let checkShapes header = Expect.all [
     "  return result;",
     "}"
   ])) (oneExport header gamepadSnippet (entryFor "input" "GetGamepadName") []),
-  Expect.equal shownOne (Ok (golden [
-    "FAI_RL_EXPORT void fai_rl_update_texture(int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format, int64_t pixels) {",
-    "  UpdateTexture(fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format), (const void *)(uintptr_t)pixels);",
-    "}"
-  ])) (oneExport header updateSnippet (entryFor "textures" "UpdateTexture") []),
+  Expect.equal shownOne (Ok "FAI_RL_EXPORT void fai_rl_set_random_seed(int64_t seed) { SetRandomSeed((unsigned int)seed); }") (oneExport header setRandomSeedSnippet (entryFor "timing" "SetRandomSeed") []),
+  Expect.equal shownOne (Ok measureTextExportGolden) (oneExport header measureTextSnippet (entryFor "text" "MeasureText") []),
+  Expect.equal shownOne (Ok exportImageExportGolden) (oneExport header exportImageSnippet (entryFor "textures" "ExportImage") []),
+  Expect.equal shownOne (Ok floatTextExportGolden) (oneExport header floatTextSnippet (entryFor "textures" "ParseText") []),
   Expect.equal shownOne (Ok (golden [
     "FAI_RL_EXPORT void fai_rl_load_font_ex(const char *file_name, int64_t file_name_len, int64_t font_size) {",
     "  fai_rl_text t;",
@@ -512,11 +511,64 @@ let shownOne result =
 updateSnippet : String
 let updateSnippet = "RLAPI void UpdateTexture(Texture2D texture, const void *pixels);"
 
+setRandomSeedSnippet : String
+let setRandomSeedSnippet = "RLAPI void SetRandomSeed(unsigned int seed);"
+
+measureTextSnippet : String
+let measureTextSnippet = "RLAPI int MeasureText(const char *text, int fontSize);"
+
+exportImageSnippet : String
+let exportImageSnippet = "RLAPI bool ExportImage(Image image, const char *fileName);"
+
+floatTextSnippet : String
+let floatTextSnippet = "RLAPI float ParseText(const char *text);"
+
+// The exports of a text parameter beside a non-void result: the result is
+// stored before the text frees, then returned.
+measureTextExportGolden : String
+let measureTextExportGolden = golden [
+  "FAI_RL_EXPORT int64_t fai_rl_measure_text(const char *text, int64_t text_len, int64_t font_size) {",
+  "  fai_rl_text t;",
+  "  fai_rl_text_init(&t, text, text_len);",
+  "  int64_t result = (int64_t)MeasureText(t.text ? t.text : \"\", (int)font_size);",
+  "  fai_rl_text_free(&t);",
+  "  return result;",
+  "}"
+]
+
+exportImageExportGolden : String
+let exportImageExportGolden = golden [
+  "FAI_RL_EXPORT int64_t fai_rl_export_image(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, const char *file_name, int64_t file_name_len) {",
+  "  fai_rl_text t;",
+  "  fai_rl_text_init(&t, file_name, file_name_len);",
+  "  int64_t result = ExportImage(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), t.text ? t.text : \"\") ? 1 : 0;",
+  "  fai_rl_text_free(&t);",
+  "  return result;",
+  "}"
+]
+
+floatTextExportGolden : String
+let floatTextExportGolden = golden [
+  "FAI_RL_EXPORT double fai_rl_parse_text(const char *text, int64_t text_len) {",
+  "  fai_rl_text t;",
+  "  fai_rl_text_init(&t, text, text_len);",
+  "  double result = (double)ParseText(t.text ? t.text : \"\");",
+  "  fai_rl_text_free(&t);",
+  "  return result;",
+  "}"
+]
+
 mode2dSnippet : String
 let mode2dSnippet = "RLAPI void BeginMode2D(Camera2D camera);"
 
 mipmapsSnippet : String
 let mipmapsSnippet = "RLAPI void GenTextureMipmaps(Texture2D *texture);"
+
+imageMipmapsSnippet : String
+let imageMipmapsSnippet = "RLAPI void ImageMipmaps(Image *image);"
+
+drawPixelSnippet : String
+let drawPixelSnippet = "RLAPI void ImageDrawPixel(Image *dst, int posX, int posY, Color color);"
 
 monitorSnippet : String
 let monitorSnippet = "RLAPI Vector2 GetMonitorPosition(int monitor);"
@@ -758,6 +810,7 @@ let imageCropExportGolden = golden [
   "  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);",
   "  image = fai_rl_copy_image(image);",
   "  ImageCrop(&image, fai_rl_rectangle(crop_x, crop_y, crop_width, crop_height));",
+  "  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }",
   "  fai_rl_last_Image = image;",
   "}"
 ]
@@ -884,6 +937,25 @@ let checkVariants header = Expect.all [
   ]) "static Image fai_rl_copy_image(Image value) {")
 ]
 
+let case011 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkMipmapGuard
+
+// An out image that a function reallocates one level at a time gets its mipmap
+// count reset; the functions that make the levels, convert the format, clear
+// the background or draw keep theirs.
+checkMipmapGuard : Model.Header -> Test.Check
+let checkMipmapGuard header = Expect.all [
+  Expect.isTrue "ImageCrop resets the mipmap count of the image it writes" (String.contains (exportText header imageCropSnippet (entryFor "textures" "ImageCrop")) "if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }"),
+  Expect.isTrue "ImageMipmaps keeps the levels it makes" (not (String.contains (exportText header imageMipmapsSnippet (entryFor "textures" "ImageMipmaps")) "mipmaps = 1")),
+  Expect.isTrue "ImageDrawPixel keeps the count of the image it draws on" (not (String.contains (exportText header drawPixelSnippet (entryFor "textures" "ImageDrawPixel")) "mipmaps = 1")),
+  Expect.isTrue "ImageDrawLineStrip keeps it too" (not (String.contains (exportText header imageLineStripSnippet (entryFor "textures" "ImageDrawLineStrip")) "mipmaps = 1"))
+]
+
+// The export of the one binding planned for `entry` with no directive, `""`
+// when planning fails.
+exportText : Model.Header -> String -> Allowlist.Entry -> String
+let exportText header snippet entry =
+  Results.valueOr (fun _ -> "") (oneExport header snippet entry [])
+
 // The whole generated file for the one binding planned for `entry` with
 // `directives`, `""` when planning fails.
 variantFile : Model.Header -> String -> Allowlist.Entry -> List Overrides.Directive -> String
@@ -904,5 +976,6 @@ let tests = Test.describe "c" [
   Test.test "every color parameter is named after its raylib parameter" case007,
   Test.test "a record result stores its struct in its slot and its scalar in the int slot" case008,
   Test.test "an out parameter of an owned struct is copied before the call" case009,
-  Test.test "a variant builds its array in a local and passes its size" case010
+  Test.test "a variant builds its array in a local and passes its size" case010,
+  Test.test "an out image gets its mipmap count reset unless the function makes levels" case011
 ]

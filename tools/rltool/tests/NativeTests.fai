@@ -19,12 +19,11 @@ let showSystem system =
   match system with
   | Native.Apple -> "apple"
   | Native.Linux -> "linux"
-  | Native.Msvc batch -> "msvc " ++ batch
+  | Native.Msvc toolchain -> "msvc " ++ toolchain.vcvars ++ " " ++ toolchain.component
 
 // A Place as its fields.
 showPlace : Native.Place -> String
 let showPlace place = String.join "; " [
-  "batch " ++ place.batch,
   "importLibrary " ++ place.importLibrary,
   "library " ++ place.library,
   "native " ++ place.native,
@@ -58,7 +57,6 @@ let placeAt root target = Results.either identity (fun _ -> emptyPlace) (Native.
 // The place the forcing falls back to; never used in this suite.
 emptyPlace : Native.Place
 let emptyPlace = {
-  batch = "",
   importLibrary = "",
   library = "",
   native = "",
@@ -100,8 +98,8 @@ let case001 _ = Expect.all [
 ]
 
 let case002 _ = Expect.all [
-  Expect.equal showText (Ok "msvc vcvarsamd64_arm64.bat") (Results.map showSystem (Native.systemOf "aarch64-pc-windows-msvc")),
-  Expect.equal showText (Ok "msvc vcvars64.bat") (Results.map showSystem (Native.systemOf "x86_64-pc-windows-msvc")),
+  Expect.equal showText (Ok "msvc vcvarsarm64.bat Microsoft.VisualStudio.Component.VC.Tools.ARM64") (Results.map showSystem (Native.systemOf "aarch64-pc-windows-msvc")),
+  Expect.equal showText (Ok "msvc vcvars64.bat Microsoft.VisualStudio.Component.VC.Tools.x86.x64") (Results.map showSystem (Native.systemOf "x86_64-pc-windows-msvc")),
   Expect.equal showText (Ok "apple") (Results.map showSystem (Native.systemOf "aarch64-apple-darwin")),
   Expect.equal showText (Ok "linux") (Results.map showSystem (Native.systemOf "x86_64-unknown-linux-gnu")),
   Expect.equal showText (Err "target 'wasm32-unknown-unknown' needs a compiler environment this project does not set up yet (see SPEC.md)") (Results.map showSystem (Native.systemOf "wasm32-unknown-unknown"))
@@ -109,7 +107,6 @@ let case002 _ = Expect.all [
 
 let case003 _ = Expect.all [
   Expect.equal showText (Ok (placeLines [
-    "batch " ++ Native.join ["root", Native.batchName],
     "importLibrary " ++ Native.join [
       "root",
       "native",
@@ -122,10 +119,9 @@ let case003 _ = Expect.all [
     "raylib " ++ Native.join ["root", "native", "aarch64-pc-windows-msvc", "raylib"],
     "root root",
     "source " ++ Native.join ["root", "shim", "raylib_fai_shim_gen.c"],
-    "system msvc vcvarsamd64_arm64.bat"
+    "system msvc vcvarsarm64.bat Microsoft.VisualStudio.Component.VC.Tools.ARM64"
   ])) (Results.map showPlace (Native.place "root" "aarch64-pc-windows-msvc")),
   Expect.equal showText (Ok (placeLines [
-    "batch " ++ Native.join ["root", Native.batchName],
     "importLibrary ",
     "library " ++ Native.join [
       "root",
@@ -141,7 +137,6 @@ let case003 _ = Expect.all [
     "system apple"
   ])) (Results.map showPlace (Native.place "root" "aarch64-apple-darwin")),
   Expect.equal showText (Ok (placeLines [
-    "batch " ++ Native.join ["root", Native.batchName],
     "importLibrary ",
     "library " ++ Native.join [
       "root",
@@ -206,17 +201,11 @@ let case006 _ =
   Expect.equal showText (Ok (String.join "\r\n" [
     "@echo off",
     "cd /d \"" ++ place.native ++ "\"",
-    "call \"" ++ Native.join [
-      "studio",
-      "VC",
-      "Auxiliary",
-      "Build",
-      "vcvarsamd64_arm64.bat"
-    ] ++ "\" >nul",
+    "call \"" ++ Native.join ["studio", "VC", "Auxiliary", "Build", "vcvarsarm64.bat"] ++ "\" >nul",
     "if %ERRORLEVEL% NEQ 0 exit /b 91",
     "one line",
     "two lines"
-  ] ++ "\r\n")) (Ok (Native.batch place "studio" "vcvarsamd64_arm64.bat" ["one line", "two lines"]))
+  ] ++ "\r\n")) (Ok (Native.batch place "studio" "vcvarsarm64.bat" ["one line", "two lines"]))
 
 let case007 _ =
   let apple = placeAt "root" "aarch64-apple-darwin"
@@ -447,9 +436,28 @@ let case017 _ = Expect.all [
   Expect.equal showCode (Err "boom; the temporary directory could not be removed: close: closed") (Host.scoped identity (Err (FileSystem.BodyAndCloseError "boom" (FileSystem.error FileSystem.Closed "close" None "closed"))))
 ]
 
+// The batch files of `build` and `exe` are distinct, named from the root.
+batchChecks : Test.Check
+let batchChecks =
+  let place = placeAt "root" "aarch64-pc-windows-msvc"
+  Expect.all [
+    Expect.equal showText (Ok "rltool-vsenv-build.cmd") (Ok Native.buildBatchName),
+    Expect.equal showText (Ok "rltool-vsenv-exe-proofs.cmd") (Ok (Native.exeBatchName "proofs")),
+    Expect.equal showText (Ok (Native.join [
+      "root",
+      "rltool-vsenv-build.cmd"
+    ])) (Ok (Native.batchPath place Native.buildBatchName)),
+    Expect.equal showText (Ok (Native.join [
+      "root",
+      "rltool-vsenv-exe-gallery.cmd"
+    ])) (Ok (Native.batchPath place (Native.exeBatchName "gallery")))
+  ]
+
+let case020 _ = batchChecks
+
 let case018 _ =
   let place = placeAt "root" "aarch64-pc-windows-msvc"
-  let text = Native.batch place "studio" "vcvarsamd64_arm64.bat" (Native.shimLines place)
+  let text = Native.batch place "studio" "vcvarsarm64.bat" (Native.shimLines place)
   Expect.all [
     Expect.equal showBool false (String.contains text "errorlevel 1"),
     Expect.equal showBool true (String.contains text "if %ERRORLEVEL% NEQ 0 exit /b 91"),
@@ -528,5 +536,6 @@ let tests = Test.describe "native" [
   Test.test "extractor, unprefixed and defaultSystemRoot name the extractor and its paths" case016,
   Test.test "scoped shows the body's problem or the scope's own" case017,
   Test.test "the MSVC batch stops on every nonzero exit code" case018,
-  Test.test "the manifest declares the six targets the tool maps" case019
+  Test.test "the manifest declares the six targets the tool maps" case019,
+  Test.test "build and exe write distinct batches into the root" case020
 ]

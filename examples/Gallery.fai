@@ -578,6 +578,8 @@ let imageTransformScene r =
   let piece = r.raylib.imageFromImage b { height = 2.0, width = 2.0, x = 1.0, y = 1.0 }
   let canvas = r.raylib.imageResizeCanvas b 6 4 1 1 Color.yellow
   let mips = r.raylib.imageMipmaps b
+  let mipsCropped = r.raylib.imageCrop mips { height = 2.0, width = 2.0, x = 1.0, y = 1.0 }
+  let mipsFlipped = r.raylib.imageFlipVertical mipsCropped
   let black = r.raylib.genImageColor 2 2 Color.black
   let dotted = r.raylib.imageDrawPixel black 1 1 Color.white
   let checker = r.raylib.imageDrawPixel dotted 1 0 Color.gray
@@ -615,6 +617,8 @@ let imageTransformScene r =
   let canvas11 = pixel r canvas 1 1
   let canvas43 = pixel r canvas 4 3
   let mips31 = pixel r mips 3 1
+  let mipsFlipped00 = pixel r mipsFlipped 0 0
+  let mipsFlipped01 = pixel r mipsFlipped 0 1
   let smooth00 = pixel r smooth 0 0
   let smooth11 = pixel r smooth 1 1
   let smooth33 = pixel r smooth 3 3
@@ -662,6 +666,8 @@ let imageTransformScene r =
     piece,
     canvas,
     mips,
+    mipsCropped,
+    mipsFlipped,
     black,
     dotted,
     checker,
@@ -695,6 +701,8 @@ let imageTransformScene r =
     passed "imageFromImage copies a piece" (sized 2 2 piece && piece00 = 0xFFFFFFFF && piece11 = 0xE62937FF),
     passed "imageResizeCanvas fills around the image" (sized 6 4 canvas && canvas00 = 0xFDF900FF && canvas11 = 0x0079F1FF && canvas43 = 0x00E430FF),
     passed "imageMipmaps makes the levels a 4x3 image holds" (mips.mipmaps = 3 && mips31 = 0xE62937FF),
+    passed "imageCrop resets the mipmap count of a mipmapped image" (mipsCropped.mipmaps = 1),
+    passed "imageFlipVertical keeps a cropped mipmapped image valid" (Image.isValid mipsFlipped && mipsFlipped00 = 0xE62937FF && mipsFlipped01 = 0xFFFFFFFF),
     passed "imageResize interpolates between the pixels" (sized 4 4 smooth && smooth00 = 0x000000FF && between smooth11 && smooth33 = 0xFFFFFFFF),
     passed "imageResizeNn repeats the nearest pixel" (sized 4 4 blocky && blocky00 = 0x000000FF && blocky11 = 0x000000FF && blocky33 = 0xFFFFFFFF),
     passed "imageBlurGaussian mixes a pixel with its neighbors" (not (blurred11 = 0xFFFFFFFF) && not (blurred11 = 0xE62937FF)),

@@ -42,12 +42,12 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 | `LICENSE` | the MIT License, for this package's own sources; the vendored header keeps its zlib license and the example font its OFL |
 | `examples/HelloWorld.fai` | opens a window, draws 120 frames, closes; sets `LogType.Warning` and `Key.Escape` |
 | `examples/Proofs.fai` | 13 checks of every crossing shape through the real shim (9.4), 90 frames; ends with `proofs: 13 passed, 0 failed` |
-| `examples/Gallery.fai` | calls every bound function that an unattended run can and checks what is deterministic in each result (section 10; with `proofs` and `hello-world` it calls every wrapper but the eleven functions `README.md` leaves to the owner); 60 frames; ends with `gallery: 227 passed, 0 failed`: the 79 checks of the six batches of P8, 10 on the color functions of P9, 32 on the monitors, the shapes texture, the gestures, the glyphs, the animated images, the pixel colors and the line collisions of P10, 75 on the image generators, the text made into an image, the functions that change an image, its colors and its draws, 7 on the polygon collisions and 24 on the strips, fans and triangle strips drawn into an image. The 41 screen draws and the three window-icon calls of the fixed-size variants are made and have no check. It writes `gallery-*` files into the root and removes them; they are ignored by git |
+| `examples/Gallery.fai` | calls every bound function that an unattended run can and checks what is deterministic in each result (section 10; with `proofs` and `hello-world` it calls every wrapper but the eleven functions `README.md` leaves to the owner); 60 frames; ends with `gallery: 229 passed, 0 failed`: the 79 checks of the six batches of P8, 10 on the color functions of P9, 32 on the monitors, the shapes texture, the gestures, the glyphs, the animated images, the pixel colors and the line collisions of P10, 77 on the image generators, the text made into an image, the functions that change an image (two of them on the mipmap count of a cropped image), its colors and its draws, 7 on the polygon collisions and 24 on the strips, fans and triangle strips drawn into an image. The 41 screen draws and the three window-icon calls of the fixed-size variants are made and have no check. It writes `gallery-*` files into the root and removes them; they are ignored by git |
 | `examples/resources/` | the example font, `anonymous_pro_bold.ttf` (Anonymous Pro Bold), with its license in `anonymous_pro_bold-OFL.txt`: the SIL Open Font License 1.1; and `two_frames.gif`, a 50-byte animated GIF of two 1x1 frames, red then blue. The gallery loads both |
-| `tests/ColorSpec.fai` | fifteen named cases: packing, and each color function with a value raylib returns, seen through `rgba` |
+| `tests/ColorSpec.fai` | eighteen named cases: packing, each color function with a value raylib returns seen through `rgba`, and the clamps of `make`, a huge hue and an out-of-range fraction |
 | `tests/GeneratedSpec.fai` | fifteen named cases, one per generated module and region |
-| `tests/RecordSpec.fai` | ten named cases: construction, nesting, and each validity condition |
-| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (22), `c` (10), `fai` (10), `native` (19), `build` (16) and `fetch` (18) |
+| `tests/RecordSpec.fai` | eleven named cases: construction, nesting, each validity condition, and a pointer address with bit 63 set |
+| `tools/rltool/tests/` | eleven named suites: `cli` (9), `header` (3), `emit` (8), `gen` (11), `allowlist` (5), `plan` (22), `c` (11), `fai` (10), `native` (20), `build` (17) and `fetch` (18) |
 | `tools/` | `allowlist.txt` and `overrides.txt`; no script is left, the three native steps are commands of `rltool` |
 | `changelog.md` | one `Unreleased` section: everything below is the first release, not tagged yet |
 | `.github/workflows/ci.yml` | on every push to `main` and on every pull request: format, check and generate (required), then fetch, build and test on Linux, Windows and macOS (experimental lanes) (section 10) |
@@ -55,7 +55,7 @@ document. The compiler is not ours to change; nothing here needs a change to it.
 Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
-  for the tool: 14 named suites and 656 contracts, 827 tests, pass (2026-12-12;
+  for the tool: 14 named suites and 665 contracts, 843 tests, pass (2026-12-12;
   the 32 `forall`s of `src/Color.fai` also pass on ten runs at the default
   seed, on seven other seeds at 5,000 trials each, and at 20,000 trials).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
@@ -71,12 +71,13 @@ Verified with the installed `fai 0.1.0` on the reference machine:
 - A fresh clone goes end to end (2026-12-12, `git clone` of the repository,
   with `--locked` on every command): `rltool fetch` downloads the pinned
   archive and installs it, `rltool build` compiles the shim, section 10's
-  steps 1 to 4 pass (827 tests), and `proofs` passes on both run paths. The
+  steps 1 to 4 pass (843 tests), and `proofs` passes on both run paths. The
   tool's own dependency resolves there with a cold cache.
 - `rltool build` compiles and links the shim in about 3 s and prints
   `built <native>\raylib_fai_shim.{dll,lib}`; `rltool exe proofs` builds the
   executable beside the DLL in about 3.5 s. Neither leaves its batch file
-  (`rltool-vsenv.cmd`, written into the root for the run) behind. A shim the
+  (`rltool-vsenv-build.cmd` for `build`, `rltool-vsenv-exe-<name>.cmd` for
+  `exe`, written into the root for the run) behind. A shim the
   compiler crashes on is a failed build: `command failed with exit code 92 (run
   in <native>):` followed by the compiler's output, and `failed` (2026-12-12,
   reproduced with the internal compiler error a duplicate parameter caused).
@@ -86,9 +87,8 @@ Verified with the installed `fai 0.1.0` on the reference machine:
   and exits 0 on JIT and as a built executable (2026-12-12, against the
   package `rltool fetch` installed and the shim `rltool build` made), which is
   the proof of 9.4.
-- `fai run -C . --no-daemon --bin gallery` prints `gallery: 227 passed, 0
-  failed` and exits 0 on JIT and as a built executable (2026-12-12, after the
-  seventh step of P10).
+- `fai run -C . --no-daemon --bin gallery` prints `gallery: 229 passed, 0
+  failed` and exits 0 on JIT and as a built executable (2026-12-12, after P14).
   raylib warns when the clipboard cannot be opened; the run does not depend
   on it.
 - `fai run -C . --no-daemon` (JIT) loads the shim DLL, opens the window, draws
@@ -417,21 +417,25 @@ statically, and both run paths use that library.**
 `hello-world`) builds a package executable beside it. Both replaced the
 PowerShell scripts in phase P7a. What they do on Windows, all **verified**:
 
-1. The target is the `target` field of `fai build-info`, run through the
-   process capability. `Native.systemOf` maps it to its toolchain: `Msvc` with
-   its vcvars batch (`vcvarsamd64_arm64.bat` for `aarch64-pc-windows-msvc`,
-   `vcvars64.bat` for `x86_64-pc-windows-msvc`), `Apple` or `Linux`; anything
-   else is `target '<t>' needs a compiler environment this project does not
-   set up yet (see SPEC.md)`.
+1. The target is the `target` field of `fai build-info --no-daemon`, run
+   through the process capability. `Native.systemOf` maps it to its toolchain:
+   `Msvc` with its vcvars batch (`vcvarsarm64.bat` for
+   `aarch64-pc-windows-msvc`, `vcvars64.bat` for
+   `x86_64-pc-windows-msvc`) and the C++ component its installation must hold,
+   `Apple` or `Linux`; anything else is `target '<t>' needs a compiler
+   environment this project does not set up yet (see SPEC.md)`.
 2. `Native.place` lays every path out as native text under the working
    directory, which is the repository root: `native/<target>/`, the raylib
    package in it, the shim library, the generated C file and the batch.
 3. `build` refuses without `lib/raylib.lib` (`raylib is not installed under
    <path>; run rltool fetch first`), creates the directory, and asks
    `vswhere.exe`, beside the installer under `ProgramFiles(x86)`, for the
-   latest installation with the C++ toolchain.
-4. Both commands write `rltool-vsenv.cmd` into the repository root, with CRLF
-   line ends:
+   latest installation with the target's C++ toolchain component
+   (`Microsoft.VisualStudio.Component.VC.Tools.ARM64` or
+   `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`).
+4. `build` writes `rltool-vsenv-build.cmd` and `exe` writes
+   `rltool-vsenv-exe-<name>.cmd` into the repository root, with CRLF line
+   ends, so a build and an executable build can never take each other's file:
    ```
    @echo off
    cd /d "<native>"
@@ -448,7 +452,7 @@ PowerShell scripts in phase P7a. What they do on Windows, all **verified**:
    and `if %ERRORLEVEL% NEQ 0 exit /b 93`. `exe` removes the old executable first
    and runs one line: `fai build -C "<root>" --no-daemon --bin <name> --out
    "<native>\<name>.exe"`; a name is letters, digits, `-` and `_`.
-5. The batch runs as `cmd.exe /d /c rltool-vsenv.cmd`, by bare name in the
+5. The batch runs as `cmd.exe /d /c <batch name>`, by bare name in the
    working directory (7.6), and is removed in every case. Exit code 0 is
    `built …`; any other is `command failed with exit code <n> (run in
    <native>):` followed by the batch's output. A batch that cannot be written
@@ -683,13 +687,12 @@ interface members are listed in the order of `compare` on the method name.
   - `Texture.isValid`: `id > 0 && width > 0 && height > 0 && format > 0 && mipmaps > 0`
     (note: raylib's `id` is `unsigned int`, so `id > 0` in C is `!= 0`)
   - `Image.isValid`: `data <> 0 && width > 0 && height > 0 && format > 0 && mipmaps > 0`
-    (raylib checks `data != NULL`; **audit defect**: `src/Image.fai` currently
-    checks `data > 0`, which rejects valid 64-bit pointers with bit 63 set;
-    fixed in P14)
+    (raylib checks `data != NULL`; a pointer of the upper half of the address
+    space has a negative `Int` here, so the check is `<> 0`)
   - `RenderTexture.isValid`: `id > 0 && isValid texture && isValid depth`
   - `Font.isValid`: `baseSize > 0 && glyphCount > 0 && recs <> 0 && glyphs <> 0`
-    (raylib's check leaves the texture out; **audit defect**: `src/Font.fai`
-    currently checks `recs > 0 && glyphs > 0`, fixed in P14)
+    (raylib's check leaves the texture out; the two pointers are `<> 0` for the
+    same reason)
 
   The zeroed record of each resource type is its `invalid` value, what raylib
   returns when a load fails; a wrapper never has to invent one.
@@ -1190,7 +1193,7 @@ owned struct is copied before the call (6.4).
 | a pointer to a mapped struct that is an array: `const`, or followed by an `int` named `count` or ending in `Count` | error: `the parameter <Function>.<name> cannot be mapped: an array of <Record>, which the FFI cannot carry`, unless the function has a `variant` directive: then the array is one record parameter per element (fixed-size variants, below) | |
 | an `int` right behind a variant's array, the count | not in the signature | not in the C signature; the call passes the size |
 | any other pointer to a mapped struct, beside another pointer or beside a result, without a `result … Record` directive | error: `the parameter <Function>.<name> cannot be mapped: <type>, a pointer that is not the one out parameter of a function with a void result` | |
-| a `const` pointer to anything else (`const void *`, `const unsigned char *`) | `Int`, the address | `Int`, `int64_t`, cast to the pointer type at the call |
+| a `const` pointer to anything else (`const void *`, `const unsigned char *`, `const int *`, `const float *`) | error: `the parameter <Function>.<name> cannot be mapped: <type>, a pointer the FFI cannot carry` | |
 | a pointer to an `int` type or to `bool` under a `result … Record` directive | not in the signature: a field of the record | not in the C signature; the export declares a zeroed local and passes its address |
 | a pointer to anything else that is not `const` (`float *`; an `int *` without the directive) | error: `the parameter <Function>.<name> cannot be mapped: <type>, an out parameter the FFI cannot carry` | |
 | dropped by a `drop` directive | not in the signature | not in the C signature; the call passes `NULL` and `0` |
@@ -1213,7 +1216,10 @@ all nineteen. Since the third step of P10 the two record results among them,
 `LoadImageAnim` and `CheckCollisionLines`, return a record, and since the
 seventh step the thirteen that take a pointer array of mapped structs are
 bound a size at a time (fixed-size variants); `loadFontEx` drops its
-codepoints. The dry run's scope holds three functions that stay refused:
+codepoints. Since P14 the planner refuses a `const` pointer to anything but
+a struct too: it used to cross as an `Int` address, which no Fai value can be.
+No bound function used it, and `UpdateTexture` stays in `README.md`'s not-bound
+table. The dry run's scope holds three functions that stay refused:
 `ImageKernelConvolution`, which takes a `float *`, and `DrawTextCodepoints`
 and `MeasureTextCodepoints`, which take a codepoint list.
 
@@ -1299,6 +1305,15 @@ FAI_RL_EXPORT void fai_rl_get_monitor_position(int64_t monitor) { fai_rl_last_Ve
 FAI_RL_EXPORT double fai_rl_last_vector2_x(void) { return (double)fai_rl_last_Vector2.x; }
 FAI_RL_EXPORT double fai_rl_last_vector2_y(void) { return (double)fai_rl_last_Vector2.y; }
 ```
+
+An image written through an out parameter stores its slot after the call, and
+unless the function makes the levels itself (`ImageMipmaps`), converts the
+format (`ImageFormat`), clears the background (`ImageClearBackground`) or
+draws (`ImageDraw*`), the export resets a count above one first:
+`if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }`. Such a function
+reallocates one level in place and leaves the count of the image it was given,
+which would make an image whose data holds one level claim more; the guard
+keeps `Image.isValid` honest.
 
 ```fai
 foreign "fai_rl_get_monitor_position" getMonitorPositionRaw : Int -> Unit / { Raylib.Graphics }
@@ -1504,10 +1519,11 @@ and one message per directive problem, all prefixed `overrides line <n>: `
    three examples together call every one of the 374 wrappers except the
    eleven functions `README.md` lists for the owner (**measured**,
    2026-12-12): most by `examples/Gallery.fai`, the rest by `proofs` and by
-   `hello-world`. The gallery printed `gallery: 227 passed, 0 failed` on JIT
+   `hello-world`. The gallery printed `gallery: 229 passed, 0 failed` on JIT
    and on the built executable (2026-12-12, Windows on ARM): the 79 checks of
    the P1 batches, the ten of P9, the 32 of P10's fourth step, the 75 of its
-   sixth and the 31 of its seventh. The P10 checks
+   sixth, the 31 of its seventh and two of P14 on the mipmap count of a
+   cropped image. The P10 checks
    settle what steps 2 and 3 of that phase added: a color read back from an
    image, a glyph record read from its slot, a flag set as a parameter and as
    an optional result, a record result with an out leaf (`loadImageAnim`) and
@@ -1587,10 +1603,13 @@ reference machine. Its Linux lane installs `libx11-dev` and
 convention of the owner's own `fai-projects` workflow. A Fai program cannot
 set an exit code, so the workflow reads `rltool`'s last line. The same
 commands, with `--locked`, were run by hand on a fresh clone (2.1); the
-workflow itself has not run on a hosted runner. **Audit defect (fixed in P14):**
-`fai.lock` currently contains `[[graphs]]` only for `aarch64-pc-windows-msvc`,
-so every `--locked` command in `.github/workflows/ci.yml` fails with
-`STALE_LOCK` on `ubuntu-latest`, `windows-latest` (`x86_64`) and `macos-latest`.
+workflow itself has not run on a hosted runner. `fai.lock` holds a `[[graphs]]` entry for every member and every target of
+`fai 0.1.0`, twelve in all. `fai resolve --target <triple>` adds the graphs of
+the root and of `tools/rltool` for that target and keeps the others, so one
+invocation per target builds the lock CI needs (**verified**, 2026-12-12:
+`fai resolve --locked --target <triple>` succeeds for each of the six). A lock
+written for one target alone made every `--locked` command fail with
+`STALE_LOCK` on a runner of another target; that was the P14 audit defect.
 
 Known limits to respect:
 
@@ -1662,14 +1681,18 @@ which phases took each task.
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. Done: six blocks, one per target of `fai 0.1.0`; six pins, each computed from the download and equal to the release's digest; `QuartzCore` on the macOS line, which raylib's own link line names; the run-time hint of `exe` per system; and a named case that ties the manifest to the tool. The packages were checked from the reference machine (digest, layout, header). | Written and reviewed; 826 tests. Each build is verified by the owner on that system, because none can run here. | T6, T7 |
 | P12 | **Release hygiene.** `changelog.md`, CI for steps 1 to 4 of section 10 and `README.md`, done; on the way, a rehearsal of a fresh clone found that `fai test` loads the shim and that `fetch` could not make `native/<target>` (both fixed and recorded in 6.7 and section 10). The license is the MIT License (`LICENSE`), for the owner to confirm before the first release. Left to the owner: the tag `v0.1.0`. | CI is green on a fresh checkout: the workflow's commands were run by hand on a fresh clone, with `--locked`; the workflow itself has not run on a hosted runner, and its native lanes start experimental. | T10 |
 | P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each (12.1). | T8, T9 |
-| P14 | **Audit fixes, safety hardening and CI fix.** Fix all verified defects from the 2026-12-12 review: (1) store non-void return values before `fai_rl_text_free(&t)` in `C.fai` so the 5 string-taking non-void exports stop leaking heap memory (`tnxg`); (2) fix `fai.lock` / `.github/workflows/ci.yml` so hosted runners do not fail `--locked` with `STALE_LOCK` (`6q4v`); (3) fix `Image.isValid` and `Font.isValid` pointer checks from `> 0` to `<> 0` with negative-address tests; (4) emit `(unsigned int)` for `unsigned int` parameters (`SetRandomSeed`); (5) clamp/mask `Color.make` channels to `0..255` and guard `NaN` in `channel` and large/non-finite inputs in `fmod`; (6) refuse unmapped `const T *` in `Plan.fai` instead of mapping to raw `Int`; (7) guard the `Image` mipmap invariant in the shim (reset `mipmaps = 1` where raylib reallocates 1 level, or guard before `ImageCopy`) and document `LoadImageAnim`, `GenTextureMipmaps` and `GetGlyphInfo` ownership; (8) fix `Build.fai` ARM64 `vswhere` component lookup (`VC.Tools.ARM64` / `vcvarsarm64.bat`), use a unique temp batch path instead of fixed `rltool-vsenv.cmd`, and pass `--no-daemon` in `Target.fai`; (9) sync `README.md` "Not bound" table and `SPEC.md` status. | Every defect has a regression test (`CTests`, `PlanTests`, `ColorSpec`, `RecordSpec`, `NativeTests`/`BuildTests`); `fai_check`, `fai_test`, `rltool gen --check`, `proofs` and `gallery` pass cleanly; CI lock mismatch is resolved. | Audit |
+| P14 | **Audit fixes, safety hardening and CI fix.** Fix all verified defects from the 2026-12-12 review: (1) store non-void return values before `fai_rl_text_free(&t)` in `C.fai` so the 5 string-taking non-void exports stop leaking heap memory (`tnxg`); (2) fix `fai.lock` / `.github/workflows/ci.yml` so hosted runners do not fail `--locked` with `STALE_LOCK` (`6q4v`); (3) fix `Image.isValid` and `Font.isValid` pointer checks from `> 0` to `<> 0` with negative-address tests; (4) emit `(unsigned int)` for `unsigned int` parameters (`SetRandomSeed`); (5) clamp/mask `Color.make` channels to `0..255` and guard `NaN` in `channel` and large/non-finite inputs in `fmod`; (6) refuse unmapped `const T *` in `Plan.fai` instead of mapping to raw `Int`; (7) guard the `Image` mipmap invariant in the shim (reset `mipmaps = 1` where raylib reallocates 1 level, or guard before `ImageCopy`) and document `LoadImageAnim`, `GenTextureMipmaps` and `GetGlyphInfo` ownership; (8) fix `Build.fai` ARM64 `vswhere` component lookup (`VC.Tools.ARM64` / `vcvarsarm64.bat`), use a unique temp batch path instead of fixed `rltool-vsenv.cmd`, and pass `--no-daemon` in `Target.fai`; (9) sync `README.md` "Not bound" table and `SPEC.md` status. | Every defect has a regression test (`CTests`, `PlanTests`, `ColorSpec`, `RecordSpec`, `NativeTests`/`BuildTests`); `fai_check`, `fai_test`, `rltool gen --check`, `proofs` and `gallery` pass cleanly; CI lock mismatch is resolved. All nine are done (2026-12-12): `fai check`, `fai test` (843 tests), `gen --check`, `proofs` (13) and `gallery` (229) pass; `fai.lock` holds all six targets and `resolve --locked` accepts each. | Audit |
 | P15 | **2D Game Audio.** Add `bool` struct-field support in `Records.fai`, add `WaveCopy` to `Tables.copies`, add `audio` area and hand-written records `Wave`, `AudioStream`, `Sound`, `Music` (with `isValid`/`invalid`), and bind the 55 non-callback, non-raw-buffer audio functions (device management, `Wave`/`Sound` loading/editing/playback, `Music` file streaming, `AudioStream` playback control). | `Records`/`Plan`/`C`/`Fai` unit tests cover `bool` fields and `WaveCopy`; `fai_check`, `fai_test`, `rltool gen --check` pass; unattended audio smoke checks run cleanly in `gallery` (graceful when no audio hardware is attached). | 2D Game |
 | P16 | **2D Shaders, missing 2D core and `Char` codepoint params.** Bind `GetCodepointCount` (`Text`), `IsFileDropped` (`Window`), `GetCameraMatrix2D` (`Drawing`); add `Matrix` and `Shader` records, `ShaderLocationIndex`, `ShaderUniformDataType` and `ShaderAttributeDataType` enums, and bind the 10 direct shader functions; add typed C shim helpers for `SetShaderValue` (`setShaderValueFloat`, `Vec2`, `Vec3`, `Vec4`, `Int`); add `param ... Char` override support in `Overrides.fai`/`Plan.fai` and apply it to `DrawTextCodepoint`, `GetGlyphIndex`, `GetGlyphInfo`, `GetGlyphAtlasRec` and `LoadFontFromImage`. | Unit tests for `param ... Char`, `Matrix`/`Shader` records and typed uniform helpers; `fai_check`, `fai_test`, `rltool gen --check` pass; `gallery` compiles and runs a simple 2D fragment shader with uniforms and checks `getCodepointCount` and `isFileDropped`. | 2D Game |
 | P17 | **Practical 2D shim helpers.** Add hand-written C shim + Fai wrappers (cleanly separated from generated regions so `rltool gen --check` stays green) for the remaining practical 2D gameplay needs: (1) UTF-8 `loadFontExUtf8`, `drawTextCodepointsUtf8`, `measureTextCodepointsUtf8` calling raylib's `LoadCodepoints` inside C; (2) `updateTextureFromImage` and `updateTextureRecFromImage` taking `Image` and checking `data != NULL` and format/bounds; (3) indexed `DroppedFiles` reader (`getDroppedFileCount`, `getDroppedFilePath`) returning `String`; (4) stateful C-side dynamic 2D point buffer (`pointsClear`, `pointsPush`, `drawLineStripBuffered`, `drawTriangleFanBuffered`, `drawTriangleStripBuffered`, `checkCollisionPointPolyBuffered`); (5) non-variadic `traceLog` (`LogType -> String -> Unit`) and optional fixed 3x3 `imageKernelConvolution3x3`. | `fai_check`, `fai_test`, `rltool gen --check`, `proofs` and `gallery` pass on both JIT and AOT; `gallery` tests UTF-8 glyph loading/measuring, `updateTextureFromImage`, dynamic point buffer with >8 points, and `traceLog`. | 2D Game |
 
 ### 12.0 Execution and review protocol (from P14 onward)
 
-- **Implementer subagents**: Use **`deepseek:deepseek-flash`** (verified in `alta model list`). Each brief names exact files, constraints, acceptance criteria and verification steps, with no open design questions. Only one writing subagent edits a given workspace at a time unless isolated in its own worktree.
+- **Implementer subagents**: Use **`deepseek:deepseek-flash`** with
+  `reasoning: "xhigh"` (verified in `alta model list`). Each brief names exact
+  files, constraints, acceptance criteria and verification steps, with no open
+  design questions. Only one writing subagent edits a given workspace at a time
+  unless isolated in its own worktree.
 - **Reviewer and gatekeeper**: The driving coordinator or **`antigravity-acp:gemini-4-hydrogen@high`** (verified in `alta model list`) reviews every diff for C ABI/memory safety, Fai idioms, generator drift and spec alignment before any commit.
 - **Required Fai inspection tools (`alta-fai` plugin)**: All implementers and reviewers **must** use the `alta-fai` MCP tools instead of shell `fai` commands or raw text grep whenever inspecting, checking, testing or building Fai code:
   - `fai_query` (`symbols`, `def`, `refs`, `type`, `docs`, `outline`, `api`, `dependents`, `callers`, `callees`, `search`, `caps`) for navigating symbols, signatures, callers and effects.
@@ -1780,38 +1803,39 @@ consumer asks for it.
   list patterns in one `match` break the installed compiler (7.6). The guard
   form is the workaround; the pattern form is the one to return to if a later
   `fai` lifts the limit.
-- **Audit findings tracked for P14 (2026-12-12)**:
+- **Audit findings of the 2026-12-12 review, fixed in P14** (each has a
+  regression test):
   - **Dead `fai_rl_text_free(&t)` in 5 non-void exports (`tnxg`)**: `C.fai`
-    emits `return ...;` before `fai_rl_text_free(&t);` in
+    emitted `return ...;` before `fai_rl_text_free(&t);` in
     `fai_rl_set_gamepad_mappings`, `fai_rl_export_image`,
     `fai_rl_export_image_as_code`, `fai_rl_measure_text` and
-    `fai_rl_export_font_as_code`, leaking heap memory for strings of 1024+ bytes.
-  - **Single-target `fai.lock` vs `--locked` in CI (`6q4v`)**: `fai.lock` only
-    holds `aarch64-pc-windows-msvc` graphs, causing `--locked` in
-    `.github/workflows/ci.yml` to fail on Linux, x64 Windows and macOS runners.
+    `fai_rl_export_font_as_code`, leaking heap memory for strings of 1024+
+    bytes. The export stores the result and returns it after the frees.
+  - **Single-target `fai.lock` vs `--locked` in CI (`6q4v`)**: the lock held
+    only `aarch64-pc-windows-msvc` graphs, so `--locked` failed on Linux, x64
+    Windows and macOS runners. It now holds all six targets (section 10).
   - **Pointer validity `> 0` vs `<> 0`**: `src/Image.fai` and `src/Font.fai`
-    check signed `> 0` instead of `<> 0`, rejecting valid 64-bit pointers with
-    bit 63 set.
+    checked signed `> 0` and rejected valid 64-bit pointers with bit 63 set;
+    both check `<> 0` now, with tests on -1 and -4096.
   - **`Image` mipmap heap over-read hazard**: many raylib `Image*` mutators
-    reallocate only level 0 without resetting `image->mipmaps = 1`; a later
-    `fai_rl_copy_image` (`ImageCopy`) then reads past the buffer. Also
-    `LoadImageAnim` stores all frames contiguously with `mipmaps = 1`, so any
-    copy-wrapped call discards frames `1..N-1`.
-  - **Ownership asymmetries**: `GenTextureMipmaps` mutates the GPU texture ID in
-    place without copying (unloading both old and new records double-deletes
-    the texture), and `GetGlyphInfo` returns an `Image` whose `data` pointer is
-    owned by `Font` (must never be passed to `unloadImage`).
-  - **Numeric and OOM edge cases**: `Color.make` lacks `0..255` clamping or
-    masking (`channel` passes `NaN` to `Float.toInt`; `fmod` overflows `Int` on
-    huge `hue`); `SetRandomSeed` casts through signed `(int)` instead of
-    `(unsigned int)`; `fai_rl_text_init` falls back silently to `""` on `malloc`
-    failure for strings >= 1024 bytes.
-  - **Generator and tooling hazards**: `Plan.fai` currently maps any unmapped
-    `const T *` to raw `Int` (unused today, must be refused); `Header.fai`
-    silently drops pointer typedef `ModelAnimPose` and strips `[N]` array
-    bounds from 14 fields across 6 OOS structs; `Build.fai` requests
-    `VC.Tools.x86.x64` even on ARM64 Windows and writes a fixed
-    `rltool-vsenv.cmd` in the root; `Target.fai` omits `--no-daemon`.
+    reallocate only level 0 without resetting `image->mipmaps = 1`, and a later
+    `fai_rl_copy_image` (`ImageCopy`) read past the buffer. The shim resets a
+    count above one after an out image is written, except in the functions
+    that make levels or draw (9.3); `README.md` documents that a copy of a
+    `LoadImageAnim` image keeps only the first frame.
+  - **Ownership asymmetries**: `GenTextureMipmaps` mutates the GPU texture in
+    place, and `GetGlyphInfo` returns an `Image` whose `data` is owned by its
+    `Font`; `README.md` now states both rules.
+  - **Numeric edge cases**: `Color.make` now clamps every channel to
+    `0..255`, `channel` maps a NaN to 0, `fmod` guards a huge hue, and
+    `SetRandomSeed` crosses as `(unsigned int)`.
+  - **Generator and tooling hazards**: `Plan.fai` refuses an unmapped
+    `const T *`; `Build.fai` asks for the target's C++ component and writes
+    distinct build and exe batches; `Target.fai` passes `--no-daemon`.
+- **Still open after P14**: `fai_rl_text_init` falls back silently to `""` on
+  `malloc` failure for strings of 1024 bytes or more; `Header.fai` silently
+  drops the pointer typedef `ModelAnimPose` and strips `[N]` array bounds from
+  14 fields across 6 out-of-scope structs.
 
 ## Appendix A. raylib 6.2 surface
 

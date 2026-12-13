@@ -375,10 +375,10 @@ let paramDecl result plan =
   | Plan.FlagsParam flags -> ["int64_t " ++ flags.cName]
   | Plan.FloatParam name -> ["double " ++ name]
   | Plan.IntParam name -> ["int64_t " ++ name]
+  | Plan.UIntParam name -> ["int64_t " ++ name]
   | Plan.OutLeafParam _ -> []
   | Plan.OutStructParam out ->
     if isRecordResult result then [] else List.map (leafParam out.cName) out.record.leaves
-  | Plan.PointerParam pointer -> ["int64_t " ++ pointer.cName]
   | Plan.StructParam struct -> List.map (leafParam struct.cName) struct.record.leaves
   | Plan.ArrayParam array ->
     List.concat (List.map (elementDecls array) (List.range 1 (array.count + 1)))
@@ -429,12 +429,17 @@ let hasWideParam params =
   | Plan.ArrayParam _ :: _ -> true
   | _ :: rest -> hasWideParam rest
 
-// The export's statements, in order: under a record result the out locals,
-// the text locals, the array locals, the call and its stores, the text frees;
-// otherwise the text locals, the out struct's builder, the array locals, the
-// call, the text frees.
+// The export's statements: the call's, then the return of a result stored
+// before the text frees.
 exportStatements : Plan.Binding -> List String
-let exportStatements binding =
+let exportStatements binding = List.append (bodyStatements binding) (storedReturn binding)
+
+// The statements around the call, in order: under a record result the out
+// locals, the text locals, the array locals, the call and its stores, the text
+// frees; otherwise the text locals, the out struct's builder, the array
+// locals, the call, the text frees.
+bodyStatements : Plan.Binding -> List String
+let bodyStatements binding =
   if isRecordResult binding.result then
     List.concat [
       outLocals binding.params,
@@ -451,6 +456,36 @@ let exportStatements binding =
       callLines binding,
       textFrees binding.params
     ]
+
+// The return of a scalar result stored before the text frees, `[]` otherwise.
+storedReturn : Plan.Binding -> List String
+let storedReturn binding = if storesResult binding then ["return result;"] else []
+
+// Whether the export stores its scalar result in `result` before the text
+// frees: a text parameter's buffer must be freed before the export returns,
+// and a `return` in front of the free would leave it allocated.
+storesResult : Plan.Binding -> Bool
+let storesResult binding = isScalarResult binding.result && hasTextParam binding.params
+
+// Whether any parameter is text.
+hasTextParam : List Plan.ParamPlan -> Bool
+let hasTextParam params =
+  match params with
+  | [] -> false
+  | Plan.TextParam _ :: _ -> true
+  | _ :: rest -> hasTextParam rest
+
+// Whether a result crosses as a scalar the export returns.
+isScalarResult : Plan.ResultPlan -> Bool
+let isScalarResult plan =
+  match plan with
+  | Plan.BoolResult -> true
+  | Plan.ColorResult -> true
+  | Plan.FloatResult -> true
+  | Plan.IntResult -> true
+  | Plan.OptionCharResult -> true
+  | Plan.OptionEnumResult _ -> true
+  | _ -> false
 
 // The local of every out parameter of a record result: a scalar zeroed, a struct set to zeros.
 outLocals : List Plan.ParamPlan -> List String
@@ -561,18 +596,20 @@ let callLines binding = resultLines binding.result binding (callText binding)
 callText : Plan.Binding -> String
 let callText binding = binding.function ++ "(" ++ String.join ", " (callArgs binding.params) ++ ")"
 
-// One result's statements over `binding`'s call.
+// One result's statements over `binding`'s call; a scalar is returned at
+// once, or stored for the return behind the text frees.
 resultLines : Plan.ResultPlan -> Plan.Binding -> String -> List String
 let resultLines plan binding call =
   match plan with
-  | Plan.BoolResult -> ["return " ++ call ++ " ? 1 : 0;"]
-  | Plan.ColorResult -> ["return fai_rl_packed(" ++ call ++ ");"]
-  | Plan.FloatResult -> ["return (double)" ++ call ++ ";"]
-  | Plan.IntResult -> ["return (int64_t)" ++ call ++ ";"]
-  | Plan.OptionCharResult -> ["return (int64_t)" ++ call ++ ";"]
-  | Plan.OptionEnumResult _ -> ["return (int64_t)" ++ call ++ ";"]
-  | Plan.OutStructResult record -> [
-    call ++ ";",
+  | Plan.BoolResult -> scalarLines binding "int64_t" (call ++ " ? 1 : 0")
+  | Plan.ColorResult -> scalarLines binding "int64_t" ("fai_rl_packed(" ++ call ++ ")")
+  | Plan.FloatResult -> scalarLines binding "double" ("(double)" ++ call)
+  | Plan.IntResult -> scalarLines binding "int64_t" ("(int64_t)" ++ call)
+  | Plan.OptionCharResult -> scalarLines binding "int64_t" ("(int64_t)" ++ call)
+  | Plan.OptionEnumResult _ -> scalarLines binding "int64_t" ("(int64_t)" ++ call)
+  | Plan.OutStructResult record -> List.append (List.append [
+    call ++ ";"
+  ] (mipmapGuard record binding)) [
     "fai_rl_last_" ++ record.name ++ " = " ++ outCName binding.params ++ ";"
   ]
   | Plan.RecordResult record ->
@@ -585,6 +622,34 @@ let resultLines plan binding call =
     "return result;"
   ]
   | Plan.UnitResult -> [call ++ ";"]
+
+// A scalar result's statements: the value returned, or stored in `result`
+// when the text frees stand between the call and the return.
+scalarLines : Plan.Binding -> String -> String -> List String
+let scalarLines binding cType value =
+  if storesResult binding then
+    [cType ++ " result = " ++ value ++ ";"]
+  else
+    ["return " ++ value ++ ";"]
+
+// The guard of an image's mipmap count, `[]` for any other result and for the
+// functions that make levels themselves: a function that reallocates one
+// level leaves raylib's copied count behind, and `Image.isValid` would accept
+// an image whose data holds fewer levels than it claims (SPEC.md 6.4).
+mipmapGuard : Records.Record -> Plan.Binding -> List String
+let mipmapGuard record binding =
+  if record.name = "Image" && resetsMipmaps binding.function then
+    [
+      "if (" ++ outCName binding.params ++ ".data && " ++ outCName binding.params ++ ".mipmaps > 1) { " ++ outCName binding.params ++ ".mipmaps = 1; }"
+    ]
+  else
+    []
+
+// Whether a function that writes an image needs the mipmap count reset: every
+// one that does not make the levels itself and is no draw.
+resetsMipmaps : String -> Bool
+let resetsMipmaps function =
+  not (function = "ImageMipmaps" || function = "ImageFormat" || function = "ImageClearBackground" || Text.startsWith "ImageDraw" function)
 
 // The statements of a record result's own C result: the call storing nothing,
 // an `int`, a `bool` or a struct in its slot.
@@ -645,9 +710,9 @@ let plainArg plan =
   | Plan.FlagsParam flags -> ["(" ++ flags.table.raylib ++ ")" ++ flags.cName]
   | Plan.FloatParam name -> ["(float)" ++ name]
   | Plan.IntParam name -> ["(int)" ++ name]
+  | Plan.UIntParam name -> ["(unsigned int)" ++ name]
   | Plan.OutLeafParam leaf -> ["&" ++ leaf.cName]
   | Plan.OutStructParam out -> ["&" ++ out.cName]
-  | Plan.PointerParam pointer -> ["(" ++ pointer.cType ++ ")(uintptr_t)" ++ pointer.cName]
   | Plan.StructParam struct -> [
     builderName struct.record ++ "(" ++ String.join ", " (List.map (leafArg struct.cName) struct.record.leaves) ++ ")"
   ]
@@ -799,6 +864,7 @@ example: export imageCrop = String.join "\n" [
   "  Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);",
   "  image = fai_rl_copy_image(image);",
   "  ImageCrop(&image, fai_rl_rectangle(crop_x, crop_y, crop_width, crop_height));",
+  "  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }",
   "  fai_rl_last_Image = image;",
   "}"
 ]
@@ -828,6 +894,26 @@ let drawText = {
   ],
   result = Plan.UnitResult
 }
+
+// The binding the hand-written shim shows for `MeasureText`: a text parameter
+// beside a non-void result, stored before the text is freed.
+measureText : Plan.Binding
+let measureText = {
+  area = "text",
+  comment = "",
+  function = "MeasureText",
+  params = [Plan.TextParam "text", Plan.IntParam "font_size"],
+  result = Plan.IntResult
+}
+example: export measureText = String.join "\n" [
+  "FAI_RL_EXPORT int64_t fai_rl_measure_text(const char *text, int64_t text_len, int64_t font_size) {",
+  "  fai_rl_text t;",
+  "  fai_rl_text_init(&t, text, text_len);",
+  "  int64_t result = (int64_t)MeasureText(t.text ? t.text : \"\", (int)font_size);",
+  "  fai_rl_text_free(&t);",
+  "  return result;",
+  "}"
+]
 
 // The binding the hand-written shim shows for `GetClipboardText`.
 getClipboardText : Plan.Binding

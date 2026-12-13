@@ -67,6 +67,27 @@ let case015 _ =
   let testActual = hue < 0.001 && hue > -0.001
   Expect.isTrue "toHsv of (0, 128, 255) gives raylib's hue" testActual
 
+let case016 _ =
+  let testActual = Color.rgba (Color.make 256 300 999 256) = 0xFFFFFFFF
+  Expect.isTrue "make clamps channels above 255" testActual
+
+let case017 _ =
+  let testActual =
+    Color.rgba (Color.make (-1) (-2) (-3) (-4)) = 0x00000000 && Color.rgba (Color.make (-1) 2 3 4) = 0x00020304
+  Expect.isTrue "make clamps channels below 0" testActual
+
+let case018 _ =
+  let huge = Color.rgba (Color.fromHsv 1.0e20 1.0 1.0)
+  let tiny = Color.rgba (Color.fromHsv (-1.0e20) 1.0 1.0)
+  let wide =
+    Color.rgba (Color.fromNormalized {
+      alpha = 1.0e300,
+      blue = -1.0e300,
+      green = 1.0e300,
+      red = 1.0e300
+    })
+  Expect.isTrue "a hue too large for a quotient turns on the first step, and an out-of-range fraction is clamped" (huge = 0xFFFFFFFF && tiny = 0xFFFFFFFF && wide = 0xFFFF00FF)
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "ColorSpec" [
   Test.test "make packs components as 0xRRGGBBAA" case001,
@@ -83,5 +104,8 @@ let tests = Test.describe "ColorSpec" [
   Test.test "lerp at the middle of black and white" case012,
   Test.test "normalize and fromNormalized return the color" case013,
   Test.test "fromHsv gives a primary" case014,
-  Test.test "toHsv gives raylib's hue" case015
+  Test.test "toHsv gives raylib's hue" case015,
+  Test.test "make clamps a channel above 255" case016,
+  Test.test "make clamps a channel below 0" case017,
+  Test.test "a huge hue and an out-of-range fraction are clamped" case018
 ]

@@ -563,9 +563,9 @@ let showParamPlan plan =
   | Plan.FlagsParam flags -> "flags " ++ flags.cName ++ " " ++ flags.table.faiModule
   | Plan.FloatParam name -> "float " ++ name
   | Plan.IntParam name -> "int " ++ name
+  | Plan.UIntParam name -> "uint " ++ name
   | Plan.OutLeafParam leaf -> "out leaf " ++ leaf.cName ++ " " ++ leaf.cType ++ " " ++ leaf.faiType
   | Plan.OutStructParam out -> "out " ++ out.cName ++ " " ++ showRecordFull out.record
-  | Plan.PointerParam pointer -> "pointer " ++ pointer.cName ++ " (" ++ pointer.cType ++ ")"
   | Plan.StructParam struct -> "struct " ++ struct.cName ++ " " ++ showRecordFull struct.record
   | Plan.ArrayParam array ->
     "array " ++ String.join " " (List.map (elementShown array) (List.range 1 (array.count + 1)))
@@ -663,6 +663,9 @@ let variantStrip header =
 // One `RLAPI` declaration snippet per shape.
 updateSnippet : String
 let updateSnippet = "RLAPI void UpdateTexture(Texture2D texture, const void *pixels);"
+
+setRandomSeedSnippet : String
+let setRandomSeedSnippet = "RLAPI void SetRandomSeed(unsigned int seed);"
 
 mode2dSnippet : String
 let mode2dSnippet = "RLAPI void BeginMode2D(Camera2D camera);"
@@ -796,7 +799,7 @@ let case004 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkSh
 // Every shape of parameter and result, one declaration each.
 checkShapes : Model.Header -> Test.Check
 let checkShapes header = Expect.all [
-  Expect.equal shownOne (Ok "UpdateTexture[textures] texture:Texture pixels:Int -> Unit") (oneLine header updateSnippet (entryFor "textures" "UpdateTexture") []),
+  Expect.equal shownOne (Ok "SetRandomSeed[timing] seed:Int -> Unit") (oneLine header setRandomSeedSnippet (entryFor "timing" "SetRandomSeed") []),
   Expect.equal shownOne (Ok "BeginMode2D[drawing] camera:Camera2D -> Unit") (oneLine header mode2dSnippet (entryFor "drawing" "BeginMode2D") []),
   Expect.equal shownOne (Ok "GenTextureMipmaps[textures] &texture:Texture -> Texture") (oneLine header mipmapsSnippet (entryFor "textures" "GenTextureMipmaps") []),
   Expect.equal shownOne (Ok "GetMonitorPosition[textures] monitor:Int -> Vector2") (oneLine header monitorSnippet (entryFor "textures" "GetMonitorPosition") []),
@@ -821,10 +824,9 @@ let case005 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkPa
 checkPayloads : Model.Header -> Test.Check
 let checkPayloads header = Expect.all [
   Expect.equal (showListFor asText) [
-    "struct texture Texture.Texture id width height mipmaps format",
-    "pointer pixels (const void *)"
-  ] (plannedParamsShown header updateSnippet (entryFor "textures" "UpdateTexture")),
-  Expect.equal asText "Unit" (plannedResult header updateSnippet (entryFor "textures" "UpdateTexture")),
+    "uint seed"
+  ] (plannedParamsShown header setRandomSeedSnippet (entryFor "timing" "SetRandomSeed")),
+  Expect.equal asText "Unit" (plannedResult header setRandomSeedSnippet (entryFor "timing" "SetRandomSeed")),
   Expect.equal (showListFor asText) [
     "struct camera Camera2d.Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float"
   ] (plannedParamsShown header mode2dSnippet (entryFor "drawing" "BeginMode2D")),
@@ -925,13 +927,13 @@ let case008 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkDr
 // Every problem of `drop` directives.
 checkDropMessages : Model.Header -> Test.Check
 let checkDropMessages header = Expect.all [
-  Expect.equal asText "failed [overrides line 1: LoadFontEx has no parameter nope]" (planTextWith header (listing "text" "LoadFontEx") [
+  Expect.equal asText "failed [the parameter LoadFontEx.codepoints cannot be mapped: const int *, a pointer the FFI cannot carry; overrides line 1: LoadFontEx has no parameter nope]" (planTextWith header (listing "text" "LoadFontEx") [
     dropFor "LoadFontEx" "nope" "codepointCount" 1
   ]),
   Expect.equal asText "failed [overrides line 1: the parameter key of IsKeyPressed is not a pointer]" (planTextWith header (listing "input" "IsKeyPressed") [
     dropFor "IsKeyPressed" "key" "count" 1
   ]),
-  Expect.equal asText "failed [overrides line 1: the parameter after codepoints in LoadFontEx is not wrongCount]" (planTextWith header (listing "text" "LoadFontEx") [
+  Expect.equal asText "failed [the parameter LoadFontEx.codepoints cannot be mapped: const int *, a pointer the FFI cannot carry; overrides line 1: the parameter after codepoints in LoadFontEx is not wrongCount]" (planTextWith header (listing "text" "LoadFontEx") [
     dropFor "LoadFontEx" "codepoints" "wrongCount" 1
   ]),
   Expect.equal asText "failed [overrides line 2: LoadFontEx has two drop directives for codepoints]" (planTextWith header (listing "text" "LoadFontEx") [
@@ -1002,7 +1004,7 @@ let case015 ctx =
 // A struct pointer beside another pointer is no out parameter and is refused.
 checkStructPointerBesidePointer : Model.Header -> Test.Check
 let checkStructPointerBesidePointer header =
-  Expect.equal asText "failed [the parameter ImageKernelConvolution.image cannot be mapped: Image *, a pointer that is not the one out parameter of a function with a void result]" (planText (extendedHeader header kernelConvolutionSnippet) (listing "textures" "ImageKernelConvolution"))
+  Expect.equal asText "failed [the parameter ImageKernelConvolution.image cannot be mapped: Image *, a pointer that is not the one out parameter of a function with a void result; the parameter ImageKernelConvolution.kernel cannot be mapped: const float *, a pointer the FFI cannot carry]" (planText (extendedHeader header kernelConvolutionSnippet) (listing "textures" "ImageKernelConvolution"))
 
 let case016 ctx =
   parsedHeader ctx |> Expect.ok (fun message -> message) checkStructPointerBesideResult
@@ -1014,10 +1016,12 @@ let checkStructPointerBesideResult header =
 
 let case017 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkConstLeafPointer
 
-// A const pointer to a leaf is an address the shim takes as an Int.
+// A const pointer to anything but a struct is a pointer the FFI cannot carry.
 checkConstLeafPointer : Model.Header -> Test.Check
-let checkConstLeafPointer header =
-  Expect.equal shownOne (Ok "MeasureTextCodepoints[text] font:Font codepoints:Int length:Int font_size:Float spacing:Float -> Vector2") (oneLine header measureCodepointsSnippet (entryFor "text" "MeasureTextCodepoints") [])
+let checkConstLeafPointer header = Expect.all [
+  Expect.equal asText "failed [the parameter MeasureTextCodepoints.codepoints cannot be mapped: const int *, a pointer the FFI cannot carry]" (planText (extendedHeader header measureCodepointsSnippet) (listing "text" "MeasureTextCodepoints")),
+  Expect.equal asText "failed [the parameter UpdateTexture.pixels cannot be mapped: const void *, a pointer the FFI cannot carry]" (planText (extendedHeader header updateSnippet) (listing "textures" "UpdateTexture"))
+]
 
 let case018 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkEveryProblemAtOnce
 
@@ -1217,7 +1221,7 @@ let tests = Test.describe "plan" [
   Test.test "a leaf pointer that is not const is an out parameter" case014,
   Test.test "a struct pointer beside another pointer is refused" case015,
   Test.test "a struct pointer beside a result is refused" case016,
-  Test.test "a const pointer to a leaf is an address" case017,
+  Test.test "a const pointer to a leaf is a pointer the FFI cannot carry" case017,
   Test.test "every problem of a declaration is reported at once" case018,
   Test.test "a text parameter is no other pointer" case019,
   Test.test "a Color result, a glyph record and a flag set plan their bindings" case020,

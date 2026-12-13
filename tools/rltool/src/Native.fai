@@ -6,22 +6,24 @@ import errorhandling.Results as Results
 // lines and batch text that build them, the names and checksums of the official
 // raylib package that `fetch` installs, and the messages the commands report.
 // Nothing here touches the world.
-/// How a target's shim is built: the system it names. `Msvc` carries the vcvars
-/// batch of Visual Studio that matches the target.
+/// What an MSVC build needs from Visual Studio: the C++ toolchain component a
+/// target requires, and the vcvars batch of the target's architecture.
+public type MsvcToolchain = { component : String, vcvars : String }
+
+/// How a target's shim is built: the system it names. `Msvc` carries what the
+/// build asks Visual Studio for.
 public type System =
   | Apple
   | Linux
-  | Msvc String
+  | Msvc MsvcToolchain
 
 /// Where a target's native files live, as native paths under the repository
-/// root: `batch` the batch file `build` and `exe` write into the root for a
-/// moment, `importLibrary` the `.lib` beside the DLL (MSVC only, `""`
+/// root: `importLibrary` the `.lib` beside the DLL (MSVC only, `""`
 /// otherwise), `library` the shim library, `native` the target's directory
 /// under `native`, `object` the compiled unit (MSVC only, `""` otherwise),
 /// `raylib` the fetched raylib package, `root` the repository root, `source`
 /// the generated C shim, `system` how the shim is built.
 public type Place = {
-  batch : String,
   importLibrary : String,
   library : String,
   native : String,
@@ -73,9 +75,9 @@ example: targetOf "{\"version\":\"0.1.0\"}" = Err "fai build-info has no target"
 public systemOf : String -> Result System String
 let systemOf target =
   if target = "aarch64-pc-windows-msvc" then
-    Ok (Msvc "vcvarsamd64_arm64.bat")
+    Ok (Msvc arm64Toolchain)
   else if target = "x86_64-pc-windows-msvc" then
-    Ok (Msvc "vcvars64.bat")
+    Ok (Msvc x64Toolchain)
   else if String.contains target "-apple-darwin" then
     Ok Apple
   else if String.contains target "-linux" then
@@ -83,9 +85,35 @@ let systemOf target =
   else
     Err ("target '" ++ target ++ "' needs a compiler environment this project does not set up yet (see SPEC.md)")
 
-/// The batch file `build` and `exe` write into the root and run for a moment.
-public batchName : String
-let batchName = "rltool-vsenv.cmd"
+// The Visual Studio toolchains of the two supported Windows targets: the
+// component the installation must hold, and the vcvars batch of its own
+// architecture.
+arm64Toolchain : MsvcToolchain
+let arm64Toolchain = {
+  component = "Microsoft.VisualStudio.Component.VC.Tools.ARM64",
+  vcvars = "vcvarsarm64.bat"
+}
+
+x64Toolchain : MsvcToolchain
+let x64Toolchain = {
+  component = "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+  vcvars = "vcvars64.bat"
+}
+
+/// The batch file `build` writes into the root and runs for a moment.
+public buildBatchName : String
+let buildBatchName = "rltool-vsenv-build.cmd"
+example: buildBatchName = "rltool-vsenv-build.cmd"
+
+/// The batch file `exe` writes into the root for executable `name` and runs
+/// for a moment.
+public exeBatchName : String -> String
+let exeBatchName name = "rltool-vsenv-exe-" ++ name ++ ".cmd"
+example: exeBatchName "proofs" = "rltool-vsenv-exe-proofs.cmd"
+
+/// The path of the batch file named `name` in `place`'s repository root.
+public batchPath : Place -> String -> String
+let batchPath place name = join [place.root, name]
 
 /// Where the `target`'s native files live under `root` (native text).
 public place : String -> String -> Result Place String
@@ -96,7 +124,6 @@ placeOf : String -> String -> System -> Place
 let placeOf root target system =
   let native = join [root, "native", target]
   {
-    batch = join [root, batchName],
     importLibrary = importLibraryOf system native,
     library = libraryOf system native,
     native = native,

@@ -9,7 +9,8 @@ import errorhandling.Results as Results
 public of : Host.Host 'e -> Result String (List String) / 'e
 let of host =
   host.run (Host.request "fai" [
-    "build-info"
+    "build-info",
+    "--no-daemon"
   ]) |> Results.mapError buildInfoProblem |> Results.bind infoTarget
 
 // The target of a finished `fai build-info`.

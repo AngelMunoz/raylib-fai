@@ -42,7 +42,7 @@ fai run -C . -p rltool --no-daemon -- fetch       # official prebuilt raylib int
 fai run -C . -p rltool --no-daemon -- build       # native/<target>/raylib_fai_shim.{dll,lib}
 fai run -C . --no-daemon                          # JIT: loads the shim DLL, opens the example window
 fai run -C . --no-daemon --bin proofs             # 13 checks of every crossing shape; ends with `proofs: 13 passed, 0 failed`
-fai run -C . --no-daemon --bin gallery            # calls the bound functions and checks what is deterministic; ends with `gallery: 227 passed, 0 failed`
+fai run -C . --no-daemon --bin gallery            # calls the bound functions and checks what is deterministic; ends with `gallery: 229 passed, 0 failed`
 fai run -C . -p rltool --no-daemon -- exe proofs  # AOT: fai build inside the Visual Studio environment, exe beside the DLL
 native\aarch64-pc-windows-msvc\proofs.exe          # the same 13 checks from the built executable
 ```
@@ -88,6 +88,7 @@ cannot carry (SPEC.md, section 8.3). They have no binding:
 | Need | Functions |
 |---|---|
 | A byte buffer | `LoadImageFromMemory`, `LoadImageAnimFromMemory`, `ExportImageToMemory`, `GetPixelColor`, `SetPixelColor`, `LoadImageColors`, `LoadImagePalette`, `ImageKernelConvolution` |
+| A pixel or glyph buffer | `UpdateTexture`, `UpdateTextureRec`, `UnloadImageColors`, `UnloadImagePalette`, `UnloadFontData` |
 | A codepoint list | `DrawTextCodepoints`, `MeasureTextCodepoints`, `LoadFontFromMemory`, `LoadFontData`, `GenImageFontAtlas` |
 | A raw pointer | `GetWindowHandle` |
 
@@ -117,6 +118,21 @@ let pixel = r.raylib.getImageColor marked 32 32
 made, and `Color.rgba pixel` is `0xE62937FF`. The copy costs one pass over the
 pixel data per call, so these are functions for preparing an image, not for
 redrawing one every frame.
+
+### Ownership
+
+Three results hold data the binding does not own:
+
+- `loadImageAnim` gives the first frame of an animation: the image's `data`
+  holds every frame, while its width and height are one frame's. A function
+  that rewrites an image copies it, and that copy keeps only the first frame;
+  keep the image `loadImageAnim` returned until the animation is done.
+- `genTextureMipmaps` changes the GPU texture in place and returns the same
+  texture with the levels it made; do not call it twice on one texture, and
+  unload the texture once.
+- `getGlyphInfo` returns a glyph whose `image.data` points into the font's own
+  glyph image, which the font owns: unload the font, never the glyph, and do
+  not use the glyph after the font is unloaded.
 
 ### Point arrays
 

@@ -42,11 +42,11 @@ let otherHeaderText = "#define RAYLIB_VERSION  \"6.2\"\n#define EXTRA 1\n"
 
 // The scripted run that answers the Windows target.
 info : Host.Request * Host.Run
-let info = (Host.request "fai" ["build-info"], ran infoLine 0)
+let info = (Host.request "fai" ["build-info", "--no-daemon"], ran infoLine 0)
 
 // The scripted run that answers the Linux target.
 linuxInfo : Host.Request * Host.Run
-let linuxInfo = (Host.request "fai" ["build-info"], ran linuxInfoLine 0)
+let linuxInfo = (Host.request "fai" ["build-info", "--no-daemon"], ran linuxInfoLine 0)
 
 // The directory of the Windows target under the root `root`.
 nativeDir : String
@@ -311,7 +311,7 @@ let case011 _ =
   Expect.equal showOutcome (Err [
     "no prebuilt raylib package is mapped for target 'wasm32-unknown-unknown'; add one to rltool"
   ]) (Fetch.fetch (FakeHost.fake [] |> FakeHost.withDirectory "root" |> FakeHost.withRuns [
-    (Host.request "fai" ["build-info"], ran wasmInfoLine 0)
+    (Host.request "fai" ["build-info", "--no-daemon"], ran wasmInfoLine 0)
   ]) (Some "6.2"))
 
 // `fetch` whose curl exits 22 reports the code, the staging directory and the output.

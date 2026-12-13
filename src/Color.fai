@@ -6,10 +6,19 @@ module Color
 public opaque type Color =
   | Color Int
 
-/// A color from its red, green, blue and alpha components, each in `0..255`.
+// A channel kept inside `0..255`: raylib's channels are bytes, and a value
+// outside the range would carry into its neighbor in the packed value.
+clampByte : Int -> Int
+let clampByte n = if n < 0 then 0 else if n > 255 then 255 else n
+
+/// A color from its red, green, blue and alpha components, each clamped to
+/// `0..255`.
 public make : Int -> Int -> Int -> Int -> Color
-let make r g b a = Color (((r * 256 + g) * 256 + b) * 256 + a)
+let make r g b a =
+  Color (((clampByte r * 256 + clampByte g) * 256 + clampByte b) * 256 + clampByte a)
 example: make 1 2 3 4 = Color 0x01020304
+example: make 256 300 999 256 = white
+example: make (-1) (-2) (-3) (-4) = blank
 
 // The 26 named colors of raylib, written by `rltool gen`.
 // <generated: named colors>
@@ -181,10 +190,10 @@ within : Float -> Float -> Float -> Float
 let within low high x = if x < low then low else if x > high then high else x
 
 // A channel from a float: the whole number below, as raylib's cast to
-// `unsigned char` does for a value inside `0..256`. Outside it the cast is
-// undefined in C; a channel is kept inside `0..255` here.
+// `unsigned char` does for a value inside `0..256`. Outside it, and for a NaN
+// whose cast is undefined in C, a channel is kept inside `0..255` here.
 channel : Float -> Int
-let channel x = if x <= 0.0 then 0 else if x >= 255.0 then 255 else Float.toInt x
+let channel x = if not (x >= 0.0) then 0 else if x >= 255.0 then 255 else Float.toInt x
 
 // A channel as a fraction of `255`.
 share : Int -> Float
@@ -316,9 +325,15 @@ forall c: ((toHsv c).saturation = 0.0) = (redOf c = greenOf c && greenOf c = blu
 forall c: (toHsv c).hue >= 0.0 && (toHsv c).hue < 360.0
 forall c: toHsv (fade c 0.3) = toHsv c
 
-// The remainder of `x / by` with the sign of `x`, which is C's `fmod`.
+// The remainder of `x / by` with the sign of `x`, which is C's `fmod`. A hue
+// so large that its quotient has no whole number, or no finite value at all,
+// has no remainder worth computing: `0.0`, the turn it lands on.
 fmod : Float -> Float -> Float
-let fmod x by = x - Int.toFloat (Float.toInt (x / by)) * by
+let fmod x by =
+  if not (x >= -1000000000.0 && x <= 1000000000.0) then
+    0.0
+  else
+    x - Int.toFloat (Float.toInt (x / by)) * by
 
 // One channel of raylib's `ColorFromHSV`.
 hsvChannel : Float -> Float -> Float -> Float -> Int

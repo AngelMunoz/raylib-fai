@@ -213,6 +213,36 @@ let case010 _ =
     Expect.isTrue "GlyphInfo { image = { height = 13, ... }, ... }.image.height = 13" (glyph.image.height = 13)
   ]
 
+let case011 _ =
+  let image = { data = 1, format = 7, height = 4, mipmaps = 1, width = 3 }
+  let font = {
+    baseSize = 10,
+    glyphCount = 95,
+    glyphPadding = 1,
+    glyphs = 1,
+    recs = 1,
+    texture = { format = 7, height = 64, id = 2, mipmaps = 1, width = 512 }
+  }
+  Expect.all [
+    Expect.isTrue "Image.isValid with data = -1 is true, a 64-bit address with bit 63 set" (Image.isValid { image with
+      data = -1
+    }),
+    Expect.isTrue "Image.isValid with data = -4096 is true" (Image.isValid { image with
+      data = -4096
+    }),
+    Expect.isTrue "Image.isValid with data = 0 is false" (not (Image.isValid { image with
+      data = 0
+    })),
+    Expect.isTrue "Font.isValid with recs = -1 is true" (Font.isValid { font with recs = -1 }),
+    Expect.isTrue "Font.isValid with glyphs = -4096 is true" (Font.isValid { font with
+      glyphs = -4096
+    }),
+    Expect.isTrue "Font.isValid with recs = 0 is false" (not (Font.isValid { font with recs = 0 })),
+    Expect.isTrue "Font.isValid with glyphs = 0 is false" (not (Font.isValid { font with
+      glyphs = 0
+    }))
+  ]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "RecordSpec" [
   Test.test "Vector2 and Rectangle literals build and their fields read back" case001,
@@ -224,5 +254,6 @@ let tests = Test.describe "RecordSpec" [
   Test.test "each validity check fails on each of its fields" case007,
   Test.test "invalid is the zeroed record of each type" case008,
   Test.test "a negative field fails too" case009,
-  Test.test "GlyphInfo nests its image and reads its fields" case010
+  Test.test "GlyphInfo nests its image and reads its fields" case010,
+  Test.test "a pointer address with bit 63 set is valid" case011
 ]

@@ -396,7 +396,7 @@ FAI_RL_EXPORT void fai_rl_poll_input_events(void) { PollInputEvents(); }
 
 FAI_RL_EXPORT void fai_rl_wait_time(double seconds) { WaitTime((float)seconds); }
 
-FAI_RL_EXPORT void fai_rl_set_random_seed(int64_t seed) { SetRandomSeed((int)seed); }
+FAI_RL_EXPORT void fai_rl_set_random_seed(int64_t seed) { SetRandomSeed((unsigned int)seed); }
 
 FAI_RL_EXPORT int64_t fai_rl_get_random_value(int64_t min, int64_t max) { return (int64_t)GetRandomValue((int)min, (int)max); }
 
@@ -453,8 +453,9 @@ FAI_RL_EXPORT double fai_rl_get_gamepad_axis_movement(int64_t gamepad, int64_t a
 FAI_RL_EXPORT int64_t fai_rl_set_gamepad_mappings(const char *mappings, int64_t mappings_len) {
   fai_rl_text t;
   fai_rl_text_init(&t, mappings, mappings_len);
-  return (int64_t)SetGamepadMappings(t.text ? t.text : "");
+  int64_t result = (int64_t)SetGamepadMappings(t.text ? t.text : "");
   fai_rl_text_free(&t);
+  return result;
 }
 
 FAI_RL_EXPORT void fai_rl_set_gamepad_vibration(int64_t gamepad, double left_motor, double right_motor, double duration) {
@@ -1069,15 +1070,17 @@ FAI_RL_EXPORT void fai_rl_load_image_from_screen(void) { fai_rl_last_Image = Loa
 FAI_RL_EXPORT int64_t fai_rl_export_image(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, const char *file_name, int64_t file_name_len) {
   fai_rl_text t;
   fai_rl_text_init(&t, file_name, file_name_len);
-  return ExportImage(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), t.text ? t.text : "") ? 1 : 0;
+  int64_t result = ExportImage(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), t.text ? t.text : "") ? 1 : 0;
   fai_rl_text_free(&t);
+  return result;
 }
 
 FAI_RL_EXPORT int64_t fai_rl_export_image_as_code(int64_t image_data, int64_t image_width, int64_t image_height, int64_t image_mipmaps, int64_t image_format, const char *file_name, int64_t file_name_len) {
   fai_rl_text t;
   fai_rl_text_init(&t, file_name, file_name_len);
-  return ExportImageAsCode(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), t.text ? t.text : "") ? 1 : 0;
+  int64_t result = ExportImageAsCode(fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format), t.text ? t.text : "") ? 1 : 0;
   fai_rl_text_free(&t);
+  return result;
 }
 
 FAI_RL_EXPORT void fai_rl_get_clipboard_image(void) { fai_rl_last_Image = GetClipboardImage(); }
@@ -1170,6 +1173,7 @@ FAI_RL_EXPORT void fai_rl_image_to_pot(int64_t image_data, int64_t image_width, 
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageToPOT(&image, fai_rl_color(fill));
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1177,6 +1181,7 @@ FAI_RL_EXPORT void fai_rl_image_crop(int64_t image_data, int64_t image_width, in
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageCrop(&image, fai_rl_rectangle(crop_x, crop_y, crop_width, crop_height));
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1184,6 +1189,7 @@ FAI_RL_EXPORT void fai_rl_image_alpha_crop(int64_t image_data, int64_t image_wid
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageAlphaCrop(&image, (float)threshold);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1191,6 +1197,7 @@ FAI_RL_EXPORT void fai_rl_image_alpha_clear(int64_t image_data, int64_t image_wi
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageAlphaClear(&image, fai_rl_color(color), (float)threshold);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1198,6 +1205,7 @@ FAI_RL_EXPORT void fai_rl_image_alpha_mask(int64_t image_data, int64_t image_wid
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageAlphaMask(&image, fai_rl_image(alpha_mask_data, alpha_mask_width, alpha_mask_height, alpha_mask_mipmaps, alpha_mask_format));
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1205,6 +1213,7 @@ FAI_RL_EXPORT void fai_rl_image_alpha_premultiply(int64_t image_data, int64_t im
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageAlphaPremultiply(&image);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1212,6 +1221,7 @@ FAI_RL_EXPORT void fai_rl_image_blur_gaussian(int64_t image_data, int64_t image_
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageBlurGaussian(&image, (int)blur_size);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1219,6 +1229,7 @@ FAI_RL_EXPORT void fai_rl_image_resize(int64_t image_data, int64_t image_width, 
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageResize(&image, (int)new_width, (int)new_height);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1226,6 +1237,7 @@ FAI_RL_EXPORT void fai_rl_image_resize_nn(int64_t image_data, int64_t image_widt
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageResizeNN(&image, (int)new_width, (int)new_height);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1233,6 +1245,7 @@ FAI_RL_EXPORT void fai_rl_image_resize_canvas(int64_t image_data, int64_t image_
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageResizeCanvas(&image, (int)new_width, (int)new_height, (int)offset_x, (int)offset_y, fai_rl_color(fill));
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1247,6 +1260,7 @@ FAI_RL_EXPORT void fai_rl_image_dither(int64_t image_data, int64_t image_width, 
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageDither(&image, (int)r_bpp, (int)g_bpp, (int)b_bpp, (int)a_bpp);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1254,6 +1268,7 @@ FAI_RL_EXPORT void fai_rl_image_flip_vertical(int64_t image_data, int64_t image_
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageFlipVertical(&image);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1261,6 +1276,7 @@ FAI_RL_EXPORT void fai_rl_image_flip_horizontal(int64_t image_data, int64_t imag
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageFlipHorizontal(&image);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1268,6 +1284,7 @@ FAI_RL_EXPORT void fai_rl_image_rotate(int64_t image_data, int64_t image_width, 
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageRotate(&image, (int)degrees);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1275,6 +1292,7 @@ FAI_RL_EXPORT void fai_rl_image_rotate_cw(int64_t image_data, int64_t image_widt
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageRotateCW(&image);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1282,6 +1300,7 @@ FAI_RL_EXPORT void fai_rl_image_rotate_ccw(int64_t image_data, int64_t image_wid
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageRotateCCW(&image);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1289,6 +1308,7 @@ FAI_RL_EXPORT void fai_rl_image_color_tint(int64_t image_data, int64_t image_wid
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageColorTint(&image, fai_rl_color(color));
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1296,6 +1316,7 @@ FAI_RL_EXPORT void fai_rl_image_color_invert(int64_t image_data, int64_t image_w
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageColorInvert(&image);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1303,6 +1324,7 @@ FAI_RL_EXPORT void fai_rl_image_color_grayscale(int64_t image_data, int64_t imag
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageColorGrayscale(&image);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1310,6 +1332,7 @@ FAI_RL_EXPORT void fai_rl_image_color_contrast(int64_t image_data, int64_t image
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageColorContrast(&image, (int)contrast);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1317,6 +1340,7 @@ FAI_RL_EXPORT void fai_rl_image_color_brightness(int64_t image_data, int64_t ima
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageColorBrightness(&image, (int)brightness);
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1324,6 +1348,7 @@ FAI_RL_EXPORT void fai_rl_image_color_replace(int64_t image_data, int64_t image_
   Image image = fai_rl_image(image_data, image_width, image_height, image_mipmaps, image_format);
   image = fai_rl_copy_image(image);
   ImageColorReplace(&image, fai_rl_color(color), fai_rl_color(replace));
+  if (image.data && image.mipmaps > 1) { image.mipmaps = 1; }
   fai_rl_last_Image = image;
 }
 
@@ -1807,8 +1832,9 @@ FAI_RL_EXPORT void fai_rl_set_text_line_spacing(int64_t spacing) { SetTextLineSp
 FAI_RL_EXPORT int64_t fai_rl_measure_text(const char *text, int64_t text_len, int64_t font_size) {
   fai_rl_text t;
   fai_rl_text_init(&t, text, text_len);
-  return (int64_t)MeasureText(t.text ? t.text : "", (int)font_size);
+  int64_t result = (int64_t)MeasureText(t.text ? t.text : "", (int)font_size);
   fai_rl_text_free(&t);
+  return result;
 }
 
 FAI_RL_EXPORT void fai_rl_measure_text_ex(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, const char *text, int64_t text_len, double font_size, double spacing) {
@@ -1829,8 +1855,9 @@ FAI_RL_EXPORT void fai_rl_get_glyph_atlas_rec(int64_t font_baseSize, int64_t fon
 FAI_RL_EXPORT int64_t fai_rl_export_font_as_code(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, const char *file_name, int64_t file_name_len) {
   fai_rl_text t;
   fai_rl_text_init(&t, file_name, file_name_len);
-  return ExportFontAsCode(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), t.text ? t.text : "") ? 1 : 0;
+  int64_t result = ExportFontAsCode(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), t.text ? t.text : "") ? 1 : 0;
   fai_rl_text_free(&t);
+  return result;
 }
 
 FAI_RL_EXPORT void fai_rl_get_glyph_info(int64_t font_baseSize, int64_t font_glyphCount, int64_t font_glyphPadding, int64_t font_texture_id, int64_t font_texture_width, int64_t font_texture_height, int64_t font_texture_mipmaps, int64_t font_texture_format, int64_t font_recs, int64_t font_glyphs, int64_t codepoint) {

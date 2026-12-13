@@ -41,8 +41,9 @@ let valid = {
 
 /// Whether raylib considers `font` loaded: the four conditions of `IsFontValid`.
 public isValid : Font -> Bool
-let isValid font = font.baseSize > 0 && font.glyphCount > 0 && font.recs > 0 && font.glyphs > 0
+let isValid font = font.baseSize > 0 && font.glyphCount > 0 && font.recs <> 0 && font.glyphs <> 0
 example: isValid valid = true
+example: isValid { valid with glyphs = -4096, recs = -1 } = true
 forall f: isValid { f with baseSize = 0 } = false
 forall f: isValid { f with glyphCount = 0 } = false
 forall f: isValid { f with recs = 0 } = false
