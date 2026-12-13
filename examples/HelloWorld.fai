@@ -1,18 +1,18 @@
 module HelloWorld
 
-// The smallest raylib program: a window that draws text and a rectangle for two
-// seconds, then closes itself (Escape closes it earlier). It is the smoke test
-// for the whole stack: native artifacts, shim, foreigns and capability.
+// The smallest raylib program: a window that draws text and a rectangle
+// until you close it (Escape or the window's close button). It is the
+// first thing to run after building the native side: if this window
+// opens, the artifacts, the shim, the foreigns and the capability all
+// work together.
 public type AppRuntime = { console : Console, raylib : Raylib.Graphics }
 
 let runtime = { console = stdConsole, raylib = Raylib.native }
 
-let frameLimit = 120
-
 // Method dispatch is type-directed, so `go` names the runtime record it takes.
 go : AppRuntime -> Int -> Unit / { Console, Raylib.Graphics }
 let go r frames =
-  if r.raylib.windowShouldClose () || frames >= frameLimit then
+  if r.raylib.windowShouldClose () then
     let _ = r.console.writeLine ("drew " ++ Int.toString frames ++ " frames")
     r.raylib.closeWindow ()
   else
@@ -20,6 +20,7 @@ let go r frames =
     let _ = r.raylib.clearBackground Color.raywhite
     let _ = r.raylib.drawRectangle 12 48 320 16 Color.maroon
     let _ = r.raylib.drawText ("Hello, Fai! Frame " ++ Int.toString frames) 12 12 20 Color.black
+    let _ = r.raylib.drawText "Close the window or press Escape to exit" 12 80 16 Color.darkgray
     let _ = r.raylib.endDrawing ()
     go r (frames + 1)
 

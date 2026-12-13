@@ -1,71 +1,39 @@
 module Gallery
 
-// Calls every bound function that an unattended run can call (SPEC.md, section
-// 10) and checks what is deterministic in each result; README.md lists the
-// functions that need their owner. The last console line counts the checks.
+// A showcase of the binding, scene by scene. It is a tutorial you run,
+// not a test: each scene draws one area of raylib with the calls that
+// make it, named on screen, and it stays open until you close it.
+// Keys 1 to 6 (or Left and Right) switch scenes. What each scene uses:
+//
+//   1 Shapes    rectangles, circles, lines, polygons, splines
+//   2 Text      the default font, a UTF-8 font, measuring text
+//   3 Images    images made and drawn into, textures from images
+//   4 Input     mouse and keys live, the dynamic point buffer
+//   5 Camera    Camera2D and a fragment shader with typed uniforms
+//   6 Audio     a sound on Space, when a device opened
+//
+// Verification lives elsewhere: `fai test` for the suites and
+// `examples/Probe.fai` for the crossing checks.
 public type AppRuntime = { console : Console, fs : FileSystem, raylib : Raylib.Graphics }
 
 let runtime = { console = stdConsole, fs = stdFs, raylib = Raylib.native }
 
-// The window the gallery opens, and how many frames it draws.
-let windowWidth = 640
+let windowWidth = 960
 
-let windowHeight = 400
+let windowHeight = 540
 
-let frameLimit = 60
-
-// The font the text checks load, from the repository root.
+// The font the text scene loads, from the repository root.
 let fontFile = "examples/resources/anonymous_pro_bold.ttf"
 
-// The two-frame animated GIF the image checks load, from the repository root:
-// two 1x1 frames, a red one then a blue one.
-let animFile = "examples/resources/two_frames.gif"
-
-// The tiny 16-bit mono 44100 Hz WAV the audio checks load, from the repository
-// root: 40 frames of a 440 Hz tone.
+// The tiny WAV the audio scene loads, from the repository root.
 let beepFile = "examples/resources/beep.wav"
 
-// The two shader files the shader checks write, use and remove.
-let shaderVertexFile = "gallery-shader.vs"
-
-let shaderFragmentFile = "gallery-shader.fs"
-
-// The minimal GLSL 330 vertex shader raylib's batch expects: the default
-// attributes and `mvp`.
-let shaderVertexSource = String.join "\n" [
-  "#version 330",
-  "",
-  "in vec3 vertexPosition;",
-  "in vec2 vertexTexCoord;",
-  "in vec4 vertexColor;",
-  "",
-  "uniform mat4 mvp;",
-  "",
-  "out vec2 fragTexCoord;",
-  "out vec4 fragColor;",
-  "",
-  "void main()",
-  "{",
-  "    fragTexCoord = vertexTexCoord;",
-  "    fragColor = vertexColor;",
-  "    gl_Position = mvp*vec4(vertexPosition, 1.0);",
-  "}",
-  ""
-]
-
-// A GLSL 330 fragment shader with one uniform of each type the binding sets:
-// the pixel the gallery reads proves the vec4, vec3, vec2, float and int
-// uniforms ran, and the matrix and texture are part of the expression.
-let shaderFragmentSource = String.join "\n" [
+// A fragment shader that replaces what it covers with `u_color`: the
+// typed vec4 setter in scene 5 chooses the colour.
+let fragmentSource = String.join "\n" [
   "#version 330",
   "",
   "uniform vec4 u_color;",
-  "uniform vec2 u_offset;",
-  "uniform vec3 u_add;",
-  "uniform float u_scale;",
-  "uniform int u_mode;",
-  "uniform mat4 u_matrix;",
-  "uniform sampler2D u_texture;",
   "",
   "in vec2 fragTexCoord;",
   "in vec4 fragColor;",
@@ -74,2123 +42,293 @@ let shaderFragmentSource = String.join "\n" [
   "",
   "void main()",
   "{",
-  "    vec3 sampled = texture(u_texture, vec2(0.5, 0.5)).rgb;",
-  "    vec3 base = u_color.rgb + vec3(u_offset, 0.0) + u_add*u_scale + sampled*(u_scale - 1.0);",
-  "    if (u_mode != 1) base = vec3(1.0, 0.0, 0.0);",
-  "    vec4 transformed = u_matrix*vec4(base, 1.0);",
-  "    finalColor = vec4(transformed.rgb, 1.0);",
+  "    finalColor = u_color;",
   "}",
   ""
 ]
 
-// One named check.
-type Check = { label : String, ok : Bool }
-
-// One named check's value.
-passed : String -> Bool -> Check
-let passed label ok = { label = label, ok = ok }
-
-// The camera the drawing checks use: the identity.
-camera : Camera2d.Camera2d
-let camera = {
-  offset = { x = 0.0, y = 0.0 },
-  rotation = 0.0,
-  target = { x = 0.0, y = 0.0 },
-  zoom = 1.0
+// What the scenes share, loaded once: the UTF-8 font, a texture made
+// from a drawn image, the shader and its colour location, and the sound
+// (valid only when `audioReady`).
+type Show = {
+  audioReady : Bool,
+  colorLocation : Int,
+  font : Font.Font,
+  shader : Shader.Shader,
+  sound : Sound.Sound,
+  texture : Texture.Texture
 }
 
-// The window calls before the first frame, and their checks.
-windowScene : AppRuntime -> List Check / { Raylib.Graphics }
-let windowScene r =
-  let ready = r.raylib.isWindowReady ()
-  let fullscreen = r.raylib.isWindowFullscreen ()
-  let hidden = r.raylib.isWindowHidden ()
-  let focused = r.raylib.isWindowFocused ()
-  let resized = r.raylib.isWindowResized ()
-  let minimized = r.raylib.isWindowMinimized ()
-  let always = r.raylib.isWindowState Config.windowAlwaysRun
-  let _ = r.raylib.clearWindowState Config.windowAlwaysRun
-  let unconfigured = r.raylib.isWindowState Config.windowAlwaysRun
-  let _ = r.raylib.setWindowState Config.windowResizable
-  let set = r.raylib.isWindowState Config.windowResizable
-  let _ = r.raylib.clearWindowState Config.windowResizable
-  let cleared = r.raylib.isWindowState Config.windowResizable
-  let icon = r.raylib.genImageColor 16 16 Color.blue
-  let big = r.raylib.genImageColor 32 32 Color.green
-  let _ = r.raylib.setWindowIcon icon
-  let _ = r.raylib.setWindowIcons2 icon big
-  let _ = r.raylib.setWindowIcons3 icon big icon
-  let _ = r.raylib.setWindowIcons4 icon big icon big
-  let _ = r.raylib.unloadImage icon
-  let _ = r.raylib.unloadImage big
-  let _ = r.raylib.setWindowTitle "raylib-fai gallery, retitled"
-  let _ = r.raylib.setWindowPosition 40 30
-  let placed = r.raylib.getWindowPosition ()
-  let _ = r.raylib.setWindowMinSize 200 150
-  let _ = r.raylib.setWindowMaxSize 800 600
-  let _ = r.raylib.setWindowSize 400 300
-  let renderWidth = r.raylib.getRenderWidth ()
-  let renderHeight = r.raylib.getRenderHeight ()
-  let scale = r.raylib.getWindowScaleDpi ()
-  let _ = r.raylib.setWindowOpacity 0.9
-  let _ = r.raylib.setWindowOpacity 1.0
-  let _ = r.raylib.setWindowMaxSize 0 0
-  let _ = r.raylib.setWindowSize windowWidth windowHeight
-  let _ = r.raylib.maximizeWindow ()
-  let _ = settle r 5
-  let maximized = r.raylib.isWindowMaximized ()
-  let _ = r.raylib.restoreWindow ()
-  let _ = settle r 5
-  let restored = r.raylib.isWindowMaximized ()
-  let _ = r.raylib.enableEventWaiting ()
-  let _ = r.raylib.disableEventWaiting ()
-  [
-    passed "isWindowReady is true" ready,
-    passed "setConfigFlags sets a flag isWindowState sees" always,
-    passed "clearWindowState clears the configured flag" (not unconfigured),
-    passed "setWindowState makes isWindowState true" set,
-    passed "clearWindowState makes isWindowState false" (not cleared),
-    passed "getWindowPosition returns" (placed.x = placed.x),
-    passed "getRenderWidth is the width just set" (renderWidth = 400),
-    passed "getRenderHeight is the height just set" (renderHeight = 300),
-    passed "getWindowScaleDpi is positive on both axes" (scale.x > 0.0 && scale.y > 0.0),
-    passed "restoreWindow leaves the window maximized no longer" (not restored)
-  ]
+// One line of tutorial text.
+say : AppRuntime -> String -> Int -> Int -> Int -> Color.Color -> Unit / { Raylib.Graphics }
+let say r text x y size color = r.raylib.drawText text x y size color
 
-// The monitor calls, and their checks: what holds wherever the window opens.
-monitorScene : AppRuntime -> List Check / { Raylib.Graphics }
-let monitorScene r =
-  let count = r.raylib.getMonitorCount ()
-  let current = r.raylib.getCurrentMonitor ()
-  let position = r.raylib.getMonitorPosition 0
-  let width = r.raylib.getMonitorWidth current
-  let height = r.raylib.getMonitorHeight current
-  let physicalWidth = r.raylib.getMonitorPhysicalWidth current
-  let physicalHeight = r.raylib.getMonitorPhysicalHeight current
-  let rate = r.raylib.getMonitorRefreshRate current
-  let name = r.raylib.getMonitorName current
-  [
-    passed "getMonitorCount counts one monitor at least" (count >= 1),
-    passed "getCurrentMonitor is one of them" (current >= 0 && current < count),
-    passed "getMonitorPosition of the first monitor is the origin" (position.x = 0.0 && position.y = 0.0),
-    passed "getMonitorWidth and getMonitorHeight are positive" (width > 0 && height > 0),
-    passed "getMonitorPhysicalWidth and getMonitorPhysicalHeight are positive" (physicalWidth > 0 && physicalHeight > 0),
-    passed "getMonitorRefreshRate is positive" (rate > 0),
-    passed "getMonitorName is not empty" (String.length name > 0)
-  ]
+// The caption at a scene's foot: what the scene is showing.
+caption : AppRuntime -> String -> Unit / { Raylib.Graphics }
+let caption r text = say r text 24 496 18 Color.darkgray
 
-// The timing calls, and their checks.
-timingScene : AppRuntime -> List Check / { Raylib.Graphics }
-let timingScene r =
-  let start = r.raylib.getTime ()
-  let _ = r.raylib.pollInputEvents ()
-  let _ = r.raylib.waitTime 0.01
-  let later = r.raylib.getTime ()
-  let _ = r.raylib.swapScreenBuffer ()
-  let _ = r.raylib.setRandomSeed 7
-  let firstDie = r.raylib.getRandomValue 1 6
-  let secondDie = r.raylib.getRandomValue 1 6
-  let _ = r.raylib.setRandomSeed 7
-  let again = r.raylib.getRandomValue 1 6
-  [
-    passed "getTime is not negative" (start >= 0.0),
-    passed "waitTime waits" (later - start >= 0.009),
-    passed "getRandomValue stays in its range" (firstDie >= 1 && firstDie <= 6 && secondDie >= 1 && secondDie <= 6),
-    passed "setRandomSeed makes the sequence repeat" (again = firstDie)
-  ]
-
-// The wave calls outside a frame, and their checks; the caller unloads `wave`.
-waveScene : AppRuntime -> Wave.Wave -> List Check / { FileSystem, Raylib.Graphics }
-let waveScene r wave =
-  let valid = r.raylib.isWaveValid wave
-  let copy = r.raylib.waveCopy wave
-  let copyValid = Wave.isValid copy
-  let cropped = r.raylib.waveCrop copy 0 20
-  let croppedOk = cropped.frameCount = 20
-  let formatSource = r.raylib.waveCopy wave
-  let formatted = r.raylib.waveFormat formatSource 22050 16 1
-  let formattedOk =
-    formatted.frameCount > 0 && formatted.sampleRate = 22050 && formatted.sampleSize = 16 && formatted.channels = 1
-  let stillValid = Wave.isValid wave
-  let exported = r.raylib.exportWave cropped "gallery-wave.wav"
-  let coded = r.raylib.exportWaveAsCode cropped "gallery-wave.h"
-  let waveInvalid = not (Wave.isValid Wave.invalid)
-  let streamInvalid = not (AudioStream.isValid AudioStream.invalid)
-  let soundInvalid = not (Sound.isValid Sound.invalid)
-  let musicInvalid = not (Music.isValid Music.invalid)
-  let _ = r.raylib.unloadWave formatted
-  let _ = r.raylib.unloadWave formatSource
-  let _ = r.raylib.unloadWave cropped
-  let _ = r.raylib.unloadWave copy
-  [
-    passed "loadWave loads the 40-frame mono 44100 Hz fixture" (valid && wave.frameCount = 40 && wave.channels = 1 && wave.sampleRate = 44100 && wave.sampleSize = 16),
-    passed "waveCopy copies the wave" copyValid,
-    passed "waveCrop keeps the 20 frames it was given" croppedOk,
-    passed "waveFormat converts to 22050 Hz mono 16-bit" formattedOk,
-    passed "waveCopy and waveCrop leave the source wave valid" stillValid,
-    passed "exportWave writes its file" (exported && present r "gallery-wave.wav"),
-    passed "exportWaveAsCode writes its file" (coded && present r "gallery-wave.h"),
-    passed "the invalid wave, stream, sound and music records are invalid" (waveInvalid && streamInvalid && soundInvalid && musicInvalid)
-  ]
-
-// The sound calls, and their checks: they run only when the audio device opened.
-soundScene : AppRuntime -> Wave.Wave -> List Check / { Raylib.Graphics }
-let soundScene r wave =
-  let fileSound = r.raylib.loadSound beepFile
-  let waveSound = r.raylib.loadSoundFromWave wave
-  let alias = r.raylib.loadSoundAlias waveSound
-  let valid = r.raylib.isSoundValid waveSound
-  let invalid = r.raylib.isSoundValid Sound.invalid
-  let _ = r.raylib.setSoundVolume waveSound 0.5
-  let _ = r.raylib.setSoundPitch waveSound 1.0
-  let _ = r.raylib.setSoundPan waveSound 0.0
-  let _ = r.raylib.playSound waveSound
-  let _ = r.raylib.isSoundPlaying waveSound
-  let _ = r.raylib.pauseSound waveSound
-  let _ = r.raylib.resumeSound waveSound
-  let _ = r.raylib.stopSound waveSound
-  let _ = r.raylib.unloadSoundAlias alias
-  let _ = r.raylib.unloadSound waveSound
-  let _ = r.raylib.unloadSound fileSound
-  [
-    passed "loadSound loads the fixture" (Sound.isValid fileSound),
-    passed "loadSoundFromWave loads the fixture's wave" (Sound.isValid waveSound && valid),
-    passed "loadSoundAlias loads an alias" (Sound.isValid alias),
-    passed "isSoundValid rejects Sound.invalid" (not invalid)
-  ]
-
-// The music calls, and their checks: they run only when the audio device opened.
-musicScene : AppRuntime -> List Check / { Raylib.Graphics }
-let musicScene r =
-  let music = r.raylib.loadMusicStream beepFile
-  let valid = r.raylib.isMusicValid music
-  let invalid = r.raylib.isMusicValid Music.invalid
-  let _ = r.raylib.setMusicVolume music 0.5
-  let _ = r.raylib.setMusicPitch music 1.0
-  let _ = r.raylib.setMusicPan music 0.0
-  let _ = r.raylib.playMusicStream music
-  let _ = r.raylib.isMusicStreamPlaying music
-  let _ = r.raylib.updateMusicStream music
-  let length = r.raylib.getMusicTimeLength music
-  let played = r.raylib.getMusicTimePlayed music
-  let _ = r.raylib.seekMusicStream music 0.0
-  let _ = r.raylib.pauseMusicStream music
-  let _ = r.raylib.resumeMusicStream music
-  let _ = r.raylib.stopMusicStream music
-  let _ = r.raylib.unloadMusicStream music
-  [
-    passed "loadMusicStream loads the fixture" (Music.isValid music && valid),
-    passed "getMusicTimeLength is positive" (length > 0.0),
-    passed "getMusicTimePlayed is not negative" (played >= 0.0),
-    passed "isMusicValid rejects Music.invalid" (not invalid)
-  ]
-
-// The audio stream calls, and their checks: they run only when the audio device opened.
-streamScene : AppRuntime -> List Check / { Raylib.Graphics }
-let streamScene r =
-  let _ = r.raylib.setAudioStreamBufferSizeDefault 4096
-  let stream = r.raylib.loadAudioStream 44100 16 1
-  let valid = r.raylib.isAudioStreamValid stream
-  let invalid = r.raylib.isAudioStreamValid AudioStream.invalid
-  let _ = r.raylib.isAudioStreamProcessed stream
-  let _ = r.raylib.setAudioStreamVolume stream 0.5
-  let _ = r.raylib.setAudioStreamPitch stream 1.0
-  let _ = r.raylib.setAudioStreamPan stream 0.0
-  let _ = r.raylib.playAudioStream stream
-  let _ = r.raylib.isAudioStreamPlaying stream
-  let _ = r.raylib.pauseAudioStream stream
-  let _ = r.raylib.resumeAudioStream stream
-  let _ = r.raylib.stopAudioStream stream
-  let _ = r.raylib.unloadAudioStream stream
-  [
-    passed "loadAudioStream gives the format it was asked for" (valid && stream.sampleRate = 44100 && stream.sampleSize = 16 && stream.channels = 1),
-    passed "isAudioStreamValid rejects AudioStream.invalid" (not invalid)
-  ]
-
-// The audio device, wave and, when it opened, sound, music and stream calls,
-// and their checks; the device is always closed and the source wave unloaded.
-audioScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
-let audioScene r =
-  let _ = r.raylib.initAudioDevice ()
-  let ready = r.raylib.isAudioDeviceReady ()
-  let wave = r.raylib.loadWave beepFile
-  let waves = waveScene r wave
-  let device = if ready then deviceScene r wave else []
-  let _ = r.raylib.unloadWave wave
-  let _ = r.raylib.closeAudioDevice ()
-  List.concat [waves, device]
-
-// The device calls and the sound, music and stream calls, once a device opened.
-deviceScene : AppRuntime -> Wave.Wave -> List Check / { Raylib.Graphics }
-let deviceScene r wave =
-  let _ = r.raylib.setMasterVolume 0.75
-  let master = r.raylib.getMasterVolume ()
-  let sounds = soundScene r wave
-  let music = musicScene r
-  let streams = streamScene r
-  List.concat [
-    [passed "setMasterVolume sets the volume getMasterVolume reads" (close (master - 0.75))],
-    sounds,
-    music,
-    streams
-  ]
-
-// The texture and image calls outside a frame, and their checks.
-textureScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
-let textureScene r =
-  let made = r.raylib.genImageColor 8 8 Color.red
-  let exported = r.raylib.exportImage made "gallery-export.png"
-  let coded = r.raylib.exportImageAsCode made "gallery-export.h"
-  let _ = write r "gallery-raw.raw" (String.padStart 64 "A" "")
-  let raw = r.raylib.loadImageRaw "gallery-raw.raw" 4 4 PixelFormat.UncompressedR8g8b8a8 0
-  let anim = r.raylib.loadImageAnim animFile
-  let pixel = r.raylib.getImageColor made 3 5
-  let firstFrame = r.raylib.getImageColor anim.image 0 0
-  let loaded = r.raylib.loadImage "gallery-export.png"
-  let texture = r.raylib.loadTexture "gallery-export.png"
-  let back = r.raylib.loadImageFromTexture texture
-  let target = r.raylib.loadRenderTexture 32 16
-  let exact = r.raylib.loadRenderTextureEx 16 16 PixelFormat.UncompressedR8g8b8a8
-  let validTexture = r.raylib.isTextureValid texture
-  let noTexture = r.raylib.isTextureValid { texture with id = 0 }
-  let validTarget = r.raylib.isRenderTextureValid target
-  let noTarget = r.raylib.isRenderTextureValid { target with id = 0 }
-  let _ = r.raylib.setTextureFilter texture TextureFilter.Bilinear
-  let _ = r.raylib.setTextureWrap texture TextureWrap.Clamp
-  let clipboard = r.raylib.getClipboardImage ()
-  let clipboardValid = r.raylib.isImageValid clipboard
-  let _ = unloadIf r clipboard
-  let _ = r.raylib.unloadRenderTexture exact
-  let _ = r.raylib.unloadRenderTexture target
-  let _ = r.raylib.unloadTexture texture
-  let _ = r.raylib.unloadImage back
-  let _ = r.raylib.unloadImage loaded
-  let _ = r.raylib.unloadImage raw
-  let _ = unloadIf r anim.image
-  let _ = r.raylib.unloadImage made
-  [
-    passed "exportImage writes its file" (exported && present r "gallery-export.png"),
-    passed "exportImageAsCode writes its file" (coded && present r "gallery-export.h"),
-    passed "loadImageAnim counts the frames of a two-frame GIF" (anim.frames = 2),
-    passed "loadImageAnim gives the size of one frame" (Image.isValid anim.image && anim.image.width = 1 && anim.image.height = 1 && anim.image.mipmaps = 1),
-    passed "getImageColor reads the first frame's pixel" (Color.rgba firstFrame = 0xFF0000FF),
-    passed "getImageColor reads a pixel of a generated image" (Color.isEqual pixel Color.red),
-    passed "loadImageRaw reads 4x4" (Image.isValid raw && raw.width = 4 && raw.height = 4),
-    passed "loadImage reads back the 8x8 export" (Image.isValid loaded && loaded.width = 8 && loaded.height = 8),
-    passed "loadTexture loads the 8x8 export" (Texture.isValid texture && texture.width = 8 && texture.height = 8),
-    passed "loadImageFromTexture gives the texture's size" (Image.isValid back && back.width = 8 && back.height = 8),
-    passed "loadRenderTexture gives 32x16" (RenderTexture.isValid target && target.texture.width = 32 && target.texture.height = 16),
-    passed "loadRenderTextureEx takes the format" (RenderTexture.isValid exact && exact.texture.width = 16 && exact.texture.format = PixelFormat.toInt PixelFormat.UncompressedR8g8b8a8),
-    passed "isTextureValid tells a texture from an id of zero" (validTexture && not noTexture),
-    passed "isRenderTextureValid tells a target from an id of zero" (validTarget && not noTarget),
-    passed "getPixelDataSize counts 4x4 RGBA as 64 bytes" (r.raylib.getPixelDataSize 4 4 PixelFormat.UncompressedR8g8b8a8 = 64)
-  ]
-
-// The input calls that need no device, and their checks.
-inputScene : AppRuntime -> List Check / { Raylib.Graphics }
-let inputScene r =
-  let repeat = r.raylib.isKeyPressedRepeat Key.F12
-  let down = r.raylib.isKeyDown Key.F12
-  let released = r.raylib.isKeyReleased Key.F12
-  let up = r.raylib.isKeyUp Key.F12
-  let nameOfA = r.raylib.getKeyName Key.A
-  let nameOfF1 = r.raylib.getKeyName Key.F1
-  let pad = r.raylib.isGamepadAvailable 0
-  let padPressed = r.raylib.isGamepadButtonPressed 0 GamepadButton.LeftFaceUp
-  let padDown = r.raylib.isGamepadButtonDown 0 GamepadButton.LeftFaceUp
-  let padReleased = r.raylib.isGamepadButtonReleased 0 GamepadButton.LeftFaceUp
-  let padUp = r.raylib.isGamepadButtonUp 0 GamepadButton.LeftFaceUp
-  let padButton = r.raylib.getGamepadButtonPressed ()
-  let axes = r.raylib.getGamepadAxisCount 0
-  let moved = r.raylib.getGamepadAxisMovement 0 GamepadAxis.LeftX
-  let mapped = r.raylib.setGamepadMappings ""
-  let left = r.raylib.isMouseButtonPressed MouseButton.Left
-  let leftDown = r.raylib.isMouseButtonDown MouseButton.Left
-  let leftReleased = r.raylib.isMouseButtonReleased MouseButton.Left
-  let leftUp = r.raylib.isMouseButtonUp MouseButton.Left
-  let mouseX = r.raylib.getMouseX ()
-  let mouseY = r.raylib.getMouseY ()
-  let delta = r.raylib.getMouseDelta ()
-  let wheel = r.raylib.getMouseWheelMove ()
-  let wheelV = r.raylib.getMouseWheelMoveV ()
-  let _ = r.raylib.setMouseOffset 0 0
-  let _ = r.raylib.setMouseScale 1.0 1.0
-  let _ = r.raylib.setMouseCursor MouseCursor.PointingHand
-  let _ = r.raylib.setMouseCursor MouseCursor.Default
-  let touchX = r.raylib.getTouchX ()
-  let touchY = r.raylib.getTouchY ()
-  let touch = r.raylib.getTouchPosition 0
-  let touchId = r.raylib.getTouchPointId 0
-  let touches = r.raylib.getTouchPointCount ()
-  let _ = r.raylib.hideCursor ()
-  let hiding = r.raylib.isCursorHidden ()
-  let _ = r.raylib.showCursor ()
-  let shown = r.raylib.isCursorHidden ()
-  let onScreen = r.raylib.isCursorOnScreen ()
-  [
-    passed "isKeyUp of an untouched key is true" up,
-    passed "isKeyDown, isKeyPressedRepeat and isKeyReleased of an untouched key are false" (not down && not repeat && not released),
-    passed "getKeyName names a letter key" (String.length nameOfA > 0),
-    passed "getKeyName gives the empty string for a key without a name" (nameOfF1 = ""),
-    passed "isGamepadAvailable returns" (pad || not pad),
-    passed "gamepad button pressed, down and released are false" (not padPressed && not padDown && not padReleased),
-    passed "isGamepadButtonUp returns" (padUp || not padUp),
-    passed "getGamepadButtonPressed is none" (padButton = None),
-    passed "getGamepadAxisCount returns" (axes >= 0),
-    passed "getGamepadAxisMovement returns" (moved = moved),
-    passed "setGamepadMappings answers" (mapped >= 0),
-    passed "isMouseButtonPressed, isMouseButtonDown and isMouseButtonReleased return" (not (left && leftReleased)),
-    passed "isMouseButtonUp returns" (leftUp || not leftUp),
-    passed "getMouseX and getMouseY return" (mouseX = mouseX && mouseY = mouseY),
-    passed "getMouseDelta returns a finite pair" (delta.x = delta.x && delta.y = delta.y),
-    passed "getMouseWheelMove returns" (wheel = wheel),
-    passed "getMouseWheelMoveV returns a finite pair" (wheelV.x = wheelV.x && wheelV.y = wheelV.y),
-    passed "getTouchX and getTouchY return" (touchX = touchX && touchY = touchY),
-    passed "getTouchPosition returns a finite pair" (touch.x = touch.x && touch.y = touch.y),
-    passed "getTouchPointId returns" (touchId = touchId),
-    passed "getTouchPointCount returns" (touches >= 0),
-    passed "isCursorOnScreen returns" (onScreen || not onScreen),
-    passed "hideCursor makes isCursorHidden true" hiding,
-    passed "showCursor makes isCursorHidden false" (not shown)
-  ]
-
-// The gesture calls without a touch, and their checks: raylib reports no
-// gesture, which `isGestureDetected` answers for `none` alone.
-gestureScene : AppRuntime -> List Check / { Raylib.Graphics }
-let gestureScene r =
-  let detected = r.raylib.getGestureDetected ()
-  let noneDetected = r.raylib.isGestureDetected Gesture.none
-  let tapDetected = r.raylib.isGestureDetected Gesture.tap
-  let hold = r.raylib.getGestureHoldDuration ()
-  let drag = r.raylib.getGestureDragVector ()
-  let dragAngle = r.raylib.getGestureDragAngle ()
-  let pinch = r.raylib.getGesturePinchVector ()
-  let pinchAngle = r.raylib.getGesturePinchAngle ()
-  let _ = r.raylib.setGesturesEnabled Gesture.tap
-  let tapOnly = r.raylib.getGestureDetected ()
+// Scene 1: shapes, plain and moving.
+shapesScene : AppRuntime -> Int -> Unit / { Raylib.Graphics }
+let shapesScene r frames =
+  let slide = frames % 240
   let _ =
-    r.raylib.setGesturesEnabled (Gesture.all [
-      Gesture.tap,
-      Gesture.doubleTap,
-      Gesture.hold,
-      Gesture.drag,
-      Gesture.swipeRight,
-      Gesture.swipeLeft,
-      Gesture.swipeUp,
-      Gesture.swipeDown,
-      Gesture.pinchIn,
-      Gesture.pinchOut
-    ])
-  [
-    passed "getGestureDetected is none without a touch" (detected = None),
-    passed "isGestureDetected is true for none and false for tap" (noneDetected && not tapDetected),
-    passed "getGestureHoldDuration is zero" (hold = 0.0),
-    passed "getGestureDragVector is the zero vector" (drag.x = 0.0 && drag.y = 0.0),
-    passed "getGestureDragAngle is zero" (dragAngle = 0.0),
-    passed "getGesturePinchVector is the zero vector" (pinch.x = 0.0 && pinch.y = 0.0),
-    passed "getGesturePinchAngle is zero" (pinchAngle = 0.0),
-    passed "setGesturesEnabled leaves no gesture detected" (tapOnly = None)
-  ]
-
-// The text calls, and their checks.
-textScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
-let textScene r =
-  let default = r.raylib.getFontDefault ()
-  let font = r.raylib.loadFont fontFile
-  let big = r.raylib.loadFontEx fontFile 32
-  let white = r.raylib.genImageColor 128 128 Color.white
-  let squares = r.raylib.loadFontFromImage white Color.black ' '
-  let valid = r.raylib.isFontValid font
-  let validDefault = r.raylib.isFontValid default
-  let noFont = r.raylib.isFontValid { font with recs = 0 }
-  let _ = r.raylib.setTextLineSpacing 4
-  let width = r.raylib.measureText "Hello" 20
-  let size = r.raylib.measureTextEx font "Hello" 32.0 2.0
-  let index = r.raylib.getGlyphIndex font 'A'
-  let atlas = r.raylib.getGlyphAtlasRec font 'A'
-  let glyph = r.raylib.getGlyphInfo font 'A'
-  let missing = r.raylib.getGlyphInfo font '\u{263A}'
-  let exported = r.raylib.exportFontAsCode font "gallery-font.h"
-  let _ = r.raylib.unloadFont squares
-  let _ = r.raylib.unloadFont big
-  let _ = r.raylib.unloadFont font
-  let _ = r.raylib.unloadImage white
-  [
-    passed "getFontDefault gives a valid font" (Font.isValid default && validDefault),
-    passed "loadFont gives a valid font of the default charset" (Font.isValid font && valid && font.glyphCount = 95),
-    passed "loadFontEx gives the size asked" (Font.isValid big && big.baseSize = 32),
-    passed "loadFontFromImage gives a valid font" (Font.isValid squares),
-    passed "isFontValid refuses a font without its rectangles" (not noFont),
-    passed "measureText gives the default font's width" (width = 48),
-    passed "measureTextEx gives the font's size for Hello" (Float.toInt size.x = 93 && Float.toInt size.y = 32),
-    passed "getGlyphIndex of A is its place in the default charset" (index = 33),
-    passed "getGlyphAtlasRec of A is a positive rectangle" (atlas.width > 0.0 && atlas.height > 0.0),
-    passed "getGlyphInfo gives the codepoint it was asked for" (glyph.value = 65 && glyph.offsetX = glyph.offsetX && glyph.offsetY = glyph.offsetY),
-    passed "getGlyphInfo gives a glyph image with a size" (glyph.image.width > 0 && glyph.image.height > 0 && glyph.image.mipmaps = 1),
-    passed "getGlyphInfo falls back to the question mark" (missing.value = 63),
-    passed "exportFontAsCode writes its file" (exported && present r "gallery-font.h")
-  ]
-
-// The 2D core calls phase 16 adds: codepoint counting, dropped files and the
-// camera matrix.
-coreScene : AppRuntime -> List Check / { Raylib.Graphics }
-let coreScene r =
-  let hello = r.raylib.getCodepointCount "hello"
-  let accented = r.raylib.getCodepointCount "héllo"
-  let cjk = r.raylib.getCodepointCount "日本語"
-  let empty = r.raylib.getCodepointCount ""
-  let dropped = r.raylib.isFileDropped ()
-  let matrix = r.raylib.getCameraMatrix2D camera
-  [
-    passed "getCodepointCount counts the codepoints of hello" (hello = 5),
-    passed "getCodepointCount counts multi-byte UTF-8 codepoints" (accented = 5 && cjk = 3),
-    passed "getCodepointCount of the empty string is zero" (empty = 0),
-    passed "isFileDropped returns" (dropped || not dropped),
-    passed "getCameraMatrix2D of the identity camera is Matrix.unit" (matrix = Matrix.unit)
-  ]
-
-// The shader calls phase 16 adds: the shader files and sources, every typed
-// uniform setter, the matrix and texture setters, and a drawn pixel that
-// proves the shader ran with the uniforms.
-shaderScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
-let shaderScene r =
-  let _ = write r shaderVertexFile shaderVertexSource
-  let _ = write r shaderFragmentFile shaderFragmentSource
-  let fromFiles = r.raylib.loadShader shaderVertexFile shaderFragmentFile
-  let fromMemory = r.raylib.loadShaderFromMemory shaderVertexSource shaderFragmentSource
-  let fragmentOnly = r.raylib.loadFragmentShaderFromMemory shaderFragmentSource
-  let fromFile = r.raylib.loadFragmentShader shaderFragmentFile
-  let filesValid = r.raylib.isShaderValid fromFiles
-  let memoryValid = r.raylib.isShaderValid fromMemory
-  let fragmentValid = r.raylib.isShaderValid fragmentOnly
-  let fileFragmentValid = r.raylib.isShaderValid fromFile
-  let pureValid = Shader.isValid fromMemory
-  let invalid = r.raylib.isShaderValid Shader.invalid
-  let colorLocation = r.raylib.getShaderLocation fromMemory "u_color"
-  let offsetLocation = r.raylib.getShaderLocation fromMemory "u_offset"
-  let addLocation = r.raylib.getShaderLocation fromMemory "u_add"
-  let scaleLocation = r.raylib.getShaderLocation fromMemory "u_scale"
-  let modeLocation = r.raylib.getShaderLocation fromMemory "u_mode"
-  let matrixLocation = r.raylib.getShaderLocation fromMemory "u_matrix"
-  let textureLocation = r.raylib.getShaderLocation fromMemory "u_texture"
-  let vertexLocation = r.raylib.getShaderLocationAttrib fromMemory "vertexPosition"
-  let locations = [
-    colorLocation,
-    offsetLocation,
-    addLocation,
-    scaleLocation,
-    modeLocation,
-    matrixLocation,
-    textureLocation
-  ]
-  let source = r.raylib.genImageColor 1 1 Color.white
-  let texture = r.raylib.loadTextureFromImage source
-  let target = r.raylib.loadRenderTexture 8 8
-  let _ = r.raylib.setShaderValueVec4 fromMemory colorLocation 0.1 0.2 0.3 1.0
-  let _ = r.raylib.setShaderValueVec2 fromMemory offsetLocation { x = 0.0, y = 0.0 }
-  let _ = r.raylib.setShaderValueVec3 fromMemory addLocation 0.1 0.1 0.1
-  let _ = r.raylib.setShaderValueFloat fromMemory scaleLocation 1.0
-  let _ = r.raylib.setShaderValueInt fromMemory modeLocation 1
-  let _ = r.raylib.setShaderValueMatrix fromMemory matrixLocation Matrix.unit
-  let _ = r.raylib.setShaderValueTexture fromMemory textureLocation texture
-  let _ = r.raylib.beginTextureMode target
-  let _ = r.raylib.clearBackground Color.black
-  let _ = r.raylib.beginShaderMode fromFiles
-  let _ = r.raylib.drawRectangle 0 0 4 4 Color.white
-  let _ = r.raylib.endShaderMode ()
-  let _ = r.raylib.beginShaderMode fragmentOnly
-  let _ = r.raylib.drawRectangle 4 0 4 4 Color.white
-  let _ = r.raylib.endShaderMode ()
-  let _ = r.raylib.clearBackground Color.black
-  let _ = r.raylib.beginShaderMode fromMemory
-  let _ = r.raylib.drawRectangle 0 0 8 8 Color.white
-  let _ = r.raylib.endShaderMode ()
-  let _ = r.raylib.endTextureMode ()
-  let image = r.raylib.loadImageFromTexture target.texture
-  let sample = pixel r image 4 4
-  let red = channelOf 24 sample
-  let green = channelOf 16 sample
-  let blue = channelOf 8 sample
-  let _ = r.raylib.unloadImage image
-  let _ = r.raylib.unloadRenderTexture target
-  let _ = r.raylib.unloadTexture texture
-  let _ = r.raylib.unloadImage source
-  let _ = r.raylib.unloadShader fromFiles
-  let _ = r.raylib.unloadShader fromMemory
-  let _ = r.raylib.unloadShader fragmentOnly
-  let _ = r.raylib.unloadShader fromFile
-  [
-    passed "loadShader compiles the vertex and fragment files" (filesValid && Shader.isValid fromFiles),
-    passed "loadShaderFromMemory compiles the vertex and fragment sources" (memoryValid && pureValid),
-    passed "loadFragmentShaderFromMemory uses raylib's default vertex shader" (fragmentValid && Shader.isValid fragmentOnly),
-    passed "loadFragmentShader loads a fragment file with raylib's default vertex shader" (fileFragmentValid && Shader.isValid fromFile),
-    passed "isShaderValid rejects Shader.invalid" (not invalid),
-    passed "getShaderLocation finds every uniform" (List.all nonNegative locations),
-    passed "getShaderLocationAttrib finds vertexPosition" (vertexLocation >= 0),
-    passed "the shader drew the uniforms' color into the render texture" (red >= 49 && red <= 53 && green >= 74 && green <= 79 && blue >= 100 && blue <= 104),
-    passed "the vec4, vec2, vec3, float and int setters reached the drawing" (not (sample = 0x000000FF))
-  ]
-
-// The UTF-8 font and text calls phase 17 adds: a font loaded from the
-// codepoints of a UTF-8 string, its glyphs, its measurement and a draw into a
-// render texture.
-utf8TextScene : AppRuntime -> List Check / { Raylib.Graphics }
-let utf8TextScene r =
-  let font = r.raylib.loadFontExUtf8 fontFile 24 "Héllo αβΩ"
-  let fallback = r.raylib.loadFontExUtf8 fontFile 24 ""
-  let accented = r.raylib.getGlyphInfo font '\u{E9}'
-  let omega = r.raylib.getGlyphInfo font '\u{3A9}'
-  let size = r.raylib.measureTextCodepointsUtf8 font "Héllo αβΩ" 24.0 1.0
-  let emptySize = r.raylib.measureTextCodepointsUtf8 font "" 24.0 1.0
-  let invalidSize = r.raylib.measureTextCodepointsUtf8 Font.invalid "Héllo" 24.0 1.0
-  let target = r.raylib.loadRenderTexture 128 32
-  let _ = r.raylib.beginTextureMode target
-  let _ = r.raylib.clearBackground Color.black
-  let _ = r.raylib.drawTextCodepointsUtf8 font "Héllo αβΩ" { x = 2.0, y = 2.0 } 24.0 1.0 Color.white
-  let _ = r.raylib.drawTextCodepointsUtf8 font "" { x = 2.0, y = 2.0 } 24.0 1.0 Color.white
-  let _ =
-    r.raylib.drawTextCodepointsUtf8 Font.invalid "Héllo" { x = 2.0, y = 2.0 } 24.0 1.0 Color.white
-  let _ = r.raylib.endTextureMode ()
-  let image = r.raylib.loadImageFromTexture target.texture
-  let lit = litPixel r image 0 0
-  let _ = r.raylib.unloadImage image
-  let _ = r.raylib.unloadRenderTexture target
-  let _ = r.raylib.unloadFont font
-  let _ = r.raylib.unloadFont fallback
-  [
-    passed "loadFontExUtf8 loads a valid font of the UTF-8 codepoints" (Font.isValid font && font.glyphCount > 0),
-    passed "loadFontExUtf8 gives the accented glyph instead of the question mark" (accented.value = 233 && accented.value <> 63),
-    passed "loadFontExUtf8 gives the Greek glyph instead of the question mark" (omega.value = 937 && omega.value <> 63),
-    passed "loadFontExUtf8 with an empty codepoint text loads the default 95 glyphs" (Font.isValid fallback && fallback.glyphCount = 95),
-    passed "measureTextCodepointsUtf8 measures the UTF-8 text" (size.x > 0.0 && size.y > 0.0),
-    passed "measureTextCodepointsUtf8 of the empty text is the zero vector" (emptySize.x = 0.0 && emptySize.y = 0.0),
-    passed "drawTextCodepointsUtf8 draws the UTF-8 text into a render texture" lit,
-    passed "drawTextCodepointsUtf8 and measureTextCodepointsUtf8 ignore Font.invalid" (invalidSize.x = 0.0 && invalidSize.y = 0.0)
-  ]
-
-// The texture updates phase 17 adds: a whole image and a sub-rectangle, and
-// the size, format, data and bounds checks that reject an image raylib would
-// read out of bounds.
-textureUpdateScene : AppRuntime -> List Check / { Raylib.Graphics }
-let textureUpdateScene r =
-  let red = r.raylib.genImageColor 4 4 Color.red
-  let texture = r.raylib.loadTextureFromImage red
-  let _ = r.raylib.unloadImage red
-  let blue = r.raylib.genImageColor 4 4 Color.blue
-  let updated = r.raylib.updateTextureFromImage texture blue
-  let whole = r.raylib.loadImageFromTexture texture
-  let wholePixel = pixel r whole 0 0
-  let _ = r.raylib.unloadImage whole
-  let green = r.raylib.genImageColor 2 2 Color.green
-  let recUpdated =
-    r.raylib.updateTextureRecFromImage texture { height = 2.0, width = 2.0, x = 1.0, y = 1.0 } green
-  let patch = r.raylib.loadImageFromTexture texture
-  let patchCenter = pixel r patch 1 1
-  let patchCorner = pixel r patch 0 0
-  let _ = r.raylib.unloadImage patch
-  let small = r.raylib.genImageColor 2 2 Color.green
-  let wrongSize = not (r.raylib.updateTextureFromImage texture small)
-  let gray = r.raylib.imageFormat blue PixelFormat.UncompressedGrayscale
-  let compressed = PixelFormat.toInt PixelFormat.CompressedDxt1Rgb
-  let wrongFormat =
-    not (r.raylib.updateTextureFromImage texture gray) && not (r.raylib.updateTextureFromImage { texture with
-      format = compressed
-    } { blue with format = compressed })
-  let invalid = not (r.raylib.updateTextureFromImage texture Image.invalid)
-  let outside =
-    not (r.raylib.updateTextureRecFromImage texture {
-      height = 2.0,
-      width = 2.0,
-      x = 3.0,
-      y = 3.0
-    } green)
-  let wrongRec =
-    not (r.raylib.updateTextureRecFromImage texture {
-      height = 1.0,
-      width = 1.0,
-      x = 1.0,
-      y = 1.0
-    } green)
-  let _ = r.raylib.unloadImage small
-  let _ = r.raylib.unloadImage gray
-  let _ = r.raylib.unloadImage green
-  let _ = r.raylib.unloadImage blue
-  let _ = r.raylib.unloadTexture texture
-  [
-    passed "updateTextureFromImage copies a 4x4 image into its texture" (updated && wholePixel = Color.rgba Color.blue),
-    passed "updateTextureRecFromImage copies a 2x2 image into its rectangle" (recUpdated && patchCenter = Color.rgba Color.green && patchCorner = Color.rgba Color.blue),
-    passed "updateTextureFromImage rejects an image of another size" wrongSize,
-    passed "updateTextureFromImage rejects an image of another format" wrongFormat,
-    passed "updateTextureFromImage rejects an image without data" invalid,
-    passed "updateTextureRecFromImage rejects a rectangle beyond the texture" outside,
-    passed "updateTextureRecFromImage rejects an image that is not the rectangle's size" wrongRec
-  ]
-
-// The dropped-file reader phase 17 adds: a count, an indexed path whose
-// outside answers are empty, and the lifecycle call that empties the list.
-droppedFileScene : AppRuntime -> List Check / { Raylib.Graphics }
-let droppedFileScene r =
-  let count = r.raylib.getDroppedFileCount ()
-  let negative = r.raylib.getDroppedFilePath (-1)
-  let beyond = r.raylib.getDroppedFilePath 9999
-  let _ = r.raylib.unloadDroppedFiles ()
-  let after = r.raylib.getDroppedFileCount ()
-  [
-    passed "getDroppedFileCount returns a count" (count >= 0),
-    passed "getDroppedFilePath rejects a negative index" (negative = ""),
-    passed "getDroppedFilePath rejects an index beyond the list" (beyond = ""),
-    passed "unloadDroppedFiles leaves no dropped file" (after = 0)
-  ]
-
-// The dynamic point buffer phase 17 adds: twelve points, more than any fixed
-// variant takes, a polygon collision and the three buffered draws.
-pointBufferScene : AppRuntime -> List Check / { Raylib.Graphics }
-let pointBufferScene r =
-  // The 12-gon is walked counterclockwise: a fan or strip drawn from
-  // clockwise points is a back face on this renderer and is culled.
-  let points = [
-    { x = 26.0, y = 16.0 },
-    { x = 24.6603, y = 11.0 },
-    { x = 21.0, y = 7.3397 },
-    { x = 16.0, y = 6.0 },
-    { x = 11.0, y = 7.3397 },
-    { x = 7.3397, y = 11.0 },
-    { x = 6.0, y = 16.0 },
-    { x = 7.3397, y = 21.0 },
-    { x = 11.0, y = 24.6603 },
-    { x = 16.0, y = 26.0 },
-    { x = 21.0, y = 24.6603 },
-    { x = 24.6603, y = 21.0 }
-  ]
-  let _ = r.raylib.pointsClear ()
-  let _ = pushPoints r points
-  let count = r.raylib.pointsCount ()
-  let inside = r.raylib.checkCollisionPointPolyBuffered { x = 16.0, y = 16.0 }
-  let outside = r.raylib.checkCollisionPointPolyBuffered { x = 1.0, y = 1.0 }
-  let target = r.raylib.loadRenderTexture 32 32
-  let _ = r.raylib.beginTextureMode target
-  let _ = r.raylib.clearBackground Color.black
-  let _ = r.raylib.drawTriangleFanBuffered Color.white
-  let _ = r.raylib.drawLineStripBuffered Color.red
-  let _ = r.raylib.drawTriangleStripBuffered Color.blue
-  let _ = r.raylib.endTextureMode ()
-  let image = r.raylib.loadImageFromTexture target.texture
-  let center = pixel r image 16 16
-  let _ = r.raylib.unloadImage image
-  let _ = r.raylib.unloadRenderTexture target
-  let _ = r.raylib.pointsClear ()
-  let cleared = r.raylib.pointsCount ()
-  [
-    passed "pointsPush buffers 12 points, beyond the fixed variants' eight" (count = 12),
-    passed "checkCollisionPointPolyBuffered holds the polygon's center" inside,
-    passed "checkCollisionPointPolyBuffered rejects a point outside" (not outside),
-    passed "the buffered fan, strip and line strip drew into a render texture" (center <> 0x000000FF),
-    passed "pointsClear empties the buffer" (cleared = 0)
-  ]
-
-// The non-variadic trace log phase 17 adds: its text holds format characters
-// and is printed as text, never read as a format string.
-traceLogScene : AppRuntime -> List Check / { Raylib.Graphics }
-let traceLogScene r =
-  let _ = r.raylib.setTraceLogLevel LogType.Debug
-  let _ = r.raylib.traceLog LogType.Debug "gallery trace %s %n 100%"
-  let _ = r.raylib.setTraceLogLevel LogType.Warning
-  [passed "traceLog writes a message with format characters" true]
-
-// The 3x3 convolution phase 17 adds: an identity kernel on a mipmapped image
-// keeps its pixels, gives one level, and leaves the image given untouched.
-imageKernelScene : AppRuntime -> List Check / { Raylib.Graphics }
-let imageKernelScene r =
-  let source = r.raylib.genImageColor 4 4 Color.red
-  let mipmapped = r.raylib.imageMipmaps source
-  let filtered = r.raylib.imageKernelConvolution3x3 mipmapped 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0
-  let kept = pixel r filtered 1 1
-  let untouched = pixel r mipmapped 1 1
-  let sourceValid = Image.isValid mipmapped
-  let sourceMips = mipmapped.mipmaps
-  let _ = r.raylib.unloadImage filtered
-  let _ = r.raylib.unloadImage mipmapped
-  let _ = r.raylib.unloadImage source
-  [
-    passed "imageKernelConvolution3x3 with the identity kernel keeps the pixels and gives one level" (filtered.mipmaps = 1 && kept = Color.rgba Color.red),
-    passed "imageKernelConvolution3x3 leaves its source image valid and untouched" (sourceValid && sourceMips > 1 && untouched = Color.rgba Color.red)
-  ]
-
-// Push every point of `points` into the dynamic buffer.
-pushPoints : AppRuntime -> List Vector2.Vector2 -> Unit / { Raylib.Graphics }
-let pushPoints r points =
-  match points with
-  | [] -> ()
-  | point :: rest ->
-    let _ = r.raylib.pointsPush point
-    pushPoints r rest
-
-// Whether any pixel of `image` is not the opaque black a render texture
-// clears to.
-litPixel : AppRuntime -> Image.Image -> Int -> Int -> Bool / { Raylib.Graphics }
-let litPixel r image x y =
-  if y >= image.height then
-    false
-  else if x >= image.width then
-    litPixel r image 0 (y + 1)
-  else if pixel r image x y = 0x000000FF then litPixel r image (x + 1) y else true
-
-// Whether an integer is not negative.
-nonNegative : Int -> Bool
-let nonNegative value = value >= 0
-
-// The color functions, which are Fai and touch nothing: their checks hold the
-// values raylib 6.2 returns. The frame draws with two of their colors.
-colorScene : List Check
-let colorScene =
-  let sky = (Color.toHsv (Color.make 0 128 255 255)).hue
-  let green = (Color.toHsv (Color.fromHsv 120.0 1.0 1.0)).hue
-  [
-    passed "fade sets the alpha and keeps the channels" (Color.rgba (Color.fade Color.red 0.5) = 0xE629377F),
-    passed "getColor and rgba are inverses" (Color.isEqual (Color.getColor (Color.rgba Color.orange)) Color.orange),
-    passed "tint multiplies each channel" (Color.rgba (Color.tint Color.red Color.red) = 0xCF060BFF),
-    passed "brightness moves a color toward white" (Color.rgba (Color.brightness Color.red 0.5) = 0xF2949BFF),
-    passed "contrast pushes a saturated color to its corner" (Color.rgba (Color.contrast Color.red 0.5) = 0xFF0000FF),
-    passed "alphaBlend mixes a half-transparent red into white" (Color.rgba (Color.alphaBlend Color.white (Color.make 255 0 0 128) Color.white) = 0xFF7E7EFF),
-    passed "lerp at the middle of black and white" (Color.rgba (Color.lerp Color.black Color.white 0.5) = 0x7F7F7FFF),
-    passed "normalize and fromNormalized return the color" (Color.rgba (Color.fromNormalized (Color.normalize Color.blue)) = Color.rgba Color.blue),
-    passed "fromHsv gives the primaries" (Color.rgba (Color.fromHsv 0.0 1.0 1.0) = 0xFF0000FF && Color.rgba (Color.fromHsv 120.0 1.0 1.0) = 0x00FF00FF && Color.rgba (Color.fromHsv 240.0 1.0 1.0) = 0x0000FFFF),
-    passed "toHsv gives the hues of a primary and of a sky blue" (close (green - 120.0) && close (sky - 209.8824))
-  ]
-
-// The shape checks that need no frame.
-shapeScene : AppRuntime -> List Check / { Raylib.Graphics }
-let shapeScene r =
-  let a = { height = 10.0, width = 10.0, x = 0.0, y = 0.0 }
-  let b = { height = 10.0, width = 10.0, x = 5.0, y = 5.0 }
-  let far = { height = 5.0, width = 5.0, x = 20.0, y = 20.0 }
-  let center = { x = 0.0, y = 0.0 }
-  let beside = { x = 8.0, y = 0.0 }
-  let distant = { x = 20.0, y = 0.0 }
-  let inside = { x = 5.0, y = 5.0 }
-  let outside = { x = 20.0, y = 20.0 }
-  let corner = { x = 10.0, y = 0.0 }
-  let top = { x = 0.0, y = 10.0 }
-  let up = { x = 0.0, y = 3.0 }
-  let leftEnd = { x = -10.0, y = 0.0 }
-  let rightEnd = { x = 10.0, y = 0.0 }
-  let over = { x = -10.0, y = 8.0 }
-  let overEnd = { x = 10.0, y = 8.0 }
-  let nearLine = { x = 0.0, y = 3.0 }
-  let offLine = { x = 0.0, y = 8.0 }
-  let end = { x = 10.0, y = 20.0 }
-  let overlap = r.raylib.getCollisionRec a b
-  let linear = r.raylib.getSplinePointLinear center end 0.5
-  let basis = r.raylib.getSplinePointBasis center up center end 0.0
-  let catmull = r.raylib.getSplinePointCatmullRom center beside end up 0.0
-  let quadratic = r.raylib.getSplinePointBezierQuadratic center top end 0.0
-  let cubic = r.raylib.getSplinePointBezierCubic center top beside end 0.0
-  let cross = r.raylib.checkCollisionLines {
-    x = 0.0,
-    y = 0.0
-  } { x = 10.0, y = 10.0 } { x = 0.0, y = 10.0 } { x = 10.0, y = 0.0 }
-  let apart = r.raylib.checkCollisionLines leftEnd rightEnd {
-    x = -10.0,
-    y = 4.0
-  } { x = 10.0, y = 4.0 }
-  [
-    passed "checkCollisionRecs finds the overlap and the far rectangle" (r.raylib.checkCollisionRecs a b && not (r.raylib.checkCollisionRecs a far)),
-    passed "checkCollisionCircles tells touching from apart" (r.raylib.checkCollisionCircles center 5.0 beside 5.0 && not (r.raylib.checkCollisionCircles center 5.0 distant 5.0)),
-    passed "checkCollisionCircleRec tells the hit from the miss" (r.raylib.checkCollisionCircleRec center 5.0 a && not (r.raylib.checkCollisionCircleRec center 5.0 far)),
-    passed "checkCollisionCircleLine tells the crossing from the parallel" (r.raylib.checkCollisionCircleLine center 5.0 leftEnd rightEnd && not (r.raylib.checkCollisionCircleLine center 5.0 over overEnd)),
-    passed "checkCollisionPointRec tells inside from outside" (r.raylib.checkCollisionPointRec inside a && not (r.raylib.checkCollisionPointRec outside a)),
-    passed "checkCollisionPointCircle tells inside from outside" (r.raylib.checkCollisionPointCircle {
-      x = 3.0,
-      y = 0.0
-    } center 6.0 && not (r.raylib.checkCollisionPointCircle distant center 6.0)),
-    passed "checkCollisionPointTriangle tells inside from outside" (r.raylib.checkCollisionPointTriangle {
-      x = 2.0,
-      y = 2.0
-    } center corner top && not (r.raylib.checkCollisionPointTriangle {
-      x = 9.0,
-      y = 9.0
-    } center corner top)),
-    passed "checkCollisionPointLine tells near from far" (r.raylib.checkCollisionPointLine nearLine leftEnd rightEnd 4 && not (r.raylib.checkCollisionPointLine offLine leftEnd rightEnd 4)),
-    passed "getCollisionRec is the overlap" (overlap.x = 5.0 && overlap.y = 5.0 && overlap.width = 5.0 && overlap.height = 5.0),
-    passed "getSplinePointLinear gives the middle" (near linear 5.0 10.0),
-    passed "getSplinePointBasis weighs its three first points" (near basis 0.0 2.0),
-    passed "getSplinePointCatmullRom starts at its second point" (near catmull 8.0 0.0),
-    passed "getSplinePointBezierQuadratic starts at its first point" (near quadratic 0.0 0.0),
-    passed "getSplinePointBezierCubic starts at its first point" (near cubic 0.0 0.0),
-    passed "checkCollisionLines finds where two lines cross" (cross.value && near cross.collisionPoint 5.0 5.0),
-    passed "checkCollisionLines reports two parallel lines apart" (not apart.value && near apart.collisionPoint 0.0 0.0)
-  ]
-
-// The shapes texture calls, and their checks: the default font's white pixel
-// raylib starts with, a texture set in its place, raylib's own white pixel, and the first one again.
-shapesTextureScene : AppRuntime -> List Check / { Raylib.Graphics }
-let shapesTextureScene r =
-  let white = r.raylib.genImageColor 4 4 Color.white
-  let texture = r.raylib.loadTextureFromImage white
-  let _ = r.raylib.unloadImage white
-  let before = r.raylib.getShapesTexture ()
-  let beforeRectangle = r.raylib.getShapesTextureRectangle ()
-  let _ = r.raylib.setShapesTexture texture { height = 4.0, width = 3.0, x = 1.0, y = 2.0 }
-  let after = r.raylib.getShapesTexture ()
-  let afterRectangle = r.raylib.getShapesTextureRectangle ()
-  let same =
-    after.id = texture.id && after.width = texture.width && after.height = texture.height && after.mipmaps = texture.mipmaps && after.format = texture.format
-  let _ = r.raylib.setShapesTexture { texture with
-    id = 0
-  } { height = 0.0, width = 0.0, x = 0.0, y = 0.0 }
-  let again = r.raylib.getShapesTexture ()
-  let againRectangle = r.raylib.getShapesTextureRectangle ()
-  let _ = r.raylib.setShapesTexture before beforeRectangle
-  let restored = r.raylib.getShapesTexture ()
-  let restoredRectangle = r.raylib.getShapesTextureRectangle ()
-  let _ = r.raylib.unloadTexture texture
-  [
-    passed "getShapesTexture is the default font's atlas" (before.width = 128 && before.height = 128 && before.mipmaps = 1 && before.format = 2),
-    passed "getShapesTextureRectangle is the white glyph's inner rectangle" (beforeRectangle.x = 41.0 && beforeRectangle.y = 46.0 && beforeRectangle.width = 2.0 && beforeRectangle.height = 8.0),
-    passed "setShapesTexture sets the texture" same,
-    passed "setShapesTexture sets the rectangle" (afterRectangle.x = 1.0 && afterRectangle.y = 2.0 && afterRectangle.width = 3.0 && afterRectangle.height = 4.0),
-    passed "a texture without an id is raylib's white pixel" (isWhitePixel again),
-    passed "and its rectangle the unit square" (isUnitSquare againRectangle),
-    passed "the saved texture restores the first one" (restored.id = before.id && restored.width = before.width && restoredRectangle.x = beforeRectangle.x && restoredRectangle.y = beforeRectangle.y && restoredRectangle.width = beforeRectangle.width && restoredRectangle.height = beforeRectangle.height)
-  ]
-
-// Whether `texture` is the white pixel raylib falls back to: one pixel, one
-// mipmap, RGBA.
-isWhitePixel : Texture.Texture -> Bool
-let isWhitePixel texture =
-  texture.width = 1 && texture.height = 1 && texture.mipmaps = 1 && texture.format = 7
-
-// Whether `source` is the unit square at the origin.
-isUnitSquare : Rectangle.Rectangle -> Bool
-let isUnitSquare source =
-  source.x = 0.0 && source.y = 0.0 && source.width = 1.0 && source.height = 1.0
-
-// The image generators (the five patterns, the three noises and the text
-// raster) and their checks. What raylib draws from its random source is
-// checked against a second draw from the same seed, not against a value,
-// because that source is the C library's.
-imageGeneratorScene : AppRuntime -> List Check / { Raylib.Graphics }
-let imageGeneratorScene r =
-  let horizontal = r.raylib.genImageGradientLinear 4 2 0 Color.black Color.white
-  let vertical = r.raylib.genImageGradientLinear 2 4 90 Color.black Color.white
-  let radial = r.raylib.genImageGradientRadial 5 5 1.0 Color.black Color.white
-  let square = r.raylib.genImageGradientSquare 5 5 1.0 Color.black Color.white
-  let checked = r.raylib.genImageChecked 4 4 2 2 Color.red Color.blue
-  let _ = r.raylib.setRandomSeed 7
-  let noise = r.raylib.genImageWhiteNoise 4 4 0.5
-  let _ = r.raylib.setRandomSeed 7
-  let again = r.raylib.genImageWhiteNoise 4 4 0.5
-  let _ = r.raylib.setRandomSeed 7
-  let cellular = r.raylib.genImageCellular 4 4 2
-  let _ = r.raylib.setRandomSeed 7
-  let cellsAgain = r.raylib.genImageCellular 4 4 2
-  let perlin = r.raylib.genImagePerlinNoise 4 4 0 0 1.0
-  let letter = r.raylib.genImageText 8 8 "A"
-  let corner = pixel r horizontal 0 0
-  let bottom = pixel r horizontal 0 1
-  let side = pixel r vertical 1 0
-  let edge = pixel r radial 0 0
-  let middle = pixel r radial 2 2
-  let far = pixel r square 4 4
-  let red00 = pixel r checked 0 0
-  let blue20 = pixel r checked 2 0
-  let blue02 = pixel r checked 0 2
-  let red22 = pixel r checked 2 2
-  let grain = pixel r noise 1 1
-  let grainAgain = pixel r again 1 1
-  let cell00 = pixel r cellular 0 0
-  let cellAgain = pixel r cellsAgain 0 0
-  let wave00 = pixel r perlin 0 0
-  let wave11 = pixel r perlin 1 1
-  let stroke = pixel r letter 0 0
-  let rest = pixel r letter 7 7
-  let _ = unloadAll r [
-    horizontal,
-    vertical,
-    radial,
-    square,
-    checked,
-    noise,
-    again,
-    cellular,
-    cellsAgain,
-    perlin,
-    letter
-  ]
-  [
-    passed "genImageGradientLinear shades from black to near white" (sized 4 2 horizontal && corner = 0x000000FF && channelOf 24 bottom >= 250),
-    passed "genImageGradientLinear turns with its direction" (sized 2 4 vertical && side = 0xFFFFFFFF),
-    passed "genImageGradientRadial is light at its edge and dark inside" (sized 5 5 radial && edge = 0xFFFFFFFF && middle = 0x000000FF),
-    passed "genImageGradientSquare at density one stays at its inner color" (sized 5 5 square && far = 0x000000FF),
-    passed "genImageChecked alternates its two colors" (sized 4 4 checked && red00 = 0xE62937FF && blue20 = 0x0079F1FF && blue02 = 0x0079F1FF && red22 = 0xE62937FF),
-    passed "genImageWhiteNoise draws gray the seed brings back" (sized 4 4 noise && noise.format = PixelFormat.toInt PixelFormat.UncompressedR8g8b8a8 && isGray grain && grain = grainAgain),
-    passed "genImagePerlinNoise draws gray waves" (sized 4 4 perlin && isGray wave00 && isGray wave11 && not (wave00 = wave11)),
-    passed "genImageCellular draws the same cells from the same seed" (sized 4 4 cellular && cellular.format = PixelFormat.toInt PixelFormat.UncompressedR8g8b8a8 && cell00 = cellAgain),
-    passed "genImageText rasters its text in gray levels" (sized 8 8 letter && letter.format = PixelFormat.toInt PixelFormat.UncompressedGrayscale && stroke = 0x414141FF && rest = 0x000000FF)
-  ]
-
-// The text made into an image, and the text drawn into one, and their checks.
-// `imageDrawTextPro` is a TODO in raylib 6.2: it draws nothing, and the check
-// says so instead of looking for a stroke.
-imageTextScene : AppRuntime -> List Check / { Raylib.Graphics }
-let imageTextScene r =
-  let font = r.raylib.loadFont fontFile
-  let made = r.raylib.imageText "Ag" 20 Color.red
-  let smooth = r.raylib.imageTextEx font "Ag" 32.0 2.0 Color.green
-  let paper = r.raylib.genImageColor 8 8 Color.white
-  let plain = r.raylib.imageDrawText paper "A" 1 1 10 Color.blue
-  let spaced = r.raylib.imageDrawTextEx paper font "A" { x = 1.0, y = 1.0 } 10.0 1.0 Color.blue
-  let turned =
-    r.raylib.imageDrawTextPro paper font "A" {
-      x = 1.0,
-      y = 1.0
-    } { x = 0.0, y = 0.0 } 0.0 10.0 1.0 Color.blue
-  let stem = pixel r made 0 8
-  let bar = pixel r made 7 9
-  let betweenGlyphs = pixel r made 5 10
-  let tinted = pixel r smooth 5 10
-  let left = pixel r plain 1 2
-  let right = pixel r plain 6 2
-  let untouched = pixel r plain 0 1
-  let stroke = pixel r spaced 3 3
-  let noStroke = pixel r turned 1 2
-  let _ = r.raylib.unloadFont font
-  let _ = unloadAll r [made, smooth, paper, plain, spaced, turned]
-  [
-    passed "imageText colors its glyphs and sizes itself to them" (sized 26 20 made && stem = 0xE62937FF && bar = 0xE62937FF),
-    passed "imageText leaves the space between glyphs transparent" (betweenGlyphs = 0x00000000),
-    passed "imageTextEx takes the font and the tint" (sized 36 32 smooth && tinted = 0x00E430FF),
-    passed "imageDrawText draws its text in its color" (left = 0x0079F1FF && right = 0x0079F1FF),
-    passed "imageDrawText leaves the rest of the image alone" (untouched = 0xFFFFFFFF),
-    passed "imageDrawTextEx draws an anti-aliased stroke" (channelOf 0 stroke >= 240 && channelOf 24 stroke < 64),
-    passed "imageDrawTextPro draws nothing in raylib 6.2" (noStroke = 0xFFFFFFFF)
-  ]
-
-// The functions that change an image, and their checks. One base image, red
-// with blue at (0, 0), white at (1, 1) and green at (3, 2), is given to all of
-// them: each returns a second image and leaves the one it was given as it was,
-// because the shim gives raylib a copy. The last check reads the base image
-// after every call, and the scene unloads it last.
-imageTransformScene : AppRuntime -> List Check / { Raylib.Graphics }
-let imageTransformScene r =
-  let plain = r.raylib.genImageColor 4 3 Color.red
-  let blued = r.raylib.imageDrawPixel plain 0 0 Color.blue
-  let whitened = r.raylib.imageDrawPixel blued 1 1 Color.white
-  let b = r.raylib.imageDrawPixel whitened 3 2 Color.green
-  let small = r.raylib.genImageColor 3 2 Color.red
-  let padded = r.raylib.imageToPot small Color.blue
-  let cropped = r.raylib.imageCrop b { height = 2.0, width = 2.0, x = 1.0, y = 1.0 }
-  let beyond = r.raylib.imageCrop b { height = 10.0, width = 10.0, x = 2.0, y = 1.0 }
-  let piece = r.raylib.imageFromImage b { height = 2.0, width = 2.0, x = 1.0, y = 1.0 }
-  let canvas = r.raylib.imageResizeCanvas b 6 4 1 1 Color.yellow
-  let mips = r.raylib.imageMipmaps b
-  let mipsCropped = r.raylib.imageCrop mips { height = 2.0, width = 2.0, x = 1.0, y = 1.0 }
-  let mipsFlipped = r.raylib.imageFlipVertical mipsCropped
-  let black = r.raylib.genImageColor 2 2 Color.black
-  let dotted = r.raylib.imageDrawPixel black 1 1 Color.white
-  let checker = r.raylib.imageDrawPixel dotted 1 0 Color.gray
-  let smooth = r.raylib.imageResize checker 4 4
-  let blocky = r.raylib.imageResizeNn checker 4 4
-  let blurred = r.raylib.imageBlurGaussian b 2
-  let dithered = r.raylib.imageDither b 4 4 4 4
-  let gray = r.raylib.imageFormat b PixelFormat.UncompressedGrayscale
-  let upsideDown = r.raylib.imageFlipVertical b
-  let mirrored = r.raylib.imageFlipHorizontal b
-  let quarter = r.raylib.imageRotate b 90
-  let clockwise = r.raylib.imageRotateCw b
-  let counter = r.raylib.imageRotateCcw b
-  let copy = r.raylib.imageCopy b
-  let redChannel = r.raylib.imageFromChannel b 0
-  let blank = r.raylib.genImageColor 4 4 Color.blank
-  let framed = r.raylib.imageDrawRectangle blank 1 1 2 2 Color.red
-  let tight = r.raylib.imageAlphaCrop framed 0.5
-  let border = r.raylib.getImageAlphaBorder framed 0.5
-  let wholeBorder = r.raylib.getImageAlphaBorder b 0.5
-  let mask = r.raylib.genImageColor 4 3 (Color.make 128 128 128 255)
-  let masked = r.raylib.imageAlphaMask b mask
-  let faint = r.raylib.genImageColor 2 2 (Color.make 255 0 0 128)
-  let premultiplied = r.raylib.imageAlphaPremultiply faint
-  let solid = r.raylib.genImageColor 2 2 Color.red
-  let holed = r.raylib.imageDrawPixel solid 1 0 (Color.make 255 0 0 0)
-  let cleared = r.raylib.imageAlphaClear holed Color.green 0.5
-  let padded00 = pixel r padded 0 0
-  let padded30 = pixel r padded 3 0
-  let cropped00 = pixel r cropped 0 0
-  let cropped11 = pixel r cropped 1 1
-  let piece00 = pixel r piece 0 0
-  let piece11 = pixel r piece 1 1
-  let canvas00 = pixel r canvas 0 0
-  let canvas11 = pixel r canvas 1 1
-  let canvas43 = pixel r canvas 4 3
-  let mips31 = pixel r mips 3 1
-  let mipsFlipped00 = pixel r mipsFlipped 0 0
-  let mipsFlipped01 = pixel r mipsFlipped 0 1
-  let smooth00 = pixel r smooth 0 0
-  let smooth11 = pixel r smooth 1 1
-  let smooth33 = pixel r smooth 3 3
-  let blocky00 = pixel r blocky 0 0
-  let blocky11 = pixel r blocky 1 1
-  let blocky33 = pixel r blocky 3 3
-  let blurred11 = pixel r blurred 1 1
-  let dithered31 = pixel r dithered 3 1
-  let gray31 = pixel r gray 3 1
-  let upsideDown02 = pixel r upsideDown 0 2
-  let upsideDown30 = pixel r upsideDown 3 0
-  let mirrored30 = pixel r mirrored 3 0
-  let mirrored02 = pixel r mirrored 0 2
-  let quarter00 = pixel r quarter 0 0
-  let quarter10 = pixel r quarter 1 0
-  let quarter21 = pixel r quarter 2 1
-  let quarter13 = pixel r quarter 1 3
-  let clockwise20 = pixel r clockwise 2 0
-  let clockwise03 = pixel r clockwise 0 3
-  let counter03 = pixel r counter 0 3
-  let counter20 = pixel r counter 2 0
-  let copy00 = pixel r copy 0 0
-  let copy32 = pixel r copy 3 2
-  let redChannel31 = pixel r redChannel 3 1
-  let redChannel00 = pixel r redChannel 0 0
-  let tight00 = pixel r tight 0 0
-  let masked31 = pixel r masked 3 1
-  let masked00 = pixel r masked 0 0
-  let premultiplied00 = pixel r premultiplied 0 0
-  let cleared10 = pixel r cleared 1 0
-  let cleared00 = pixel r cleared 0 0
-  let b00 = pixel r b 0 0
-  let b11 = pixel r b 1 1
-  let b31 = pixel r b 3 1
-  let b32 = pixel r b 3 2
-  let _ = unloadAll r [
-    plain,
-    blued,
-    whitened,
-    b,
-    small,
-    padded,
-    cropped,
-    beyond,
-    piece,
-    canvas,
-    mips,
-    mipsCropped,
-    mipsFlipped,
-    black,
-    dotted,
-    checker,
-    smooth,
-    blocky,
-    blurred,
-    dithered,
-    gray,
-    upsideDown,
-    mirrored,
-    quarter,
-    clockwise,
-    counter,
-    copy,
-    redChannel,
-    blank,
-    framed,
-    tight,
-    mask,
-    masked,
-    faint,
-    premultiplied,
-    solid,
-    holed,
-    cleared
-  ]
-  [
-    passed "imageToPot pads to a power of two with its fill" (sized 4 2 padded && padded00 = 0xE62937FF && padded30 = 0x0079F1FF),
-    passed "imageCrop keeps the rectangle asked for" (sized 2 2 cropped && cropped00 = 0xFFFFFFFF && cropped11 = 0xE62937FF),
-    passed "imageCrop clamps a rectangle beyond the image" (sized 2 2 beyond),
-    passed "imageFromImage copies a piece" (sized 2 2 piece && piece00 = 0xFFFFFFFF && piece11 = 0xE62937FF),
-    passed "imageResizeCanvas fills around the image" (sized 6 4 canvas && canvas00 = 0xFDF900FF && canvas11 = 0x0079F1FF && canvas43 = 0x00E430FF),
-    passed "imageMipmaps makes the levels a 4x3 image holds" (mips.mipmaps = 3 && mips31 = 0xE62937FF),
-    passed "imageCrop resets the mipmap count of a mipmapped image" (mipsCropped.mipmaps = 1),
-    passed "imageFlipVertical keeps a cropped mipmapped image valid" (Image.isValid mipsFlipped && mipsFlipped00 = 0xE62937FF && mipsFlipped01 = 0xFFFFFFFF),
-    passed "imageResize interpolates between the pixels" (sized 4 4 smooth && smooth00 = 0x000000FF && between smooth11 && smooth33 = 0xFFFFFFFF),
-    passed "imageResizeNn repeats the nearest pixel" (sized 4 4 blocky && blocky00 = 0x000000FF && blocky11 = 0x000000FF && blocky33 = 0xFFFFFFFF),
-    passed "imageBlurGaussian mixes a pixel with its neighbors" (not (blurred11 = 0xFFFFFFFF) && not (blurred11 = 0xE62937FF)),
-    passed "imageDither quantizes the channels" (dithered31 = 0xEE2233FF),
-    passed "imageFormat converts to grayscale" (gray.format = PixelFormat.toInt PixelFormat.UncompressedGrayscale && gray31 = 0x636363FF),
-    passed "imageFlipVertical turns the image upside down" (upsideDown02 = 0x0079F1FF && upsideDown30 = 0x00E430FF),
-    passed "imageFlipHorizontal mirrors the image" (mirrored30 = 0x0079F1FF && mirrored02 = 0x00E430FF),
-    passed "imageRotate turns the image by degrees" (sized 3 4 quarter && quarter00 = 0x00000000 && quarter10 = 0xE62937FF && quarter21 = 0xFFFFFFFF && quarter13 = 0x00E430FF),
-    passed "imageRotateCw carries the top left corner to the top right" (sized 3 4 clockwise && clockwise20 = 0x0079F1FF && clockwise03 = 0x00E430FF),
-    passed "imageRotateCcw carries it to the bottom left" (sized 3 4 counter && counter03 = 0x0079F1FF && counter20 = 0x00E430FF),
-    passed "imageCopy keeps every pixel" (sized 4 3 copy && copy00 = 0x0079F1FF && copy32 = 0x00E430FF),
-    passed "imageFromChannel keeps one channel as gray" (redChannel.format = PixelFormat.toInt PixelFormat.UncompressedGrayscale && redChannel31 = 0xE6E6E6FF && redChannel00 = 0x000000FF),
-    passed "imageAlphaCrop cuts down to the opaque pixels" (sized 2 2 tight && tight00 = 0xE62937FF),
-    passed "getImageAlphaBorder is the opaque rectangle" (border.x = 1.0 && border.y = 1.0 && border.width = 2.0 && border.height = 2.0),
-    passed "getImageAlphaBorder of a full image is the whole image" (wholeBorder.width = 4.0 && wholeBorder.height = 3.0),
-    passed "imageAlphaMask takes its alpha from the mask" (masked31 = 0xE6293780 && masked00 = 0x0079F180),
-    passed "imageAlphaPremultiply scales the channels by the alpha" (premultiplied00 = 0x80000080),
-    passed "imageAlphaClear replaces the transparent pixels with its color" (cleared10 = 0x00E430FF && cleared00 = 0xE62937FF),
-    passed "an image given to a function that changes it is left as it was" (b00 = 0x0079F1FF && b11 = 0xFFFFFFFF && b31 = 0xE62937FF && b32 = 0x00E430FF)
-  ]
-
-// The color functions on the base image, and their checks: what each makes
-// of red, (230, 41, 55).
-imageColorScene : AppRuntime -> List Check / { Raylib.Graphics }
-let imageColorScene r =
-  let plain = r.raylib.genImageColor 4 3 Color.red
-  let blued = r.raylib.imageDrawPixel plain 0 0 Color.blue
-  let whitened = r.raylib.imageDrawPixel blued 1 1 Color.white
-  let b = r.raylib.imageDrawPixel whitened 3 2 Color.green
-  let tinted = r.raylib.imageColorTint b Color.gray
-  let inverted = r.raylib.imageColorInvert b
-  let gray = r.raylib.imageColorGrayscale b
-  let stronger = r.raylib.imageColorContrast b 50
-  let softer = r.raylib.imageColorContrast b (-50)
-  let brighter = r.raylib.imageColorBrightness b 50
-  let replaced = r.raylib.imageColorReplace b Color.red Color.yellow
-  let tinted31 = pixel r tinted 3 1
-  let inverted31 = pixel r inverted 3 1
-  let inverted11 = pixel r inverted 1 1
-  let gray31 = pixel r gray 3 1
-  let gray11 = pixel r gray 1 1
-  let stronger31 = pixel r stronger 3 1
-  let softer31 = pixel r softer 3 1
-  let brighter31 = pixel r brighter 3 1
-  let replaced31 = pixel r replaced 3 1
-  let replaced00 = pixel r replaced 0 0
-  let _ = unloadAll r [
-    plain,
-    blued,
-    whitened,
-    b,
-    tinted,
-    inverted,
-    gray,
-    stronger,
-    softer,
-    brighter,
-    replaced
-  ]
-  [
-    passed "imageColorTint multiplies each channel" (tinted31 = 0x75141CFF),
-    passed "imageColorInvert turns red to its opposite and white to black" (inverted31 = 0x19D6C8FF && inverted11 = 0x000000FF),
-    passed "imageColorGrayscale keeps the light of a color" (gray31 = 0x636363FF && gray11 = 0xFFFFFFFF),
-    passed "imageColorContrast saturates a color, and washes it out below zero" (stronger31 = 0xFF0000FF && channelOf 24 softer31 < 230 && channelOf 16 softer31 > 41),
-    passed "imageColorBrightness adds to each channel and stops at white" (brighter31 = 0xFF5B69FF),
-    passed "imageColorReplace trades one color for another" (replaced31 = 0xFDF900FF && replaced00 = 0x0079F1FF)
-  ]
-
-// The draws into an image, each on the same 8x8 white image, and their checks.
-// The image drawn on is left as it was (the shim gives raylib a copy), so the
-// scene reads it after every draw and unloads it last.
-imageDrawScene : AppRuntime -> List Check / { Raylib.Graphics }
-let imageDrawScene r =
-  let paper = r.raylib.genImageColor 8 8 Color.white
-  let source = r.raylib.genImageColor 2 2 Color.red
-  let filled = r.raylib.imageClearBackground paper Color.blue
-  let dotted = r.raylib.imageDrawPixel paper 3 1 Color.magenta
-  let placed = r.raylib.imageDrawPixelV paper { x = 2.0, y = 1.0 } Color.red
-  let diagonal = r.raylib.imageDrawLine paper 0 0 7 7 Color.blue
-  let fromPoints =
-    r.raylib.imageDrawLineV paper { x = 0.0, y = 0.0 } { x = 7.0, y = 7.0 } Color.blue
-  let thick = r.raylib.imageDrawLineEx paper { x = 0.0, y = 4.0 } { x = 7.0, y = 4.0 } 3 Color.blue
-  let tri =
-    r.raylib.imageDrawTriangle paper {
-      x = 0.0,
-      y = 0.0
-    } { x = 7.0, y = 0.0 } { x = 0.0, y = 7.0 } Color.red
-  let triG =
-    r.raylib.imageDrawTriangleGradient paper {
-      x = 0.0,
-      y = 0.0
-    } { x = 7.0, y = 0.0 } { x = 0.0, y = 7.0 } Color.red Color.green Color.blue
-  let triL =
-    r.raylib.imageDrawTriangleLines paper {
-      x = 0.0,
-      y = 0.0
-    } { x = 7.0, y = 0.0 } { x = 0.0, y = 7.0 } Color.red
-  let box = r.raylib.imageDrawRectangle paper 1 1 3 2 Color.red
-  let sizedRec =
-    r.raylib.imageDrawRectangleV paper { x = 1.0, y = 1.0 } { x = 3.0, y = 2.0 } Color.red
-  let rect =
-    r.raylib.imageDrawRectangleRec paper { height = 2.0, width = 3.0, x = 1.0, y = 1.0 } Color.red
-  let turned =
-    r.raylib.imageDrawRectanglePro paper {
-      height = 2.0,
-      width = 4.0,
-      x = 2.0,
-      y = 2.0
-    } { x = 2.0, y = 1.0 } 90.0 Color.red
-  let outline = r.raylib.imageDrawRectangleLines paper 1 1 4 3 Color.red
-  let thickOutline =
-    r.raylib.imageDrawRectangleLinesEx paper {
-      height = 3.0,
-      width = 4.0,
-      x = 1.0,
-      y = 1.0
-    } 2 Color.red
-  let gradient =
-    r.raylib.imageDrawRectangleGradientEx paper {
-      height = 4.0,
-      width = 4.0,
-      x = 0.0,
-      y = 0.0
-    } Color.red Color.green Color.blue Color.yellow
-  let disk = r.raylib.imageDrawCircle paper 3 3 3 Color.red
-  let diskV = r.raylib.imageDrawCircleV paper { x = 3.0, y = 3.0 } 3 Color.red
-  let diskG = r.raylib.imageDrawCircleGradient paper { x = 3.0, y = 3.0 } 3.5 Color.red Color.blue
-  let ring = r.raylib.imageDrawCircleLines paper 3 3 3 Color.red
-  let ringV = r.raylib.imageDrawCircleLinesV paper { x = 3.0, y = 3.0 } 3 Color.red
-  let blitted = r.raylib.imageDrawImage paper source 2 2 Color.white
-  let part =
-    r.raylib.imageDrawImageRec paper source {
-      height = 1.0,
-      width = 1.0,
-      x = 0.0,
-      y = 0.0
-    } { x = 2.0, y = 2.0 } Color.white
-  let scaled =
-    r.raylib.imageDrawImagePro paper source {
-      height = 2.0,
-      width = 2.0,
-      x = 0.0,
-      y = 0.0
-    } { height = 4.0, width = 4.0, x = 2.0, y = 2.0 } { x = 0.0, y = 0.0 } 0.0 Color.white
-  let grown = r.raylib.imageDrawImageEx paper source { x = 2.0, y = 2.0 } 0.0 2.0 Color.white
-  let first = r.raylib.imageDrawPixel paper 1 1 Color.red
-  let second = r.raylib.imageDrawPixel first 2 2 Color.blue
-  let filled00 = pixel r filled 0 0
-  let filled77 = pixel r filled 7 7
-  let dotted31 = pixel r dotted 3 1
-  let dotted00 = pixel r dotted 0 0
-  let placed21 = pixel r placed 2 1
-  let diagonal33 = pixel r diagonal 3 3
-  let diagonal10 = pixel r diagonal 1 0
-  let fromPoints33 = pixel r fromPoints 3 3
-  let thick34 = pixel r thick 3 4
-  let thick33 = pixel r thick 3 3
-  let thick36 = pixel r thick 3 6
-  let tri11 = pixel r tri 1 1
-  let tri55 = pixel r tri 5 5
-  let triG11 = pixel r triG 1 1
-  let triG60 = pixel r triG 6 0
-  let triG06 = pixel r triG 0 6
-  let triL01 = pixel r triL 0 1
-  let triL22 = pixel r triL 2 2
-  let box11 = pixel r box 1 1
-  let box43 = pixel r box 4 3
-  let sizedRec11 = pixel r sizedRec 1 1
-  let sizedRec43 = pixel r sizedRec 4 3
-  let rect32 = pixel r rect 3 2
-  let rect43 = pixel r rect 4 3
-  let turned31 = pixel r turned 3 1
-  let turned44 = pixel r turned 4 4
-  let turned23 = pixel r turned 2 3
-  let outline11 = pixel r outline 1 1
-  let outline43 = pixel r outline 4 3
-  let outline22 = pixel r outline 2 2
-  let thickOutline22 = pixel r thickOutline 2 2
-  let thickOutline43 = pixel r thickOutline 4 3
-  let thickOutline53 = pixel r thickOutline 5 3
-  let gradient00 = pixel r gradient 0 0
-  let gradient30 = pixel r gradient 3 0
-  let gradient03 = pixel r gradient 0 3
-  let gradient33 = pixel r gradient 3 3
-  let disk33 = pixel r disk 3 3
-  let disk30 = pixel r disk 3 0
-  let disk00 = pixel r disk 0 0
-  let diskV33 = pixel r diskV 3 3
-  let diskV30 = pixel r diskV 3 0
-  let diskG33 = pixel r diskG 3 3
-  let diskG63 = pixel r diskG 6 3
-  let ring30 = pixel r ring 3 0
-  let ring31 = pixel r ring 3 1
-  let ringV30 = pixel r ringV 3 0
-  let ringV31 = pixel r ringV 3 1
-  let blitted22 = pixel r blitted 2 2
-  let blitted44 = pixel r blitted 4 4
-  let part22 = pixel r part 2 2
-  let part33 = pixel r part 3 3
-  let scaled33 = pixel r scaled 3 3
-  let scaled13 = pixel r scaled 1 3
-  let grown33 = pixel r grown 3 3
-  let grown55 = pixel r grown 5 5
-  let grown66 = pixel r grown 6 6
-  let source00 = pixel r source 0 0
-  let source11 = pixel r source 1 1
-  let first22 = pixel r first 2 2
-  let first11 = pixel r first 1 1
-  let second11 = pixel r second 1 1
-  let second22 = pixel r second 2 2
-  let paper00 = pixel r paper 0 0
-  let _ = unloadAll r [
-    paper,
-    source,
-    filled,
-    dotted,
-    placed,
-    diagonal,
-    fromPoints,
-    thick,
-    tri,
-    triG,
-    triL,
-    box,
-    sizedRec,
-    rect,
-    turned,
-    outline,
-    thickOutline,
-    gradient,
-    disk,
-    diskV,
-    diskG,
-    ring,
-    ringV,
-    blitted,
-    part,
-    scaled,
-    grown,
-    first,
-    second
-  ]
-  [
-    passed "imageClearBackground fills the image" (filled00 = 0x0079F1FF && filled77 = 0x0079F1FF),
-    passed "imageDrawPixel sets one pixel" (dotted31 = 0xFF00FFFF && dotted00 = 0xFFFFFFFF),
-    passed "imageDrawPixelV sets the pixel at a point" (placed21 = 0xE62937FF),
-    passed "imageDrawLine joins its ends" (diagonal33 = 0x0079F1FF && diagonal10 = 0xFFFFFFFF),
-    passed "imageDrawLineV joins two points" (fromPoints33 = 0x0079F1FF),
-    passed "imageDrawLineEx draws a thick line" (thick34 = 0x0079F1FF && thick33 = 0x0079F1FF && thick36 = 0xFFFFFFFF),
-    passed "imageDrawTriangle fills the space between its corners" (tri11 = 0xE62937FF && tri55 = 0xFFFFFFFF),
-    passed "imageDrawTriangleGradient blends its three colors" (dominant 24 triG11 && dominant 16 triG60 && dominant 8 triG06),
-    passed "imageDrawTriangleLines draws its edges" (triL01 = 0xE62937FF && triL22 = 0xFFFFFFFF),
-    passed "imageDrawRectangle fills its rectangle" (box11 = 0xE62937FF && box43 = 0xFFFFFFFF),
-    passed "imageDrawRectangleV takes its position and size as points" (sizedRec11 = 0xE62937FF && sizedRec43 = 0xFFFFFFFF),
-    passed "imageDrawRectangleRec fills its rectangle" (rect32 = 0xE62937FF && rect43 = 0xFFFFFFFF),
-    passed "imageDrawRectanglePro turns around its origin" (turned31 = 0xE62937FF && turned44 = 0xE62937FF && turned23 = 0xFFFFFFFF),
-    passed "imageDrawRectangleLines draws its outline" (outline11 = 0xE62937FF && outline43 = 0xE62937FF && outline22 = 0xFFFFFFFF),
-    passed "imageDrawRectangleLinesEx draws a thick outline" (thickOutline22 = 0xE62937FF && thickOutline43 = 0xE62937FF && thickOutline53 = 0xFFFFFFFF),
-    passed "imageDrawRectangleGradientEx blends its corners" (gradient00 = 0xE62937FF && channelOf 24 gradient30 > 230 && channelOf 16 gradient30 > 170 && dominant 16 gradient03 && dominant 16 gradient33),
-    passed "imageDrawCircle fills its circle" (disk33 = 0xE62937FF && disk30 = 0xE62937FF && disk00 = 0xFFFFFFFF),
-    passed "imageDrawCircleV takes its center as a point" (diskV33 = 0xE62937FF && diskV30 = 0xE62937FF),
-    passed "imageDrawCircleGradient blends from the center out" (dominant 24 diskG33 && diskG63 = 0xFFFFFFFF),
-    passed "imageDrawCircleLines draws its ring" (ring30 = 0xE62937FF && ring31 = 0xFFFFFFFF),
-    passed "imageDrawCircleLinesV takes its center as a point" (ringV30 = 0xE62937FF && ringV31 = 0xFFFFFFFF),
-    passed "imageDrawImage draws a source image at a position" (blitted22 = 0xE62937FF && blitted44 = 0xFFFFFFFF),
-    passed "imageDrawImageRec draws one part of its source" (part22 = 0xE62937FF && part33 = 0xFFFFFFFF),
-    passed "imageDrawImagePro scales its source into a rectangle" (scaled33 = 0xE62937FF && scaled13 = 0xFFFFFFFF),
-    passed "imageDrawImageEx scales its source from a position" (grown33 = 0xE62937FF && grown55 = 0xE62937FF && grown66 = 0xFFFFFFFF),
-    passed "the source of a draw is left as it was" (source00 = 0xE62937FF && source11 = 0xE62937FF),
-    passed "an image drawn on is left as it was" (paper00 = 0xFFFFFFFF),
-    passed "a chain of draws keeps every earlier image" (first11 = 0xE62937FF && first22 = 0xFFFFFFFF && second11 = 0xE62937FF && second22 = 0x0079F1FF)
-  ]
-
-// The packed color of one pixel of `image`.
-pixel : AppRuntime -> Image.Image -> Int -> Int -> Int / { Raylib.Graphics }
-let pixel r image x y = Color.rgba (r.raylib.getImageColor image x y)
-
-// One channel of a packed color: red is 24, green 16, blue 8 and alpha 0.
-channelOf : Int -> Int -> Int
-let channelOf shift packed = Int.and 255 (Int.shiftRight packed shift)
-
-// Whether `image` is valid and is `width` by `height`.
-sized : Int -> Int -> Image.Image -> Bool
-let sized width height image = Image.isValid image && image.width = width && image.height = height
-
-// Whether a packed color has one value for red, green and blue, and is opaque.
-isGray : Int -> Bool
-let isGray packed =
-  channelOf 24 packed = channelOf 16 packed && channelOf 16 packed = channelOf 8 packed && channelOf 0 packed = 255
-
-// Whether the channel at `shift` is the largest of a packed color.
-dominant : Int -> Int -> Bool
-let dominant shift packed =
-  channelOf shift packed >= channelOf 24 packed && channelOf shift packed >= channelOf 16 packed && channelOf shift packed >= channelOf 8 packed
-
-// Whether the red of a packed color is strictly between black and white.
-between : Int -> Bool
-let between packed = channelOf 24 packed > 0 && channelOf 24 packed < 255
-
-// Unload every image of `images`.
-unloadAll : AppRuntime -> List Image.Image -> Unit / { Raylib.Graphics }
-let unloadAll r images =
-  match images with
-  | [] -> ()
-  | image :: rest ->
-    let _ = r.raylib.unloadImage image
-    unloadAll r rest
-
-// The polygon collision for every size its variant takes. Twelve points on
-// a circle of radius 10 around the origin make a convex polygon of each
-// size, and each holds the origin and not the point at twice the radius. A
-// pentagon with a notch, walked up its left side, over the notch, down to
-// its right corner and around the top, tells that the points arrive in the
-// order given: a convex hull would hold the notch too.
-polygonScene : AppRuntime -> List Check / { Raylib.Graphics }
-let polygonScene r =
-  let center = { x = 0.0, y = 0.0 }
-  let far = { x = 20.0, y = 0.0 }
-  let p0 = { x = 10.0, y = 0.0 }
-  let p1 = { x = 8.66, y = 5.0 }
-  let p2 = { x = 5.0, y = 8.66 }
-  let p3 = { x = 0.0, y = 10.0 }
-  let p4 = { x = -5.0, y = 8.66 }
-  let p5 = { x = -8.66, y = 5.0 }
-  let p6 = { x = -10.0, y = 0.0 }
-  let p7 = { x = -8.66, y = -5.0 }
-  let p8 = { x = -5.0, y = -8.66 }
-  let p9 = { x = 0.0, y = -10.0 }
-  let p10 = { x = 5.0, y = -8.66 }
-  let p11 = { x = 8.66, y = -5.0 }
-  let left = { x = -10.0, y = -10.0 }
-  let notch = { x = 0.0, y = -5.0 }
-  let right = { x = 10.0, y = -10.0 }
-  let topRight = { x = 10.0, y = 10.0 }
-  let topLeft = { x = -10.0, y = 10.0 }
-  let inTheNotch = { x = 0.0, y = -8.0 }
-  let besideTheNotch = { x = 8.0, y = -8.0 }
-  [
-    passed "checkCollisionPointPoly3 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly3 center p0 p4 p8 && not (r.raylib.checkCollisionPointPoly3 far p0 p4 p8)),
-    passed "checkCollisionPointPoly4 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly4 center p0 p3 p6 p9 && not (r.raylib.checkCollisionPointPoly4 far p0 p3 p6 p9)),
-    passed "checkCollisionPointPoly5 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly5 center p0 p2 p4 p7 p10 && not (r.raylib.checkCollisionPointPoly5 far p0 p2 p4 p7 p10)),
-    passed "checkCollisionPointPoly6 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly6 center p0 p2 p4 p6 p8 p10 && not (r.raylib.checkCollisionPointPoly6 far p0 p2 p4 p6 p8 p10)),
-    passed "checkCollisionPointPoly7 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly7 center p0 p2 p4 p5 p7 p9 p11 && not (r.raylib.checkCollisionPointPoly7 far p0 p2 p4 p5 p7 p9 p11)),
-    passed "checkCollisionPointPoly8 tells a polygon's inside from its outside" (r.raylib.checkCollisionPointPoly8 center p0 p1 p3 p4 p6 p7 p9 p11 && not (r.raylib.checkCollisionPointPoly8 far p0 p1 p3 p4 p6 p7 p9 p11)),
-    passed "a polygon keeps the order of its points: a notch is outside" (r.raylib.checkCollisionPointPoly5 center left notch right topRight topLeft && not (r.raylib.checkCollisionPointPoly5 inTheNotch left notch right topRight topLeft) && r.raylib.checkCollisionPointPoly5 besideTheNotch left notch right topRight topLeft)
-  ]
-
-// The strips, fans and triangle strips drawn into an image, every size
-// its variant takes, each on the same white image with the four corners
-// for points. A line strip walks the square and starts at its first
-// corner; a fan and a strip fill their first triangle, and with more
-// points the square. The image drawn on is left as it was.
-imageVariantScene : AppRuntime -> List Check / { Raylib.Graphics }
-let imageVariantScene r =
-  let paper = r.raylib.genImageColor 8 8 Color.white
-  let c0 = { x = 0.0, y = 0.0 }
-  let c1 = { x = 7.0, y = 0.0 }
-  let c2 = { x = 7.0, y = 7.0 }
-  let c3 = { x = 0.0, y = 7.0 }
-  let mid = { x = 3.0, y = 3.0 }
-  let line2 = r.raylib.imageDrawLineStrip2 paper c0 c1 Color.blue
-  let line3 = r.raylib.imageDrawLineStrip3 paper c0 c1 c2 Color.blue
-  let line4 = r.raylib.imageDrawLineStrip4 paper c0 c1 c2 c3 Color.blue
-  let line5 = r.raylib.imageDrawLineStrip5 paper c0 c1 c2 c3 c0 Color.blue
-  let line6 = r.raylib.imageDrawLineStrip6 paper c0 c1 c2 c3 c0 c1 Color.blue
-  let line7 = r.raylib.imageDrawLineStrip7 paper c0 c1 c2 c3 c0 c1 c2 Color.blue
-  let line8 = r.raylib.imageDrawLineStrip8 paper c0 c1 c2 c3 c0 c1 c2 c3 Color.blue
-  let fan3 = r.raylib.imageDrawTriangleFan3 paper mid c0 c1 Color.red
-  let fan4 = r.raylib.imageDrawTriangleFan4 paper mid c0 c1 c2 Color.red
-  let fan5 = r.raylib.imageDrawTriangleFan5 paper mid c0 c1 c2 c3 Color.red
-  let fan6 = r.raylib.imageDrawTriangleFan6 paper mid c0 c1 c2 c3 c0 Color.red
-  let fan7 = r.raylib.imageDrawTriangleFan7 paper mid c0 c1 c2 c3 c0 c1 Color.red
-  let fan8 = r.raylib.imageDrawTriangleFan8 paper mid c0 c1 c2 c3 c0 c1 c2 Color.red
-  let strip3 = r.raylib.imageDrawTriangleStrip3 paper c0 c3 c1 Color.red
-  let strip4 = r.raylib.imageDrawTriangleStrip4 paper c0 c3 c1 c2 Color.red
-  let strip5 = r.raylib.imageDrawTriangleStrip5 paper c0 c3 c1 c2 c0 Color.red
-  let strip6 = r.raylib.imageDrawTriangleStrip6 paper c0 c3 c1 c2 c0 c3 Color.red
-  let strip7 = r.raylib.imageDrawTriangleStrip7 paper c0 c3 c1 c2 c0 c3 c1 Color.red
-  let strip8 = r.raylib.imageDrawTriangleStrip8 paper c0 c3 c1 c2 c0 c3 c1 c2 Color.red
-  let line200 = pixel r line2 0 0
-  let line300 = pixel r line3 0 0
-  let line400 = pixel r line4 0 0
-  let line500 = pixel r line5 0 0
-  let line600 = pixel r line6 0 0
-  let line700 = pixel r line7 0 0
-  let line800 = pixel r line8 0 0
-  let fan31 = pixel r fan3 3 1
-  let fan41 = pixel r fan4 3 1
-  let fan51 = pixel r fan5 3 1
-  let fan61 = pixel r fan6 3 1
-  let fan71 = pixel r fan7 3 1
-  let fan81 = pixel r fan8 3 1
-  let fan3Left = pixel r fan3 0 4
-  let fan6Left = pixel r fan6 0 4
-  let strip31 = pixel r strip3 1 1
-  let strip41 = pixel r strip4 1 1
-  let strip51 = pixel r strip5 1 1
-  let strip61 = pixel r strip6 1 1
-  let strip71 = pixel r strip7 1 1
-  let strip81 = pixel r strip8 1 1
-  let strip3Far = pixel r strip3 6 6
-  let strip4Far = pixel r strip4 6 6
-  let paper00 = pixel r paper 0 0
-  let _ = unloadAll r [
-    paper,
-    line2,
-    line3,
-    line4,
-    line5,
-    line6,
-    line7,
-    line8,
-    fan3,
-    fan4,
-    fan5,
-    fan6,
-    fan7,
-    fan8,
-    strip3,
-    strip4,
-    strip5,
-    strip6,
-    strip7,
-    strip8
-  ]
-  [
-    passed "imageDrawLineStrip2 starts at its first corner" (line200 = 0x0079F1FF),
-    passed "imageDrawLineStrip3 starts at its first corner" (line300 = 0x0079F1FF),
-    passed "imageDrawLineStrip4 starts at its first corner" (line400 = 0x0079F1FF),
-    passed "imageDrawLineStrip5 starts at its first corner" (line500 = 0x0079F1FF),
-    passed "imageDrawLineStrip6 starts at its first corner" (line600 = 0x0079F1FF),
-    passed "imageDrawLineStrip7 starts at its first corner" (line700 = 0x0079F1FF),
-    passed "imageDrawLineStrip8 starts at its first corner" (line800 = 0x0079F1FF),
-    passed "imageDrawTriangleFan3 fills its first triangle" (fan31 = 0xE62937FF),
-    passed "imageDrawTriangleFan4 fills its first triangle" (fan41 = 0xE62937FF),
-    passed "imageDrawTriangleFan5 fills its first triangle" (fan51 = 0xE62937FF),
-    passed "imageDrawTriangleFan6 fills its first triangle" (fan61 = 0xE62937FF),
-    passed "imageDrawTriangleFan7 fills its first triangle" (fan71 = 0xE62937FF),
-    passed "imageDrawTriangleFan8 fills its first triangle" (fan81 = 0xE62937FF),
-    passed "imageDrawTriangleFan3 draws one triangle and no more" (fan3Left = 0xFFFFFFFF),
-    passed "imageDrawTriangleFan6 closes around the square" (fan6Left = 0xE62937FF),
-    passed "imageDrawTriangleStrip3 fills its first triangle" (strip31 = 0xE62937FF),
-    passed "imageDrawTriangleStrip4 fills its first triangle" (strip41 = 0xE62937FF),
-    passed "imageDrawTriangleStrip5 fills its first triangle" (strip51 = 0xE62937FF),
-    passed "imageDrawTriangleStrip6 fills its first triangle" (strip61 = 0xE62937FF),
-    passed "imageDrawTriangleStrip7 fills its first triangle" (strip71 = 0xE62937FF),
-    passed "imageDrawTriangleStrip8 fills its first triangle" (strip81 = 0xE62937FF),
-    passed "imageDrawTriangleStrip3 draws one triangle and no more" (strip3Far = 0xFFFFFFFF),
-    passed "imageDrawTriangleStrip4 fills the square" (strip4Far = 0xE62937FF),
-    passed "the image every strip was drawn on is left as it was" (paper00 = 0xFFFFFFFF)
-  ]
-
-// A placer of the points of one cell of the frame: `within x0 y0` is
-// a function from an offset to the point at that offset from (x0, y0).
-within : Float -> Float -> Float -> Float -> Vector2.Vector2
-let within x0 y0 dx dy = { x = x0 + dx, y = y0 + dy }
-
-// The fixed-size variants of the pointer-array draws, in the free band
-// at the right of the frame: every size of every strip, fan and spline,
-// five to a row, each a zigzag across its cell.
-drawVariants : AppRuntime -> Unit / { Raylib.Graphics }
-let drawVariants r =
-  let c0 = within 380.0 180.0
-  let _ = r.raylib.drawLineStrip2 (c0 0.0 0.0) (c0 40.0 6.0) Color.gray
-  let c1 = within 428.0 180.0
-  let _ = r.raylib.drawLineStrip3 (c1 0.0 0.0) (c1 20.0 6.0) (c1 40.0 0.0) Color.gray
-  let c2 = within 476.0 180.0
-  let _ = r.raylib.drawLineStrip4 (c2 0.0 0.0) (c2 13.0 6.0) (c2 27.0 0.0) (c2 40.0 6.0) Color.gray
-  let c3 = within 524.0 180.0
-  let _ =
-    r.raylib.drawLineStrip5 (c3 0.0 0.0) (c3 10.0 6.0) (c3 20.0 0.0) (c3 30.0 6.0) (c3 40.0 0.0) Color.gray
-  let c4 = within 572.0 180.0
-  let _ =
-    r.raylib.drawLineStrip6 (c4 0.0 0.0) (c4 8.0 6.0) (c4 16.0 0.0) (c4 24.0 6.0) (c4 32.0 0.0) (c4 40.0 6.0) Color.gray
-  let c5 = within 380.0 192.0
-  let _ =
-    r.raylib.drawLineStrip7 (c5 0.0 0.0) (c5 7.0 6.0) (c5 13.0 0.0) (c5 20.0 6.0) (c5 27.0 0.0) (c5 33.0 6.0) (c5 40.0 0.0) Color.gray
-  let c6 = within 428.0 192.0
-  let _ =
-    r.raylib.drawLineStrip8 (c6 0.0 0.0) (c6 6.0 6.0) (c6 11.0 0.0) (c6 17.0 6.0) (c6 23.0 0.0) (c6 29.0 6.0) (c6 34.0 0.0) (c6 40.0 6.0) Color.gray
-  let c7 = within 476.0 192.0
-  let _ = r.raylib.drawTriangleFan3 (c7 0.0 0.0) (c7 20.0 6.0) (c7 40.0 0.0) Color.gray
-  let c8 = within 524.0 192.0
-  let _ =
-    r.raylib.drawTriangleFan4 (c8 0.0 0.0) (c8 13.0 6.0) (c8 27.0 0.0) (c8 40.0 6.0) Color.gray
-  let c9 = within 572.0 192.0
-  let _ =
-    r.raylib.drawTriangleFan5 (c9 0.0 0.0) (c9 10.0 6.0) (c9 20.0 0.0) (c9 30.0 6.0) (c9 40.0 0.0) Color.gray
-  let c10 = within 380.0 204.0
-  let _ =
-    r.raylib.drawTriangleFan6 (c10 0.0 0.0) (c10 8.0 6.0) (c10 16.0 0.0) (c10 24.0 6.0) (c10 32.0 0.0) (c10 40.0 6.0) Color.gray
-  let c11 = within 428.0 204.0
-  let _ =
-    r.raylib.drawTriangleFan7 (c11 0.0 0.0) (c11 7.0 6.0) (c11 13.0 0.0) (c11 20.0 6.0) (c11 27.0 0.0) (c11 33.0 6.0) (c11 40.0 0.0) Color.gray
-  let c12 = within 476.0 204.0
-  let _ =
-    r.raylib.drawTriangleFan8 (c12 0.0 0.0) (c12 6.0 6.0) (c12 11.0 0.0) (c12 17.0 6.0) (c12 23.0 0.0) (c12 29.0 6.0) (c12 34.0 0.0) (c12 40.0 6.0) Color.gray
-  let c13 = within 524.0 204.0
-  let _ = r.raylib.drawTriangleStrip3 (c13 0.0 0.0) (c13 20.0 6.0) (c13 40.0 0.0) Color.gray
-  let c14 = within 572.0 204.0
-  let _ =
-    r.raylib.drawTriangleStrip4 (c14 0.0 0.0) (c14 13.0 6.0) (c14 27.0 0.0) (c14 40.0 6.0) Color.gray
-  let c15 = within 380.0 216.0
-  let _ =
-    r.raylib.drawTriangleStrip5 (c15 0.0 0.0) (c15 10.0 6.0) (c15 20.0 0.0) (c15 30.0 6.0) (c15 40.0 0.0) Color.gray
-  let c16 = within 428.0 216.0
-  let _ =
-    r.raylib.drawTriangleStrip6 (c16 0.0 0.0) (c16 8.0 6.0) (c16 16.0 0.0) (c16 24.0 6.0) (c16 32.0 0.0) (c16 40.0 6.0) Color.gray
-  let c17 = within 476.0 216.0
-  let _ =
-    r.raylib.drawTriangleStrip7 (c17 0.0 0.0) (c17 7.0 6.0) (c17 13.0 0.0) (c17 20.0 6.0) (c17 27.0 0.0) (c17 33.0 6.0) (c17 40.0 0.0) Color.gray
-  let c18 = within 524.0 216.0
-  let _ =
-    r.raylib.drawTriangleStrip8 (c18 0.0 0.0) (c18 6.0 6.0) (c18 11.0 0.0) (c18 17.0 6.0) (c18 23.0 0.0) (c18 29.0 6.0) (c18 34.0 0.0) (c18 40.0 6.0) Color.gray
-  let c19 = within 572.0 216.0
-  let _ = r.raylib.drawSplineLinear2 (c19 0.0 0.0) (c19 40.0 6.0) 1.0 Color.gray
-  let c20 = within 380.0 228.0
-  let _ = r.raylib.drawSplineLinear3 (c20 0.0 0.0) (c20 20.0 6.0) (c20 40.0 0.0) 1.0 Color.gray
-  let c21 = within 428.0 228.0
-  let _ =
-    r.raylib.drawSplineLinear4 (c21 0.0 0.0) (c21 13.0 6.0) (c21 27.0 0.0) (c21 40.0 6.0) 1.0 Color.gray
-  let c22 = within 476.0 228.0
-  let _ =
-    r.raylib.drawSplineLinear5 (c22 0.0 0.0) (c22 10.0 6.0) (c22 20.0 0.0) (c22 30.0 6.0) (c22 40.0 0.0) 1.0 Color.gray
-  let c23 = within 524.0 228.0
-  let _ =
-    r.raylib.drawSplineLinear6 (c23 0.0 0.0) (c23 8.0 6.0) (c23 16.0 0.0) (c23 24.0 6.0) (c23 32.0 0.0) (c23 40.0 6.0) 1.0 Color.gray
-  let c24 = within 572.0 228.0
-  let _ =
-    r.raylib.drawSplineLinear7 (c24 0.0 0.0) (c24 7.0 6.0) (c24 13.0 0.0) (c24 20.0 6.0) (c24 27.0 0.0) (c24 33.0 6.0) (c24 40.0 0.0) 1.0 Color.gray
-  let c25 = within 380.0 240.0
-  let _ =
-    r.raylib.drawSplineLinear8 (c25 0.0 0.0) (c25 6.0 6.0) (c25 11.0 0.0) (c25 17.0 6.0) (c25 23.0 0.0) (c25 29.0 6.0) (c25 34.0 0.0) (c25 40.0 6.0) 1.0 Color.gray
-  let c26 = within 428.0 240.0
-  let _ =
-    r.raylib.drawSplineBasis4 (c26 0.0 0.0) (c26 13.0 6.0) (c26 27.0 0.0) (c26 40.0 6.0) 1.0 Color.gray
-  let c27 = within 476.0 240.0
-  let _ =
-    r.raylib.drawSplineBasis5 (c27 0.0 0.0) (c27 10.0 6.0) (c27 20.0 0.0) (c27 30.0 6.0) (c27 40.0 0.0) 1.0 Color.gray
-  let c28 = within 524.0 240.0
-  let _ =
-    r.raylib.drawSplineBasis6 (c28 0.0 0.0) (c28 8.0 6.0) (c28 16.0 0.0) (c28 24.0 6.0) (c28 32.0 0.0) (c28 40.0 6.0) 1.0 Color.gray
-  let c29 = within 572.0 240.0
-  let _ =
-    r.raylib.drawSplineBasis7 (c29 0.0 0.0) (c29 7.0 6.0) (c29 13.0 0.0) (c29 20.0 6.0) (c29 27.0 0.0) (c29 33.0 6.0) (c29 40.0 0.0) 1.0 Color.gray
-  let c30 = within 380.0 252.0
-  let _ =
-    r.raylib.drawSplineBasis8 (c30 0.0 0.0) (c30 6.0 6.0) (c30 11.0 0.0) (c30 17.0 6.0) (c30 23.0 0.0) (c30 29.0 6.0) (c30 34.0 0.0) (c30 40.0 6.0) 1.0 Color.gray
-  let c31 = within 428.0 252.0
-  let _ =
-    r.raylib.drawSplineCatmullRom4 (c31 0.0 0.0) (c31 13.0 6.0) (c31 27.0 0.0) (c31 40.0 6.0) 1.0 Color.gray
-  let c32 = within 476.0 252.0
-  let _ =
-    r.raylib.drawSplineCatmullRom5 (c32 0.0 0.0) (c32 10.0 6.0) (c32 20.0 0.0) (c32 30.0 6.0) (c32 40.0 0.0) 1.0 Color.gray
-  let c33 = within 524.0 252.0
-  let _ =
-    r.raylib.drawSplineCatmullRom6 (c33 0.0 0.0) (c33 8.0 6.0) (c33 16.0 0.0) (c33 24.0 6.0) (c33 32.0 0.0) (c33 40.0 6.0) 1.0 Color.gray
-  let c34 = within 572.0 252.0
-  let _ =
-    r.raylib.drawSplineCatmullRom7 (c34 0.0 0.0) (c34 7.0 6.0) (c34 13.0 0.0) (c34 20.0 6.0) (c34 27.0 0.0) (c34 33.0 6.0) (c34 40.0 0.0) 1.0 Color.gray
-  let c35 = within 380.0 264.0
-  let _ =
-    r.raylib.drawSplineCatmullRom8 (c35 0.0 0.0) (c35 6.0 6.0) (c35 11.0 0.0) (c35 17.0 6.0) (c35 23.0 0.0) (c35 29.0 6.0) (c35 34.0 0.0) (c35 40.0 6.0) 1.0 Color.gray
-  let c36 = within 428.0 264.0
-  let _ =
-    r.raylib.drawSplineBezierQuadratic3 (c36 0.0 0.0) (c36 20.0 6.0) (c36 40.0 0.0) 1.0 Color.gray
-  let c37 = within 476.0 264.0
-  let _ =
-    r.raylib.drawSplineBezierQuadratic5 (c37 0.0 0.0) (c37 10.0 6.0) (c37 20.0 0.0) (c37 30.0 6.0) (c37 40.0 0.0) 1.0 Color.gray
-  let c38 = within 524.0 264.0
-  let _ =
-    r.raylib.drawSplineBezierQuadratic7 (c38 0.0 0.0) (c38 7.0 6.0) (c38 13.0 0.0) (c38 20.0 6.0) (c38 27.0 0.0) (c38 33.0 6.0) (c38 40.0 0.0) 1.0 Color.gray
-  let c39 = within 572.0 264.0
-  let _ =
-    r.raylib.drawSplineBezierCubic4 (c39 0.0 0.0) (c39 13.0 6.0) (c39 27.0 0.0) (c39 40.0 6.0) 1.0 Color.gray
-  let c40 = within 380.0 276.0
-  let _ =
-    r.raylib.drawSplineBezierCubic7 (c40 0.0 0.0) (c40 7.0 6.0) (c40 13.0 0.0) (c40 20.0 6.0) (c40 27.0 0.0) (c40 33.0 6.0) (c40 40.0 0.0) 1.0 Color.gray
-  ()
-
-// One frame that draws through every mode, shape, texture and text call. It
-// takes the render target, the texture and the font to draw with.
-draw : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Font.Font -> Unit / { Raylib.Graphics }
-let draw r target texture font =
-  let _ = r.raylib.beginDrawing ()
-  let _ = r.raylib.clearBackground Color.raywhite
-  let _ = r.raylib.beginTextureMode target
-  let _ = r.raylib.clearBackground Color.blue
-  let _ = r.raylib.drawRectangle 2 2 12 12 Color.white
-  let _ = r.raylib.endTextureMode ()
-  let _ = r.raylib.beginBlendMode BlendMode.Additive
-  let _ = r.raylib.drawRectangle 380 20 40 40 Color.red
-  let _ = r.raylib.endBlendMode ()
-  let _ = r.raylib.beginScissorMode 450 20 40 40
-  let _ = r.raylib.drawRectangle 450 10 60 60 Color.green
-  let _ = r.raylib.endScissorMode ()
-  let _ = r.raylib.beginMode2D camera
-  let _ = drawShapes r
-  let _ = drawVariants r
-  let _ = r.raylib.endMode2D ()
-  let _ = r.raylib.drawRectangle 540 290 40 40 (Color.fade Color.red 0.5)
-  let _ = r.raylib.drawRectangle 590 290 40 40 (Color.lerp Color.blue Color.magenta 0.5)
-  let _ = drawTextures r texture
-  let _ = r.raylib.drawFps 10 380
-  let _ = r.raylib.drawTextEx font "Hello" { x = 120.0, y = 340.0 } 24.0 2.0 Color.black
-  let _ =
-    r.raylib.drawTextPro font "Pro" {
-      x = 300.0,
-      y = 340.0
-    } { x = 0.0, y = 0.0 } 0.25 24.0 2.0 Color.black
-  let _ = r.raylib.drawTextCodepoint font 'A' { x = 480.0, y = 340.0 } 24.0 Color.black
-  let _ = r.raylib.endDrawing ()
-  ()
-
-// The texture draws of one frame, at the right of the shapes.
-drawTextures : AppRuntime -> Texture.Texture -> Unit / { Raylib.Graphics }
-let drawTextures r texture =
-  let patch = {
-    bottom = 6,
-    layout = NPatchLayout.toInt NPatchLayout.NinePatch,
-    left = 2,
-    right = 6,
-    source = { height = 8.0, width = 8.0, x = 0.0, y = 0.0 },
-    top = 2
-  }
-  let _ = r.raylib.drawTexture texture 340 100 Color.white
-  let _ = r.raylib.drawTextureV texture { x = 360.0, y = 100.0 } Color.white
-  let _ = r.raylib.drawTextureEx texture { x = 380.0, y = 100.0 } 0.5 2.0 Color.white
-  let _ =
-    r.raylib.drawTextureRec texture {
-      height = 4.0,
-      width = 4.0,
-      x = 0.0,
-      y = 0.0
-    } { x = 410.0, y = 100.0 } Color.white
-  let _ =
-    r.raylib.drawTexturePro texture {
-      height = 8.0,
-      width = 8.0,
-      x = 0.0,
-      y = 0.0
-    } { height = 32.0, width = 32.0, x = 440.0, y = 100.0 } { x = 0.0, y = 0.0 } 0.0 Color.white
-  let _ =
-    r.raylib.drawTextureNPatch texture patch {
-      height = 40.0,
-      width = 60.0,
-      x = 490.0,
-      y = 100.0
-    } { x = 0.0, y = 0.0 } 0.0 Color.white
-  ()
-
-// The shape draws of one frame, inside the 2D camera.
-drawShapes : AppRuntime -> Unit / { Raylib.Graphics }
-let drawShapes r =
-  let _ = r.raylib.drawPixel 5 5 Color.black
-  let _ = r.raylib.drawPixelV { x = 7.0, y = 5.0 } Color.black
-  let _ = r.raylib.drawLine 10 10 50 10 Color.black
-  let _ = r.raylib.drawLineV { x = 10.0, y = 14.0 } { x = 50.0, y = 14.0 } Color.black
-  let _ = r.raylib.drawLineEx { x = 10.0, y = 18.0 } { x = 50.0, y = 18.0 } 2.0 Color.black
-  let _ = r.raylib.drawLineBezier { x = 10.0, y = 22.0 } { x = 50.0, y = 22.0 } 2.0 Color.black
-  let _ = r.raylib.drawLineDashed { x = 10.0, y = 26.0 } { x = 50.0, y = 26.0 } 2 2 Color.black
-  let _ =
-    r.raylib.drawTriangle {
-      x = 60.0,
-      y = 30.0
-    } { x = 70.0, y = 10.0 } { x = 80.0, y = 30.0 } Color.red
-  let _ =
-    r.raylib.drawTriangleGradient {
-      x = 60.0,
-      y = 50.0
-    } { x = 70.0, y = 30.0 } { x = 80.0, y = 50.0 } Color.red Color.blue Color.green
-  let _ =
-    r.raylib.drawTriangleLines {
-      x = 60.0,
-      y = 70.0
-    } { x = 70.0, y = 50.0 } { x = 80.0, y = 70.0 } Color.black
-  let _ =
-    r.raylib.drawTriangleLinesEx {
-      x = 60.0,
-      y = 90.0
-    } { x = 70.0, y = 70.0 } { x = 80.0, y = 90.0 } 2.0 Color.black
-  let _ = r.raylib.drawRectangleV { x = 90.0, y = 10.0 } { x = 20.0, y = 8.0 } Color.gray
-  let _ = r.raylib.drawRectangleRec { height = 8.0, width = 20.0, x = 90.0, y = 22.0 } Color.gray
-  let _ =
-    r.raylib.drawRectanglePro {
-      height = 8.0,
-      width = 20.0,
-      x = 90.0,
-      y = 34.0
-    } { x = 10.0, y = 4.0 } 0.25 Color.gray
-  let _ = r.raylib.drawRectangleGradientV 90 46 20 8 Color.white Color.black
-  let _ = r.raylib.drawRectangleGradientH 90 58 20 8 Color.white Color.black
-  let _ =
-    r.raylib.drawRectangleGradientEx {
-      height = 8.0,
-      width = 20.0,
-      x = 90.0,
-      y = 70.0
-    } Color.white Color.black Color.black Color.white
-  let _ = r.raylib.drawRectangleLines 120 10 20 8 Color.gray
-  let _ =
-    r.raylib.drawRectangleLinesEx { height = 8.0, width = 20.0, x = 120.0, y = 22.0 } 2.0 Color.gray
+    say r "Shapes: drawRectangle, drawCircle, drawLine, drawPoly, splines" 24 64 22 Color.black
+  let _ = r.raylib.drawRectangle 24 100 180 90 Color.maroon
+  let _ = r.raylib.drawRectangleLines 24 100 180 90 Color.black
   let _ =
     r.raylib.drawRectangleRounded {
-      height = 8.0,
-      width = 20.0,
-      x = 120.0,
-      y = 34.0
-    } 0.5 8 Color.gray
+      height = 90.0,
+      width = 180.0,
+      x = 228.0,
+      y = 100.0
+    } 0.4 12 Color.skyblue
+  let _ = r.raylib.drawCircle 500 145 44.0 Color.gold
+  let _ = r.raylib.drawCircleGradient { x = 580.0, y = 145.0 } 44.0 Color.white Color.violet
+  let _ = r.raylib.drawLine 24 230 420 230 Color.darkgreen
+  let _ = r.raylib.drawLineEx { x = 24.0, y = 250.0 } { x = 420.0, y = 250.0 } 6.0 Color.maroon
+  let _ = r.raylib.drawPoly { x = 700.0, y = 145.0 } 6 52.0 20.0 Color.lime
+  let _ = r.raylib.drawPolyLines { x = 820.0, y = 145.0 } 5 52.0 0.0 Color.black
   let _ =
-    r.raylib.drawRectangleRoundedLines {
-      height = 8.0,
-      width = 20.0,
-      x = 120.0,
-      y = 46.0
-    } 0.5 8 Color.gray
-  let _ =
-    r.raylib.drawRectangleRoundedLinesEx {
-      height = 8.0,
-      width = 20.0,
-      x = 120.0,
-      y = 58.0
-    } 0.5 8 2.0 Color.gray
-  let _ = r.raylib.drawPoly { x = 150.0, y = 80.0 } 6 20.0 0.0 Color.gray
-  let _ = r.raylib.drawPolyLines { x = 150.0, y = 130.0 } 6 20.0 0.0 Color.gray
-  let _ = r.raylib.drawPolyLinesEx { x = 150.0, y = 180.0 } 6 20.0 0.0 2.0 Color.gray
-  let _ = r.raylib.drawCircle 200 30 20.0 Color.gray
-  let _ = r.raylib.drawCircleV { x = 200.0, y = 80.0 } 20.0 Color.gray
-  let _ = r.raylib.drawCircleGradient { x = 200.0, y = 130.0 } 20.0 Color.white Color.black
-  let _ = r.raylib.drawCircleSector { x = 250.0, y = 30.0 } 20.0 0.0 90.0 8 Color.gray
-  let _ = r.raylib.drawCircleSectorLines { x = 250.0, y = 80.0 } 20.0 0.0 90.0 8 Color.gray
-  let _ = r.raylib.drawCircleSectorLinesEx { x = 250.0, y = 130.0 } 20.0 0.0 90.0 8 2.0 Color.gray
-  let _ = r.raylib.drawCircleLines 300 30 20.0 Color.gray
-  let _ = r.raylib.drawCircleLinesV { x = 300.0, y = 80.0 } 20.0 Color.gray
-  let _ = r.raylib.drawCircleLinesEx { x = 300.0, y = 130.0 } 20.0 2.0 Color.gray
-  let _ = r.raylib.drawEllipse 40 160 20.0 10.0 Color.gray
-  let _ = r.raylib.drawEllipseV { x = 90.0, y = 160.0 } 20.0 10.0 Color.gray
-  let _ = r.raylib.drawEllipseLines 140 160 20.0 10.0 Color.gray
-  let _ = r.raylib.drawEllipseLinesV { x = 190.0, y = 160.0 } 20.0 10.0 Color.gray
-  let _ = r.raylib.drawEllipseLinesEx { x = 240.0, y = 160.0 } 20.0 10.0 2.0 Color.gray
-  let _ = r.raylib.drawRing { x = 290.0, y = 160.0 } 10.0 20.0 0.0 360.0 8 Color.gray
-  let _ = r.raylib.drawRingLines { x = 290.0, y = 205.0 } 10.0 18.0 0.0 360.0 8 Color.gray
-  let _ = r.raylib.drawRingLinesEx { x = 290.0, y = 240.0 } 10.0 16.0 0.0 360.0 8 2.0 Color.gray
-  let _ =
-    r.raylib.drawSplineSegmentLinear { x = 10.0, y = 200.0 } { x = 60.0, y = 200.0 } 2.0 Color.gray
-  let _ =
-    r.raylib.drawSplineSegmentBasis {
-      x = 10.0,
-      y = 206.0
-    } { x = 30.0, y = 196.0 } { x = 50.0, y = 216.0 } { x = 70.0, y = 206.0 } 2.0 Color.gray
-  let _ =
-    r.raylib.drawSplineSegmentCatmullRom {
-      x = 80.0,
-      y = 206.0
-    } { x = 100.0, y = 196.0 } { x = 120.0, y = 216.0 } { x = 140.0, y = 206.0 } 2.0 Color.gray
-  let _ =
-    r.raylib.drawSplineSegmentBezierQuadratic {
-      x = 150.0,
-      y = 206.0
-    } { x = 180.0, y = 186.0 } { x = 210.0, y = 206.0 } 2.0 Color.gray
-  let _ =
-    r.raylib.drawSplineSegmentBezierCubic {
-      x = 10.0,
-      y = 230.0
-    } { x = 30.0, y = 210.0 } { x = 50.0, y = 250.0 } { x = 70.0, y = 230.0 } 2.0 Color.gray
-  ()
+    r.raylib.drawSplineLinear3 {
+      x = 24.0,
+      y = 330.0
+    } { x = 220.0, y = 270.0 } { x = 420.0, y = 330.0 } 4.0 Color.violet
+  let _ = r.raylib.drawRectangle (24 + slide) 380 60 40 Color.maroon
+  let _ = say r "The maroon block moves with the frame count your loop keeps." 24 440 18 Color.black
+  caption r "Every call above is one wrapper in src/Shapes.fai."
 
-// The frame loop: the drawing scene once per frame, until the window closes or
-// the frame limit is reached.
-go : AppRuntime -> RenderTexture.RenderTexture -> Texture.Texture -> Font.Font -> Int -> Unit / { Raylib.Graphics }
-let go r target texture font frames =
-  if r.raylib.windowShouldClose () || frames >= frameLimit then
-    ()
-  else
-    let _ = draw r target texture font
-    go r target texture font (frames + 1)
+// Scene 2: text, the default font and a UTF-8 font.
+textScene : AppRuntime -> Show -> Unit / { Raylib.Graphics }
+let textScene r show =
+  let sample = "Héllo αβΩ — UTF-8"
+  let measured = r.raylib.measureTextCodepointsUtf8 show.font sample 28.0 1.0
+  let plain = r.raylib.measureText "measureText sizes the default font" 20
+  let _ = say r "Text: drawText with the default font" 24 64 22 Color.black
+  let _ = r.raylib.drawText "The default font at 28" 24 100 28 Color.maroon
+  let _ = r.raylib.drawText "measureText sizes the default font" 24 140 20 Color.black
+  let _ = r.raylib.drawRectangleLines 24 132 (plain + 8) 30 Color.darkgray
+  let _ = say r "A loaded font, drawn from a UTF-8 string:" 24 200 22 Color.black
+  let _ =
+    r.raylib.drawTextCodepointsUtf8 show.font sample {
+      x = 24.0,
+      y = 236.0
+    } 28.0 1.0 Color.darkgreen
+  let _ =
+    r.raylib.drawRectangleLines 24 232 (Float.toInt measured.x + 8) (Float.toInt measured.y + 8) Color.darkgray
+  let _ = say r "loadFontExUtf8 loads the glyphs of the string you pass it;" 24 300 18 Color.black
+  let _ =
+    say r "drawTextCodepointsUtf8 draws them, measureTextCodepointsUtf8 sizes them." 24 326 18 Color.black
+  caption r "The box is the measured size: text you can lay out, not just draw."
 
-// `frames` empty frames, so the window settles after a state change.
-settle : AppRuntime -> Int -> Unit / { Raylib.Graphics }
-let settle r frames =
-  if frames <= 0 then
-    ()
+// Scene 3: images on the CPU, textures on the GPU.
+imagesScene : AppRuntime -> Show -> Int -> Unit / { Raylib.Graphics }
+let imagesScene r show frames =
+  let turn = Int.toFloat (frames % 360)
+  let _ =
+    say r "Images and textures: genImageColor, image draws, loadTextureFromImage" 24 64 22 Color.black
+  let _ = r.raylib.drawTexture show.texture 24 110 Color.white
+  let _ = say r "A 160x120 image, drawn into on the CPU, uploaded once." 24 250 18 Color.black
+  let _ = r.raylib.drawTextureEx show.texture { x = 260.0, y = 110.0 } turn 1.0 Color.white
+  let _ = say r "drawTextureEx rotates the same texture." 260 250 18 Color.black
+  let _ = r.raylib.drawTexture show.texture 520 110 Color.gold
+  let _ = say r "A tint costs nothing extra." 520 250 18 Color.black
+  let _ =
+    say r "Image functions return a new image and leave the input untouched:" 24 320 18 Color.black
+  let _ = say r "crop, resize, flip and friends are all in src/Textures.fai." 24 346 18 Color.black
+  caption r "Unload textures and images when you are done with them."
+
+// Scene 4: live input and the point buffer.
+inputScene : AppRuntime -> Unit / { Raylib.Graphics }
+let inputScene r =
+  let mouse = r.raylib.getMousePosition ()
+  let count = r.raylib.pointsCount ()
+  let _ = say r "Input: click to add points, C clears them" 24 64 22 Color.black
+  let _ =
+    say r ("mouse " ++ Int.toString (Float.toInt mouse.x) ++ ", " ++ Int.toString (Float.toInt mouse.y)) 24 100 20 Color.black
+  let _ = say r ("points buffered: " ++ Int.toString count) 24 130 20 Color.black
+  let _ = r.raylib.drawCircle (Float.toInt mouse.x) (Float.toInt mouse.y) 8.0 Color.maroon
+  let _ = r.raylib.drawTriangleFanBuffered Color.skyblue
+  let _ = r.raylib.drawLineStripBuffered Color.maroon
+  let _ =
+    say r "drawLineStripBuffered and drawTriangleFanBuffered take any count:" 24 420 18 Color.black
+  let _ =
+    say r "pointsPush feeds the buffer point by point, pointsClear empties it." 24 446 18 Color.black
+  caption r "The fixed drawLineStrip3..8 forms exist too; the buffer has no cap."
+
+// Scene 5: a 2D camera and a shader.
+cameraScene : AppRuntime -> Show -> Int -> Unit / { Raylib.Graphics }
+let cameraScene r show frames =
+  let drift = Int.toFloat (frames % 200 - 100)
+  let camera = {
+    offset = { x = 480.0, y = 270.0 },
+    rotation = 0.0,
+    target = { x = drift, y = 0.0 },
+    zoom = 1.0
+  }
+  let _ = say r "Camera2D: the world moves, the screen does not" 24 64 22 Color.black
+  let _ = r.raylib.beginMode2D camera
+  let _ = r.raylib.drawRectangle (0 - 300) (0 - 40) 1200 80 Color.skyblue
+  let _ = r.raylib.drawRectangle (0 - 60) (0 - 120) 120 120 Color.maroon
+  let _ = r.raylib.drawCircle 140 (0 - 60) 40.0 Color.gold
+  let _ = r.raylib.endMode2D ()
+  let _ = say r "And a fragment shader over one rectangle:" 24 330 22 Color.black
+  let _ = r.raylib.setShaderValueVec4 show.shader show.colorLocation 0.85 0.25 0.35 1.0
+  let _ = r.raylib.beginShaderMode show.shader
+  let _ = r.raylib.drawRectangle 24 366 220 80 Color.white
+  let _ = r.raylib.endShaderMode ()
+  let _ = say r "setShaderValueVec4 typed the uniform; no raw buffers." 260 400 18 Color.black
+  caption r "beginMode2D/endMode2D and beginShaderMode/endShaderMode bracket draws."
+
+// Scene 6: audio, when a device opened.
+audioScene : AppRuntime -> Show -> Unit / { Raylib.Graphics }
+let audioScene r show =
+  let _ = say r "Audio: sounds are loaded from files or waves" 24 64 22 Color.black
+  if show.audioReady then
+    let _ = say r "Press Space to play the beep." 24 120 24 Color.darkgreen
+    let _ = say r "initAudioDevice, loadSound, playSound, unloadSound:" 24 180 18 Color.black
+    let _ =
+      say r "the whole device, wave, sound, music and stream set is bound." 24 206 18 Color.black
+    caption r "Music streams from a file with loadMusicStream; see README.md."
   else
+    let _ =
+      say r "No audio device opened on this machine, so playback is skipped." 24 120 20 Color.maroon
+    let _ =
+      say r "isAudioDeviceReady is the check to branch on, here and in games." 24 156 18 Color.black
+    caption r "Everything else in the gallery works without a device."
+
+// The scene a key press asks for, or the scene as it is.
+chosenScene : AppRuntime -> Int -> Int / { Raylib.Graphics }
+let chosenScene r scene =
+  if r.raylib.isKeyPressed Key.One then
+    1
+  else if r.raylib.isKeyPressed Key.Two then
+    2
+  else if r.raylib.isKeyPressed Key.Three then
+    3
+  else if r.raylib.isKeyPressed Key.Four then
+    4
+  else if r.raylib.isKeyPressed Key.Five then
+    5
+  else if r.raylib.isKeyPressed Key.Six then
+    6
+  else if r.raylib.isKeyPressed Key.Right then
+    if scene >= 6 then 1 else scene + 1
+  else if r.raylib.isKeyPressed Key.Left then if scene <= 1 then 6 else scene - 1 else scene
+
+// The scene's number and name in the header.
+titles : List String
+let titles = ["1 Shapes", "2 Text", "3 Images", "4 Input", "5 Camera", "6 Audio"]
+
+// The `index`th title (1-based), or "".
+titleAt : Int -> List String -> String
+let titleAt index names =
+  match names with
+  | [] -> ""
+  | first :: rest -> if index <= 1 then first else titleAt (index - 1) rest
+
+// The header: the scene names with the current one underlined.
+header : AppRuntime -> Int -> Int -> Unit / { Raylib.Graphics }
+let header r scene x =
+  match titles with
+  | [] -> ()
+  | _ -> headerFrom r scene 1 x
+
+// The header from scene `index` at column `x`.
+headerFrom : AppRuntime -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+let headerFrom r scene index x =
+  match List.drop (index - 1) titles with
+  | [] -> ()
+  | first :: _ ->
+    let color = if index = scene then Color.maroon else Color.darkgray
+    let _ = say r first x 16 18 color
+    headerFrom r scene (index + 1) (x + 110)
+
+// What one frame draws for `scene`.
+drawScene : AppRuntime -> Show -> Int -> Int -> Unit / { Raylib.Graphics }
+let drawScene r show scene frames =
+  if scene = 1 then
+    shapesScene r frames
+  else if scene = 2 then
+    textScene r show
+  else if scene = 3 then
+    imagesScene r show frames
+  else if scene = 4 then
+    inputScene r
+  else if scene = 5 then cameraScene r show frames else audioScene r show
+
+// The clicks and keys a frame answers, before it draws.
+react : AppRuntime -> Int -> Unit / { Raylib.Graphics }
+let react r scene =
+  let mouse = r.raylib.getMousePosition ()
+  let clicked = r.raylib.isMouseButtonPressed MouseButton.Left
+  let clear = r.raylib.isKeyPressed Key.C
+  let play = r.raylib.isKeyPressed Key.Space
+  if scene = 4 && clicked then
+    r.raylib.pointsPush mouse
+  else if scene = 4 && clear then r.raylib.pointsClear () else ()
+
+// The open showcase, frame by frame, until the window wants to
+// close; `main` unloads and closes after it returns.
+go : AppRuntime -> Show -> Int -> Int -> Unit / { Console, Raylib.Graphics }
+let go r show scene frames =
+  if r.raylib.windowShouldClose () then
+    r.console.writeLine "gallery: closing"
+  else
+    let next = chosenScene r scene
+    let _ = react r next
+    let _ =
+      if next = 6 && r.raylib.isKeyPressed Key.Space && show.audioReady then
+        r.raylib.playSound show.sound
+      else
+        ()
     let _ = r.raylib.beginDrawing ()
     let _ = r.raylib.clearBackground Color.raywhite
+    let _ = header r next 24
+    let _ = drawScene r show next frames
+    let _ = say r "Keys 1-6 or Left/Right switch scene. Escape closes." 24 470 16 Color.darkgray
     let _ = r.raylib.endDrawing ()
-    settle r (frames - 1)
+    go r show next (frames + 1)
 
-// One frame with the calls that only make sense inside it: the screen read
-// and the screenshot, then the two camera transforms.
-frameScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
-let frameScene r =
-  let _ = r.raylib.beginDrawing ()
-  let _ = r.raylib.clearBackground Color.maroon
-  let _ = drawShapes r
-  let screen = r.raylib.loadImageFromScreen ()
-  let _ = r.raylib.takeScreenshot "gallery-shot.png"
-  let _ = r.raylib.endDrawing ()
-  let world = r.raylib.getWorldToScreen2D { x = 10.0, y = 20.0 } camera
-  let back = r.raylib.getScreenToWorld2D { x = 10.0, y = 20.0 } camera
-  let valid = r.raylib.isImageValid screen
-  let _ = r.raylib.unloadImage screen
-  [
-    passed "loadImageFromScreen gives the render size" (valid && screen.width = windowWidth && screen.height = windowHeight),
-    passed "takeScreenshot writes its file" (present r "gallery-shot.png"),
-    passed "getWorldToScreen2D is the identity through the identity camera" (near world 10.0 20.0),
-    passed "getScreenToWorld2D is the identity through the identity camera" (near back 10.0 20.0)
-  ]
+// The texture of scene 3: a blue 160x120 image with a red disc in it.
+showTexture : AppRuntime -> Texture.Texture / { Raylib.Graphics }
+let showTexture r =
+  let paper = r.raylib.genImageColor 160 120 Color.blue
+  let marked = r.raylib.imageDrawCircle paper 80 60 36 Color.red
+  let texture = r.raylib.loadTextureFromImage marked
+  let _ = r.raylib.unloadImage paper
+  let _ = r.raylib.unloadImage marked
+  texture
 
-// The checks that need frames behind them.
-lateScene : AppRuntime -> List Check / { Raylib.Graphics }
-let lateScene r =
-  let width = r.raylib.getScreenWidth ()
-  let height = r.raylib.getScreenHeight ()
-  let clip = r.raylib.getClipboardText ()
-  [
-    passed "getScreenWidth is the window's width" (width = windowWidth),
-    passed "getScreenHeight is the window's height" (height = windowHeight),
-    passed "getClipboardText returns" (String.length clip >= 0)
-  ]
-
-// The files the gallery wrote, removed.
-cleanup : AppRuntime -> Unit / { FileSystem }
-let cleanup r =
-  let _ = remove r "gallery-export.png"
-  let _ = remove r "gallery-export.h"
-  let _ = remove r "gallery-raw.raw"
-  let _ = remove r "gallery-font.h"
-  let _ = remove r "gallery-wave.wav"
-  let _ = remove r "gallery-wave.h"
-  let _ = remove r shaderVertexFile
-  let _ = remove r shaderFragmentFile
-  remove r "gallery-shot.png"
-
-// The frame loop's resources in use: a render target, a texture and a font,
-// the frames drawn, then the frame with checks, then the resources released.
-drawn : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
-let drawn r =
-  let target = r.raylib.loadRenderTexture 16 16
-  let texture = r.raylib.loadTexture "gallery-export.png"
-  let font = r.raylib.loadFont fontFile
-  let _ = go r target texture font 0
-  let inside = frameScene r
-  let _ = r.raylib.unloadFont font
-  let _ = r.raylib.unloadTexture texture
-  let _ = r.raylib.unloadRenderTexture target
-  inside
-
-// Whether a check passed.
-passedCheck : Check -> Bool
-let passedCheck check = check.ok
-
-// One `failed: <label>` line for a failed check, nothing for a passed one.
-announce : Console -> Check -> Unit / { Console }
-let announce console check = if check.ok then () else console.writeLine ("failed: " ++ check.label)
-
-// One `failed: <label>` line per failed check, then the one summary line.
-report : Console -> List Check -> Unit / { Console }
-let report console checks =
-  let _ = List.map (announce console) checks
-  let held = List.length (List.filter passedCheck checks)
-  let lost = List.length checks - held
-  console.writeLine ("gallery: " ++ Int.toString held ++ " passed, " ++ Int.toString lost ++ " failed")
-
-public main : AppRuntime -> Unit / { Console, FileSystem, Raylib.Graphics }
+public main : AppRuntime -> Unit / { Console, Raylib.Graphics }
 let main r =
-  let _ = r.console.writeLine "raylib-fai: gallery"
+  let _ = r.console.writeLine "raylib-fai: gallery (showcase; close the window to exit)"
   let _ = r.raylib.setTraceLogLevel LogType.Warning
-  let _ = r.raylib.setConfigFlags Config.windowAlwaysRun
   let _ = r.raylib.initWindow windowWidth windowHeight "raylib-fai gallery"
   let _ = r.raylib.setTargetFps 60
-  let audio = audioScene r
-  let first = windowScene r
-  let monitors = monitorScene r
-  let second = timingScene r
-  let third = textureScene r
-  let fourth = inputScene r
-  let gestures = gestureScene r
-  let fifth = textScene r
-  let core = coreScene r
-  let shaders = shaderScene r
-  let utf8 = utf8TextScene r
-  let textureUpdates = textureUpdateScene r
-  let dropped = droppedFileScene r
-  let pointBuffer = pointBufferScene r
-  let trace = traceLogScene r
-  let kernels = imageKernelScene r
-  let colors = colorScene
-  let sixth = shapeScene r
-  let shapesTexture = shapesTextureScene r
-  let generators = imageGeneratorScene r
-  let imageText = imageTextScene r
-  let transforms = imageTransformScene r
-  let imageColors = imageColorScene r
-  let imageDraws = imageDrawScene r
-  let polygons = polygonScene r
-  let imageVariants = imageVariantScene r
-  let seventh = drawn r
-  let eighth = lateScene r
-  let _ = cleanup r
-  let _ = r.raylib.closeWindow ()
-  report r.console (List.concat [
-    audio,
-    first,
-    monitors,
-    second,
-    third,
-    fourth,
-    gestures,
-    fifth,
-    core,
-    shaders,
-    utf8,
-    textureUpdates,
-    dropped,
-    pointBuffer,
-    trace,
-    kernels,
-    colors,
-    sixth,
-    shapesTexture,
-    generators,
-    imageText,
-    transforms,
-    imageColors,
-    imageDraws,
-    polygons,
-    imageVariants,
-    seventh,
-    eighth
-  ])
+  let _ = r.raylib.setExitKey Key.Escape
+  let _ = r.raylib.initAudioDevice ()
+  let audioReady = r.raylib.isAudioDeviceReady ()
+  let font = r.raylib.loadFontExUtf8 fontFile 28 sampleText
+  let shader = r.raylib.loadFragmentShaderFromMemory fragmentSource
+  let location = r.raylib.getShaderLocation shader "u_color"
+  let sound = if audioReady then r.raylib.loadSound beepFile else Sound.invalid
+  let texture = showTexture r
+  let show = {
+    audioReady = audioReady,
+    colorLocation = location,
+    font = font,
+    shader = shader,
+    sound = sound,
+    texture = texture
+  }
+  let _ = go r show 1 0
+  let _ = r.raylib.unloadTexture show.texture
+  let _ = r.raylib.unloadFont show.font
+  let _ = r.raylib.unloadShader show.shader
+  let _ = if audioReady then r.raylib.unloadSound show.sound else ()
+  let _ = r.raylib.closeAudioDevice ()
+  r.raylib.closeWindow ()
 
-// Whether `p` is within a thousandth of (`x`, `y`).
-near : Vector2.Vector2 -> Float -> Float -> Bool
-let near p x y = close (p.x - x) && close (p.y - y)
-
-// Whether `d` is within a thousandth of zero.
-close : Float -> Bool
-let close d = d < 0.001 && d > -0.001
-
-// Unload `image` when it holds data.
-unloadIf : AppRuntime -> Image.Image -> Unit / { Raylib.Graphics }
-let unloadIf r image = if Image.isValid image then r.raylib.unloadImage image else ()
-
-// Write `text` to the file `path`.
-write : { fs : FileSystem | _ } -> String -> String -> Unit / { FileSystem }
-let write runtime path text =
-  match Path.fromString path with
-  | Ok location -> written runtime location text
-  | Err _ -> ()
-
-// The write of `text` once `location` is known.
-written : { fs : FileSystem | _ } -> Path.Path -> String -> Unit / { FileSystem }
-let written runtime location text =
-  match runtime.fs.writeFile location text with
-  | Ok () -> ()
-  | Err _ -> ()
-
-// Whether the file `path` is there; a path that cannot be asked counts as absent.
-present : { fs : FileSystem | _ } -> String -> Bool / { FileSystem }
-let present runtime path =
-  match Path.fromString path with
-  | Ok location -> found runtime location
-  | Err _ -> false
-
-// Whether `location` is there, a failed question counting as absent.
-found : { fs : FileSystem | _ } -> Path.Path -> Bool / { FileSystem }
-let found runtime location =
-  match FileSystem.exists runtime.fs location with
-  | Ok there -> there
-  | Err _ -> false
-
-// Remove the file `path`.
-remove : { fs : FileSystem | _ } -> String -> Unit / { FileSystem }
-let remove runtime path =
-  match Path.fromString path with
-  | Ok location -> removed runtime location
-  | Err _ -> ()
-
-// The removal of `location`.
-removed : { fs : FileSystem | _ } -> Path.Path -> Unit / { FileSystem }
-let removed runtime location =
-  match runtime.fs.removeFile location with
-  | Ok () -> ()
-  | Err _ -> ()
+// The string whose glyphs the text scene needs the font to hold.
+sampleText : String
+let sampleText = "Héllo αβΩ — UTF-8 abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"

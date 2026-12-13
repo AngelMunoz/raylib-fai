@@ -1,15 +1,13 @@
-module Proofs
+module Probe
 
-// Proves every shape a bound function can have (SPEC.md, 9.4) through the real
-// shim: scalars, a float, a string, a struct by value, a struct result, a
-// struct written through a pointer, an enumeration parameter, results that
-// are `None` for "nothing", and records with a pointer field kept across
-// frames. The last console line counts the checks that passed.
+// A live probe of the binding: it runs the thirteen crossing checks of
+// SPEC.md 9.4 once at startup, prints them to the console, and then
+// stays open showing them beside live values (frame rate, mouse, last
+// key) until you close the window. Run it when something feels wrong:
+// if a check is red here, the problem is below your program.
 public type AppRuntime = { console : Console, raylib : Raylib.Graphics }
 
 let runtime = { console = stdConsole, raylib = Raylib.native }
-
-let frameLimit = 90
 
 // One named check.
 type Check = { label : String, ok : Bool }
@@ -18,7 +16,7 @@ type Check = { label : String, ok : Bool }
 passed : String -> Bool -> Check
 let passed label ok = { label = label, ok = ok }
 
-// The camera the loop draws through: both points at the origin.
+// The camera the probe draws through: both points at the origin.
 camera : Camera2d.Camera2d
 let camera = {
   offset = { x = 0.0, y = 0.0 },
@@ -27,8 +25,8 @@ let camera = {
   zoom = 1.0
 }
 
-// The eleven checks over the window, drawing, input and texture shapes, with
-// the loaded image and texture in hand.
+// The eleven checks over the window, drawing, input and texture shapes,
+// with the loaded image and texture in hand.
 windowProofs : AppRuntime -> Image.Image -> Texture.Texture -> List Check / { Raylib.Graphics }
 let windowProofs r image texture =
   let monitorName = r.raylib.getMonitorName 0
@@ -52,20 +50,67 @@ let windowProofs r image texture =
     passed "getCharPressed is none" (r.raylib.getCharPressed () = None)
   ]
 
-// The frame loop: one maroon rectangle through the camera per frame, until the
-// window closes or the frame limit is reached.
-go : AppRuntime -> Int -> Unit / { Raylib.Graphics }
-let go r frames =
-  if r.raylib.windowShouldClose () || frames >= frameLimit then
+// The colour a check is drawn in.
+checkColor : Check -> Color.Color
+let checkColor check = if check.ok then Color.darkgreen else Color.maroon
+
+// One check as a line of text at `y`.
+drawCheck : AppRuntime -> Int -> Check -> Unit / { Raylib.Graphics }
+let drawCheck r y check =
+  let mark = if check.ok then "PASS  " else "FAIL  "
+  r.raylib.drawText (mark ++ check.label) 16 y 16 (checkColor check)
+
+// The checks as lines from `y`, sixteen points apart plus four of air.
+drawChecks : AppRuntime -> Int -> List Check -> Unit / { Raylib.Graphics }
+let drawChecks r y checks =
+  match checks with
+  | [] -> ()
+  | first :: rest ->
+    let _ = drawCheck r y first
+    drawChecks r (y + 20) rest
+
+// What the live line says this frame.
+liveText : AppRuntime -> String / { Raylib.Graphics }
+let liveText r =
+  let mouse = r.raylib.getMousePosition ()
+  let key =
+    match r.raylib.getKeyPressed () with
+    | Some pressed -> "last key: " ++ Int.toString (Key.toInt pressed)
+    | None -> "last key: -"
+  "fps " ++ Int.toString (r.raylib.getFps ()) ++ "   mouse " ++ Int.toString (Float.toInt mouse.x) ++ ", " ++ Int.toString (Float.toInt mouse.y) ++ "   " ++ key
+
+// Thirty plain frames, so the frame-rate checks below measure a loop
+// that has actually run.
+warmup : AppRuntime -> Int -> Unit / { Raylib.Graphics }
+let warmup r frames =
+  if frames <= 0 then
     ()
+  else
+    let _ = r.raylib.beginDrawing ()
+    let _ = r.raylib.clearBackground Color.raywhite
+    let _ = r.raylib.drawRectangle 10 10 100 50 Color.maroon
+    let _ = r.raylib.endDrawing ()
+    warmup r (frames - 1)
+
+// The open window: the checks, one live line, and a rectangle through
+// the camera, until the window closes.
+go : AppRuntime -> List Check -> Unit / { Raylib.Graphics }
+let go r checks =
+  if r.raylib.windowShouldClose () then
+    r.raylib.closeWindow ()
   else
     let _ = r.raylib.beginDrawing ()
     let _ = r.raylib.clearBackground Color.raywhite
     let _ = r.raylib.beginMode2D camera
     let _ = r.raylib.drawRectangle 10 10 100 50 Color.maroon
     let _ = r.raylib.endMode2D ()
+    let _ =
+      r.raylib.drawText "raylib-fai probe: thirteen crossings, then live values" 16 76 18 Color.black
+    let _ = drawChecks r 104 checks
+    let _ = r.raylib.drawText (liveText r) 16 356 16 Color.darkgray
+    let _ = r.raylib.drawText "Close the window or press Escape to exit" 16 380 16 Color.darkgray
     let _ = r.raylib.endDrawing ()
-    go r (frames + 1)
+    go r checks
 
 // Whether a check passed.
 passedCheck : Check -> Bool
@@ -81,23 +126,25 @@ let report console checks =
   let _ = List.map (announce console) checks
   let held = List.length (List.filter passedCheck checks)
   let lost = List.length checks - held
-  console.writeLine ("proofs: " ++ Int.toString held ++ " passed, " ++ Int.toString lost ++ " failed")
+  console.writeLine ("probe: " ++ Int.toString held ++ " passed, " ++ Int.toString lost ++ " failed")
 
 public main : AppRuntime -> Unit / { Console, Raylib.Graphics }
 let main r =
-  let _ = r.console.writeLine "raylib-fai: proofs"
+  let _ = r.console.writeLine "raylib-fai: probe"
   let _ = r.raylib.setTraceLogLevel LogType.Warning
-  let _ = r.raylib.initWindow 320 240 "raylib-fai proofs"
+  let _ = r.raylib.initWindow 640 420 "raylib-fai probe"
   let _ = r.raylib.setTargetFps 60
+  let _ = r.raylib.setExitKey Key.Escape
   let image = r.raylib.genImageColor 64 64 Color.red
   let texture = r.raylib.loadTextureFromImage image
   let first = windowProofs r image texture
-  let _ = go r 0
+  let _ = warmup r 30
   let fps = r.raylib.getFps ()
   let frameTime = r.raylib.getFrameTime ()
   let _ = r.raylib.unloadImage image
-  let _ = r.raylib.closeWindow ()
-  report r.console (List.append first [
+  let checks = List.append first [
     passed "getFps is positive" (fps > 0),
     passed "getFrameTime is positive" (frameTime > 0.0)
-  ])
+  ]
+  let _ = report r.console checks
+  go r checks

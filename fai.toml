@@ -1,5 +1,15 @@
 manifest-version = 1
 
+# The targets the shared lock prepares graphs for: every target of fai 0.1.0.
+lock-targets = [
+  "aarch64-pc-windows-msvc",
+  "x86_64-pc-windows-msvc",
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-unknown-linux-gnu",
+]
+
 # The repository root is the binding package and a workspace root. Its only
 # member is the tool package tools/rltool (SPEC.md, section 9).
 [workspace]
@@ -8,6 +18,7 @@ members = ["tools/rltool"]
 [package]
 name = "raylib-fai"
 version = "0.1.0"
+default-run = "hello-world"
 fai-version = "^0.1.0"
 description = "raylib bindings for Fai: a Raylib capability over a small C shim"
 license = "MIT"
@@ -18,8 +29,8 @@ name = "hello-world"
 path = "examples/HelloWorld.fai"
 
 [[bin]]
-name = "proofs"
-path = "examples/Proofs.fai"
+name = "probe"
+path = "examples/Probe.fai"
 
 [[bin]]
 name = "gallery"

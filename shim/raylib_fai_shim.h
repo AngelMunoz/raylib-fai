@@ -10,7 +10,9 @@
 //  * A `Color` is one `int64_t`, `0xRRGGBBAA` (the layout of raylib's `ColorToInt`).
 #ifndef RAYLIB_FAI_SHIM_H
 #define RAYLIB_FAI_SHIM_H
+#if defined(_MSC_VER)
 #define _CRT_SECURE_NO_WARNINGS
+#endif
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

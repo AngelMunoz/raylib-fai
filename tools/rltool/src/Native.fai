@@ -204,8 +204,9 @@ let headerLines place studio vcvars = [
   "if %ERRORLEVEL% NEQ 0 exit /b 91"
 ]
 
-/// The arguments that build the shim with `cc` outside Windows. The Apple and
-/// Linux lists are written but not verified on those systems yet.
+/// The arguments that build the shim with `cc` outside Windows. The Linux
+/// list is verified on Linux (aarch64); the Apple list is written but not
+/// verified on a Mac yet.
 public shimArguments : Place -> List String
 let shimArguments place =
   match place.system with
@@ -432,7 +433,7 @@ let builtExe place name = "built " ++ exePath place name ++ runHint place
 // How an executable finds the shim at run time. `fai build` sets no run
 // path: the Windows loader looks beside the executable, the Linux one
 // does not, and a dylib carries the path it was built at as its install
-// name. The Apple and the Linux hints are written, not verified.
+// name. The Linux hint is verified; the Apple hint is written, not verified.
 runHint : Place -> String
 let runHint place =
   match place.system with

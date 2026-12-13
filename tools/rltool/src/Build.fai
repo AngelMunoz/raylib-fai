@@ -6,7 +6,7 @@ import errorhandling.Results as Results
 // host target and `exe` builds a package executable beside it. On Windows both
 // run their command lines inside a Visual Studio batch file that they write
 // into the repository root and remove afterwards; elsewhere the commands run
-// directly, on systems where no one has run them yet.
+// directly (verified on Linux; on macOS no one has run them yet).
 /// Compile the C shim for the host target into native/<target>/.
 public build : Host.Host 'e -> Result String (List String) / 'e
 let build host = Target.of host |> Results.bind (builtFor host)
