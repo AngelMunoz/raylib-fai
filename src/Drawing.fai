@@ -87,3 +87,12 @@ let getScreenToWorld2D position camera =
   let _ =
     getScreenToWorld2DRaw position.x position.y camera.offset.x camera.offset.y camera.target.x camera.target.y camera.rotation camera.zoom
   Slots.readVector2 ()
+
+foreign "fai_rl_get_camera_matrix2_d" getCameraMatrix2DRaw : Float -> Float -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `GetCameraMatrix2D`: Get camera 2d transform matrix.
+internal getCameraMatrix2D : Camera2d.Camera2d -> Matrix.Matrix / { Raylib.Graphics }
+let getCameraMatrix2D camera =
+  let _ =
+    getCameraMatrix2DRaw camera.offset.x camera.offset.y camera.target.x camera.target.y camera.rotation camera.zoom
+  Slots.readMatrix ()

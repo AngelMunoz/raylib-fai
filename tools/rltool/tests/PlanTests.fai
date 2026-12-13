@@ -2,8 +2,8 @@ module PlanTests
 
 import errorhandling.Results as Results
 
-// The records and the plan against the vendored header: the thirteen mapped
-// structs with their leaves, the 429 bindings of the committed inputs, every
+// The records and the plan against the vendored header: the fifteen mapped
+// structs with their leaves, the 442 bindings of the committed inputs, every
 // shape of parameter and result on one appended declaration, every problem the
 // plan reports, and the pointer rules that refuse what the FFI cannot carry.
 // The test worker runs from the repository root.
@@ -61,7 +61,7 @@ shownRecords : Model.Header -> Result (List String) (List String)
 let shownRecords header =
   Results.map (fun records -> List.map showRecord records) (Records.records header)
 
-// The thirteen records of the vendored header, in table order.
+// The fifteen records of the vendored header, in table order.
 expectedRecords : List String
 let expectedRecords = [
   "Vector2 x:Float y:Float",
@@ -73,18 +73,21 @@ let expectedRecords = [
   "GlyphInfo value offsetX offsetY advanceX image_data image_width image_height image_mipmaps image_format",
   "Font baseSize glyphCount glyphPadding texture_id texture_width texture_height texture_mipmaps texture_format recs glyphs",
   "Camera2D offset_x:Float offset_y:Float target_x:Float target_y:Float rotation:Float zoom:Float",
+  "Matrix m0:Float m4:Float m8:Float m12:Float m1:Float m5:Float m9:Float m13:Float m2:Float m6:Float m10:Float m14:Float m3:Float m7:Float m11:Float m15:Float",
+  "Shader id locs",
   "Wave frameCount sampleRate sampleSize channels data",
   "AudioStream buffer processor sampleRate sampleSize channels",
   "Sound stream_buffer stream_processor stream_sampleRate stream_sampleSize stream_channels frameCount",
   "Music stream_buffer stream_processor stream_sampleRate stream_sampleSize stream_channels frameCount looping:Bool ctxType ctxData"
 ]
 
-// The committed inputs' 429 bindings, in allowlist order.
+// The committed inputs' 442 bindings, in allowlist order.
 expectedBindings : List String
 let expectedBindings = [
   "InitWindow[window] width:Int height:Int title:String -> Unit",
   "CloseWindow[window] -> Unit",
   "WindowShouldClose[window] -> Bool",
+  "IsFileDropped[window] -> Bool",
   "SetTraceLogLevel[window] log_level:LogType -> Unit",
   "GetMonitorName[window] monitor:Int -> String",
   "GetMonitorPosition[window] monitor:Int -> Vector2",
@@ -147,6 +150,7 @@ let expectedBindings = [
   "EndScissorMode[drawing] -> Unit",
   "GetWorldToScreen2D[drawing] position:Vector2 camera:Camera2D -> Vector2",
   "GetScreenToWorld2D[drawing] position:Vector2 camera:Camera2D -> Vector2",
+  "GetCameraMatrix2D[drawing] camera:Camera2D -> Matrix",
   "SetTargetFPS[timing] fps:Int -> Unit",
   "GetFPS[timing] -> Int",
   "GetFrameTime[timing] -> Float",
@@ -326,20 +330,21 @@ let expectedBindings = [
   "GetFontDefault[text] -> Font",
   "LoadFont[text] file_name:String -> Font",
   "LoadFontEx[text] file_name:String font_size:Int -(codepoints,codepointCount) -> Font",
-  "LoadFontFromImage[text] image:Image key:Color first_char:Int -> Font",
+  "LoadFontFromImage[text] image:Image key:Color first_char:Char -> Font",
   "IsFontValid[text] font:Font -> Bool",
   "UnloadFont[text] font:Font -> Unit",
   "DrawFPS[text] pos_x:Int pos_y:Int -> Unit",
   "DrawTextEx[text] font:Font text:String position:Vector2 font_size:Float spacing:Float tint:Color -> Unit",
   "DrawTextPro[text] font:Font text:String position:Vector2 origin:Vector2 rotation:Float font_size:Float spacing:Float tint:Color -> Unit",
-  "DrawTextCodepoint[text] font:Font codepoint:Int position:Vector2 font_size:Float tint:Color -> Unit",
+  "DrawTextCodepoint[text] font:Font codepoint:Char position:Vector2 font_size:Float tint:Color -> Unit",
   "SetTextLineSpacing[text] spacing:Int -> Unit",
   "MeasureText[text] text:String font_size:Int -> Int",
   "MeasureTextEx[text] font:Font text:String font_size:Float spacing:Float -> Vector2",
-  "GetGlyphIndex[text] font:Font codepoint:Int -> Int",
-  "GetGlyphAtlasRec[text] font:Font codepoint:Int -> Rectangle",
+  "GetGlyphIndex[text] font:Font codepoint:Char -> Int",
+  "GetGlyphAtlasRec[text] font:Font codepoint:Char -> Rectangle",
   "ExportFontAsCode[text] font:Font file_name:String -> Bool",
-  "GetGlyphInfo[text] font:Font codepoint:Int -> GlyphInfo",
+  "GetGlyphInfo[text] font:Font codepoint:Char -> GlyphInfo",
+  "GetCodepointCount[text] text:String -> Int",
   "GenImageColor[textures] width:Int height:Int color:Color -> Image",
   "IsImageValid[textures] image:Image -> Bool",
   "UnloadImage[textures] image:Image -> Unit",
@@ -510,7 +515,17 @@ let expectedBindings = [
   "SetAudioStreamVolume[audio] stream:AudioStream volume:Float -> Unit",
   "SetAudioStreamPitch[audio] stream:AudioStream pitch:Float -> Unit",
   "SetAudioStreamPan[audio] stream:AudioStream pan:Float -> Unit",
-  "SetAudioStreamBufferSizeDefault[audio] size:Int -> Unit"
+  "SetAudioStreamBufferSizeDefault[audio] size:Int -> Unit",
+  "BeginShaderMode[shaders] shader:Shader -> Unit",
+  "EndShaderMode[shaders] -> Unit",
+  "LoadShader[shaders] vs_file_name:String fs_file_name:String -> Shader",
+  "LoadShaderFromMemory[shaders] vs_code:String fs_code:String -> Shader",
+  "IsShaderValid[shaders] shader:Shader -> Bool",
+  "GetShaderLocation[shaders] shader:Shader uniform_name:String -> Int",
+  "GetShaderLocationAttrib[shaders] shader:Shader attrib_name:String -> Int",
+  "SetShaderValueMatrix[shaders] shader:Shader loc_index:Int mat:Matrix -> Unit",
+  "SetShaderValueTexture[shaders] shader:Shader loc_index:Int texture:Texture -> Unit",
+  "UnloadShader[shaders] shader:Shader -> Unit"
 ]
 
 // The committed allowlist, parsed; its problems joined into one text.
@@ -628,6 +643,7 @@ showParamPlan : Plan.ParamPlan -> String
 let showParamPlan plan =
   match plan with
   | Plan.BoolParam name -> "bool " ++ name
+  | Plan.CharParam name -> "char " ++ name
   | Plan.ColorParam name -> "color " ++ name
   | Plan.DroppedParam dropped -> "drop " ++ dropped.pointer ++ "," ++ dropped.count
   | Plan.EnumParam enum -> "enum " ++ enum.cName ++ " " ++ enum.table.faiModule
@@ -670,6 +686,14 @@ let entryFor area function = { area = area, function = function, line = 2 }
 paramFor : String -> String -> String -> Int -> Overrides.Directive
 let paramFor function parameter enum line = Overrides.Param {
   enum = enum,
+  function = function,
+  line = line,
+  parameter = parameter
+}
+
+// A `param … Char` directive on a chosen line.
+paramCharFor : String -> String -> Int -> Overrides.Directive
+let paramCharFor function parameter line = Overrides.ParamChar {
   function = function,
   line = line,
   parameter = parameter
@@ -755,6 +779,9 @@ let keyPressedSnippet = "RLAPI int GetKeyPressed(void);"
 
 charPressedSnippet : String
 let charPressedSnippet = "RLAPI int GetCharPressed(void);"
+
+codepointParamSnippet : String
+let codepointParamSnippet = "RLAPI int CodepointOf(int codepoint);"
 
 fontExSnippet : String
 let fontExSnippet =
@@ -886,6 +913,9 @@ let checkShapes header = Expect.all [
   ]),
   Expect.equal shownOne (Ok "SetConfigFlags[window] flags:Config.Flags -> Unit") (oneLine header configSnippet (entryFor "window" "SetConfigFlags") [
     configDirective
+  ]),
+  Expect.equal shownOne (Ok "CodepointOf[text] codepoint:Char -> Int") (oneLine header codepointParamSnippet (entryFor "text" "CodepointOf") [
+    paramCharFor "CodepointOf" "codepoint" 1
   ])
 ]
 
@@ -980,8 +1010,15 @@ let checkParamResultMessages header = Expect.all [
   Expect.equal asText "failed [overrides line 1: unknown enumeration NoSuchEnum]" (planTextWith header (listing "input" "IsKeyPressed") [
     paramFor "IsKeyPressed" "key" "NoSuchEnum" 1
   ]),
+  Expect.equal asText "failed [overrides line 1: the parameter font of DrawTextCodepoint is not an int]" (planTextWith header (listing "text" "DrawTextCodepoint") [
+    paramCharFor "DrawTextCodepoint" "font" 1
+  ]),
   Expect.equal asText "failed [overrides line 2: the parameter key of IsKeyPressed has two param directives]" (planTextWith header (listing "input" "IsKeyPressed") [
     paramFor "IsKeyPressed" "key" "KeyboardKey" 1,
+    paramFor "IsKeyPressed" "key" "KeyboardKey" 2
+  ]),
+  Expect.equal asText "failed [overrides line 2: the parameter key of IsKeyPressed has two param directives]" (planTextWith header (listing "input" "IsKeyPressed") [
+    paramCharFor "IsKeyPressed" "key" 1,
     paramFor "IsKeyPressed" "key" "KeyboardKey" 2
   ]),
   Expect.equal asText "failed [overrides line 1: the result of WindowShouldClose is not an int]" (planTextWith header (listing "window" "WindowShouldClose") [
@@ -1236,8 +1273,8 @@ let case023 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkAu
 // Music record carries its one Bool leaf.
 checkAudioTables : Model.Header -> Test.Check
 let checkAudioTables header = Expect.all [
-  Expect.equal Int.toString 8 (List.length Tables.areas),
-  Expect.equal Int.toString 13 (List.length Tables.structs),
+  Expect.equal Int.toString 9 (List.length Tables.areas),
+  Expect.equal Int.toString 15 (List.length Tables.structs),
   Expect.equal Int.toString 2 (List.length Tables.copies),
   Expect.isTrue "audio is an area with module Audio" (Tables.findArea "audio" = Some {
     allowlist = "audio",
@@ -1297,9 +1334,9 @@ let checkVariants header = Expect.all [
 
 tests : Test.Suite Test.Context { FileSystem }
 let tests = Test.describe "plan" [
-  Test.test "records gives the thirteen mapped structs with their leaves" case001,
+  Test.test "records gives the fifteen mapped structs with their leaves" case001,
   Test.test "a field that cannot be mapped is reported before any entry's problem" case002,
-  Test.test "the committed inputs plan the 429 bindings in allowlist order" case003,
+  Test.test "the committed inputs plan the 442 bindings in allowlist order" case003,
   Test.test "every shape of parameter and result plans its binding" case004,
   Test.test "the payload details that show hides hold" case005,
   Test.test "every entry problem is reported, two of them together" case006,

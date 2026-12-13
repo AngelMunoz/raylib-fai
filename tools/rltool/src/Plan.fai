@@ -8,6 +8,7 @@ import errorhandling.Results as Results
 /// How one raylib parameter crosses the shim. A `String` payload is the C parameter's name; a `ColorParam` carries the raylib parameter's name, which is its name in Fai and, in snake case, in C.
 public type ParamPlan =
   | BoolParam String
+  | CharParam String
   | ColorParam String
   | DroppedParam { count : String, pointer : String }
   | EnumParam { cName : String, table : Tables.EnumTable }
@@ -310,6 +311,7 @@ paramText : ParamPlan -> String
 let paramText plan =
   match plan with
   | BoolParam name -> name ++ ":Bool"
+  | CharParam name -> name ++ ":Char"
   | ColorParam name -> name ++ ":Color"
   | DroppedParam dropped -> "-(" ++ dropped.pointer ++ "," ++ dropped.count ++ ")"
   | EnumParam enum -> enum.cName ++ ":" ++ enum.table.faiModule
@@ -597,6 +599,7 @@ enumOrInt : Context -> Model.Param -> Result ParamPlan String
 let enumOrInt context param =
   match paramDirectiveFor context param.name with
   | Some (Overrides.Param d) -> enumOfKind param d
+  | Some (Overrides.ParamChar _) -> Ok (CharParam (scalarName param))
   | _ ->
     if unsignedOf context.aliases param.ctype then
       Ok (UIntParam (scalarName param))
@@ -613,6 +616,7 @@ paramsOn : Context -> String -> Overrides.Directive -> Bool
 let paramsOn context parameter directive =
   match directive with
   | Overrides.Param d -> d.function = context.function && d.parameter = parameter
+  | Overrides.ParamChar d -> d.function = context.function && d.parameter = parameter
   | _ -> false
 
 // The parameter's plan from its directive's table row, or a plain `Int` when
@@ -1131,6 +1135,7 @@ let functionOf directive =
   match directive with
   | Overrides.Drop d -> d.function
   | Overrides.Param d -> d.function
+  | Overrides.ParamChar d -> d.function
   | Overrides.ResultChar d -> d.function
   | Overrides.ResultEnum d -> d.function
   | Overrides.ResultRecord d -> d.function
@@ -1142,6 +1147,7 @@ let lineOf directive =
   match directive with
   | Overrides.Drop d -> d.line
   | Overrides.Param d -> d.line
+  | Overrides.ParamChar d -> d.line
   | Overrides.ResultChar d -> d.line
   | Overrides.ResultEnum d -> d.line
   | Overrides.ResultRecord d -> d.line
@@ -1153,6 +1159,7 @@ let byKind header acc directive =
   match directive with
   | Overrides.Drop d -> dropped header acc d
   | Overrides.Param d -> paramed header acc d
+  | Overrides.ParamChar d -> charParamed header acc d
   | Overrides.ResultChar d -> charResult header acc d
   | Overrides.ResultEnum d -> enumResult header acc d
   | Overrides.ResultRecord d -> recordDirective header acc d
@@ -1167,6 +1174,16 @@ let paramed header acc d =
     failed acc d.function (overridesError d.line ("the parameter " ++ d.parameter ++ " of " ++ d.function ++ " has two param directives"))
   else
     applied acc d.function (Overrides.Param d) key (paramProblem header d)
+
+// A `param <function> <parameter> Char` directive: the duplicate key is
+// counted first, then the parameter and its int-ness.
+charParamed : Model.Header -> Scan -> { function : String, line : Int, parameter : String } -> Scan
+let charParamed header acc d =
+  let key = "param " ++ d.function ++ " " ++ d.parameter
+  if List.member key acc.seen then
+    failed acc d.function (overridesError d.line ("the parameter " ++ d.parameter ++ " of " ++ d.function ++ " has two param directives"))
+  else
+    applied acc d.function (Overrides.ParamChar d) key (paramCharProblem header d)
 
 // A `result Option Char` directive: the duplicate key first, then the result's
 // int-ness.
@@ -1324,6 +1341,17 @@ let paramProblem header d =
     Some (overridesError d.line ("the parameter " ++ d.parameter ++ " of " ++ d.function ++ " is not an int"))
   else if Option.isNone (Tables.findEnum d.enum) then
     Some (overridesError d.line ("unknown enumeration " ++ d.enum))
+  else
+    None
+
+// The problem of a `param … Char` directive against the header, `None` when
+// it is usable: the parameter exists and is an `int`.
+paramCharProblem : Model.Header -> { function : String, line : Int, parameter : String } -> Option String
+let paramCharProblem header d =
+  if Option.isNone (findParam header d.function d.parameter) then
+    Some (overridesError d.line (d.function ++ " has no parameter " ++ d.parameter))
+  else if not (isIntParam header d.function d.parameter) then
+    Some (overridesError d.line ("the parameter " ++ d.parameter ++ " of " ++ d.function ++ " is not an int"))
   else
     None
 

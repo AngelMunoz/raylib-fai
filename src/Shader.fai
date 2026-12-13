@@ -1,0 +1,26 @@
+module Shader
+
+// A raylib record, hand-written with the header's fields (SPEC.md, 6.4 and 7.3):
+// a `float` is a `Float`, an `int` is an `Int`, and a pointer is an `Int` holding the address.
+/// raylib's `Shader`: the GPU program id and its array of uniform locations.
+public type Shader = { id : Int, locs : Int }
+example: { id = 1, locs = 1 }.id = 1
+example: { id = 1, locs = 1 }.locs = 1
+
+/// Whether raylib considers `shader` loaded: a positive id and a location array.
+/// This is the check of raylib 6.2's `IsShaderValid` (rcore.c).
+public isValid : Shader -> Bool
+let isValid shader = shader.id > 0 && shader.locs <> 0
+example: isValid { id = 1, locs = 1 } = true
+example: isValid { id = 1, locs = -1 } = true
+example: isValid { id = 1, locs = -4096 } = true
+example: isValid { id = 0, locs = 1 } = false
+example: isValid { id = 1, locs = 0 } = false
+forall s: isValid { s with id = 0 } = false
+forall s: isValid { s with locs = 0 } = false
+forall s: isValid { s with id = 1, locs = 1 } = true
+
+/// A shader with no program and no locations: what raylib returns when loading fails.
+public invalid : Shader
+let invalid = { id = 0, locs = 0 }
+example: isValid invalid = false

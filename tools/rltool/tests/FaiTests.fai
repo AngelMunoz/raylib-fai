@@ -184,7 +184,8 @@ let windowGolden =
     "let setTraceLogLevel logLevel = setTraceLogLevelRaw (LogType.toInt logLevel)"
   ] ++ "\n"
 
-// The whole `Raylib` module for the 14 bindings of the former inputs.
+// The whole `Raylib` module for the 14 bindings of the former inputs, and the
+// six extras.
 raylibGolden : String
 let raylibGolden =
   golden [
@@ -212,7 +213,13 @@ let raylibGolden =
     "  getFrameTime : Unit -> Float / { Graphics }",
     "  initWindow : Int -> Int -> String -> Unit / { Graphics }",
     "  isKeyPressed : Key.Key -> Bool / { Graphics }",
+    "  loadFragmentShaderFromMemory : String -> Shader.Shader / { Graphics }",
     "  setExitKey : Key.Key -> Unit / { Graphics }",
+    "  setShaderValueFloat : Shader.Shader -> Int -> Float -> Unit / { Graphics }",
+    "  setShaderValueInt : Shader.Shader -> Int -> Int -> Unit / { Graphics }",
+    "  setShaderValueVec2 : Shader.Shader -> Int -> Vector2.Vector2 -> Unit / { Graphics }",
+    "  setShaderValueVec3 : Shader.Shader -> Int -> Float -> Float -> Float -> Unit / { Graphics }",
+    "  setShaderValueVec4 : Shader.Shader -> Int -> Float -> Float -> Float -> Float -> Unit / { Graphics }",
     "  setTargetFps : Int -> Unit / { Graphics }",
     "  setTraceLogLevel : LogType.LogType -> Unit / { Graphics }",
     "  windowShouldClose : Unit -> Bool / { Graphics }",
@@ -230,7 +237,13 @@ let raylibGolden =
     "  getFrameTime u = Timing.getFrameTime u,",
     "  initWindow width height title = Window.initWindow width height title,",
     "  isKeyPressed key = Input.isKeyPressed key,",
+    "  loadFragmentShaderFromMemory code = Extras.loadFragmentShaderFromMemory code,",
     "  setExitKey key = Input.setExitKey key,",
+    "  setShaderValueFloat shader location value = Extras.setShaderValueFloat shader location value,",
+    "  setShaderValueInt shader location value = Extras.setShaderValueInt shader location value,",
+    "  setShaderValueVec2 shader location value = Extras.setShaderValueVec2 shader location value,",
+    "  setShaderValueVec3 shader location x y z = Extras.setShaderValueVec3 shader location x y z,",
+    "  setShaderValueVec4 shader location x y z w = Extras.setShaderValueVec4 shader location x y z w,",
     "  setTargetFps fps = Timing.setTargetFps fps,",
     "  setTraceLogLevel logLevel = Window.setTraceLogLevel logLevel,",
     "  windowShouldClose u = Window.windowShouldClose u",
@@ -508,7 +521,15 @@ let checkShapes header = Expect.all [
     "  { collisionPoint = Slots.readVector2 (), value = Slots.readBool () }"
   ])) (oneWrapper header collisionLinesSnippet (entryFor "shapes" "CheckCollisionLines") [
     collisionLinesResult
-  ])
+  ]),
+  Expect.equal shownText (Ok "foreign \"fai_rl_codepoint_of\" codepointOfRaw : Int -> Int / { Raylib.Graphics }") (oneForeign header codepointParamSnippet (entryFor "text" "CodepointOf") [
+    codepointParam
+  ]),
+  Expect.equal shownText (Ok (golden [
+    "/// raylib's `CodepointOf`.",
+    "internal codepointOf : Char -> Int / { Raylib.Graphics }",
+    "let codepointOf codepoint = codepointOfRaw (Char.toCode codepoint)"
+  ])) (oneWrapper header codepointParamSnippet (entryFor "text" "CodepointOf") [codepointParam])
 ]
 
 // A result as one text, for one-wrapper plans.
@@ -744,6 +765,17 @@ let collisionLinesResult = Overrides.ResultRecord {
 charResultDirective : Overrides.Directive
 let charResultDirective = Overrides.ResultChar { function = "GetCharPressed", line = 2 }
 
+// The codepoint parameter of a made-up function.
+codepointParam : Overrides.Directive
+let codepointParam = Overrides.ParamChar {
+  function = "CodepointOf",
+  line = 1,
+  parameter = "codepoint"
+}
+
+codepointParamSnippet : String
+let codepointParamSnippet = "RLAPI int CodepointOf(int codepoint);"
+
 // A `variant` directive on a chosen line.
 variantFor : String -> Int -> Int -> Overrides.Directive
 let variantFor function size line = Overrides.Variant {
@@ -931,7 +963,8 @@ let slotsWithBothGolden =
     boolReaderGolden
   ] ++ "\n"
 
-// The whole `Raylib` module for the single `CheckCollisionLines` binding.
+// The whole `Raylib` module for the single `CheckCollisionLines` binding, and
+// the six extras.
 raylibRecordGolden : String
 let raylibRecordGolden =
   golden [
@@ -950,11 +983,23 @@ let raylibRecordGolden =
     "/// `main` task move between threads.",
     "public interface Graphics =",
     "  checkCollisionLines : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Shapes.LineCrossing / { Graphics }",
+    "  loadFragmentShaderFromMemory : String -> Shader.Shader / { Graphics }",
+    "  setShaderValueFloat : Shader.Shader -> Int -> Float -> Unit / { Graphics }",
+    "  setShaderValueInt : Shader.Shader -> Int -> Int -> Unit / { Graphics }",
+    "  setShaderValueVec2 : Shader.Shader -> Int -> Vector2.Vector2 -> Unit / { Graphics }",
+    "  setShaderValueVec3 : Shader.Shader -> Int -> Float -> Float -> Float -> Unit / { Graphics }",
+    "  setShaderValueVec4 : Shader.Shader -> Int -> Float -> Float -> Float -> Float -> Unit / { Graphics }",
     "",
     "/// The capability instance over the native shim.",
     "public native : Graphics",
     "let native = { Graphics with",
-    "  checkCollisionLines startPos1 endPos1 startPos2 endPos2 = Shapes.checkCollisionLines startPos1 endPos1 startPos2 endPos2",
+    "  checkCollisionLines startPos1 endPos1 startPos2 endPos2 = Shapes.checkCollisionLines startPos1 endPos1 startPos2 endPos2,",
+    "  loadFragmentShaderFromMemory code = Extras.loadFragmentShaderFromMemory code,",
+    "  setShaderValueFloat shader location value = Extras.setShaderValueFloat shader location value,",
+    "  setShaderValueInt shader location value = Extras.setShaderValueInt shader location value,",
+    "  setShaderValueVec2 shader location value = Extras.setShaderValueVec2 shader location value,",
+    "  setShaderValueVec3 shader location x y z = Extras.setShaderValueVec3 shader location x y z,",
+    "  setShaderValueVec4 shader location x y z w = Extras.setShaderValueVec4 shader location x y z w",
     "}"
   ] ++ "\n"
 

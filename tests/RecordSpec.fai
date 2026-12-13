@@ -370,6 +370,40 @@ let case015 _ =
     })
   ]
 
+let case016 _ =
+  let matrix = Matrix.unit
+  Expect.all [
+    Expect.isTrue "Matrix.unit.m0 = 1.0" (matrix.m0 = 1.0),
+    Expect.isTrue "Matrix.unit.m5 = 1.0" (matrix.m5 = 1.0),
+    Expect.isTrue "Matrix.unit.m10 = 1.0" (matrix.m10 = 1.0),
+    Expect.isTrue "Matrix.unit.m15 = 1.0" (matrix.m15 = 1.0),
+    Expect.isTrue "Matrix.unit.m1 = 0.0" (matrix.m1 = 0.0),
+    Expect.isTrue "Matrix.unit.m4 = 0.0" (matrix.m4 = 0.0),
+    Expect.isTrue "Matrix.unit.m14 = 0.0" (matrix.m14 = 0.0)
+  ]
+
+let case017 _ =
+  let shader = { id = 1, locs = 1 }
+  Expect.all [
+    Expect.isTrue "Shader { id = 1, locs = 1 }.id = 1" (shader.id = 1),
+    Expect.isTrue "Shader { id = 1, locs = 1 }.locs = 1" (shader.locs = 1),
+    Expect.isTrue "Shader.isValid shader = true" (Shader.isValid shader),
+    Expect.isTrue "Shader.isValid with locs = -1 is true" (Shader.isValid { shader with
+      locs = -1
+    }),
+    Expect.isTrue "Shader.isValid with locs = -4096 is true" (Shader.isValid { shader with
+      locs = -4096
+    }),
+    Expect.isTrue "Shader.isValid with id = 0 is false" (not (Shader.isValid { shader with
+      id = 0
+    })),
+    Expect.isTrue "Shader.isValid with locs = 0 is false" (not (Shader.isValid { shader with
+      locs = 0
+    })),
+    Expect.isTrue "Shader.invalid = { id = 0, locs = 0 }" (Shader.invalid = { id = 0, locs = 0 }),
+    Expect.isTrue "Shader.isValid Shader.invalid = false" (not (Shader.isValid Shader.invalid))
+  ]
+
 tests : Test.Suite Test.Context { }
 let tests = Test.describe "RecordSpec" [
   Test.test "Vector2 and Rectangle literals build and their fields read back" case001,
@@ -386,5 +420,7 @@ let tests = Test.describe "RecordSpec" [
   Test.test "Wave, AudioStream, Sound and Music build and their fields read back" case012,
   Test.test "a valid record of each audio type is valid" case013,
   Test.test "each audio validity check fails on each of its fields" case014,
-  Test.test "audio invalid is the zeroed record and negative pointers are valid" case015
+  Test.test "audio invalid is the zeroed record and negative pointers are valid" case015,
+  Test.test "Matrix.unit is the diagonal and reads its fields back" case016,
+  Test.test "Shader validity is a positive id and a non-null location array" case017
 ]

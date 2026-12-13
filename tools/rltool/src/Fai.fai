@@ -578,15 +578,17 @@ let pad n = if n <= 0 then "" else " " ++ pad (n - 1)
 // The lines of the whole `Raylib` module: the version, the `Graphics`
 // interface and the `native` instance, a blank line between the declarations.
 raylibLines : String -> List Plan.Binding -> List String
-let raylibLines version bindings = List.concat [
-  ["module Raylib", ""],
-  raylibNotice version,
-  versionBlock version,
-  [""],
-  graphicsBlock (sortedBindings bindings),
-  [""],
-  nativeBlock (sortedBindings bindings)
-]
+let raylibLines version bindings =
+  let members = sortedMembers bindings
+  List.concat [
+    ["module Raylib", ""],
+    raylibNotice version,
+    versionBlock version,
+    [""],
+    graphicsBlock members,
+    [""],
+    nativeBlock members
+  ]
 
 // The two notice lines of the `Raylib` module.
 raylibNotice : String -> List String
@@ -603,9 +605,10 @@ let versionBlock version = [
   "let version = \"" ++ version ++ "\""
 ]
 
-// The `Graphics` interface: its doc, then one member line per binding.
-graphicsBlock : List Plan.Binding -> List String
-let graphicsBlock bindings = List.append graphicsDoc (List.map interfaceMember bindings)
+// The `Graphics` interface: its doc, then one member line per binding and
+// hand-written extra.
+graphicsBlock : List Member -> List String
+let graphicsBlock members = List.append graphicsDoc (List.map interfaceOf members)
 
 // The doc and the head of the `Graphics` interface.
 graphicsDoc : List String
@@ -624,26 +627,112 @@ interfaceMember : Plan.Binding -> String
 let interfaceMember binding =
   "  " ++ methodName binding ++ " : " ++ signatureTypes (areaOf binding) binding ++ " / { Graphics }"
 
+// A capability member: a generated binding or one of `Tables.extras`.
+type Member =
+  | ExtraMember Tables.Extra
+  | GeneratedMember Plan.Binding
+
+// One member's line in the `Graphics` interface.
+interfaceOf : Member -> String
+let interfaceOf member =
+  match member with
+  | ExtraMember extra -> extraMember extra
+  | GeneratedMember binding -> interfaceMember binding
+
+// One extra method's interface line.
+extraMember : Tables.Extra -> String
+let extraMember extra = "  " ++ extra.method ++ " : " ++ extraSignature extra ++ " / { Graphics }"
+
+// An extra's signature: its parameter types then its result, `Unit` for no
+// parameter.
+extraSignature : Tables.Extra -> String
+let extraSignature extra =
+  let types = List.map extraParamType extra.params
+  if List.isEmpty types then
+    "Unit -> " ++ extra.result
+  else
+    String.join " -> " (List.append types [extra.result])
+
+// The type part of one extra parameter declared as `name : Type`.
+extraParamType : String -> String
+let extraParamType param =
+  Option.withDefault param (Option.map secondPart (Text.splitOnce " : " param))
+
+// The name part of one extra parameter declared as `name : Type`.
+extraParamName : String -> String
+let extraParamName param =
+  Option.withDefault param (Option.map firstPart (Text.splitOnce " : " param))
+
+// The members by their method name: the generated bindings and the extras
+// sorted together.
+sortedMembers : List Plan.Binding -> List Member
+let sortedMembers bindings =
+  let members =
+    List.append (List.map generatedMember bindings) (List.map extraMemberOf Tables.extras)
+  List.map (memberNamed members) (List.sort (List.map memberName members))
+
+// One generated binding as a capability member.
+generatedMember : Plan.Binding -> Member
+let generatedMember binding = GeneratedMember binding
+
+// One extra as a capability member.
+extraMemberOf : Tables.Extra -> Member
+let extraMemberOf extra = ExtraMember extra
+
+// One member's method name.
+memberName : Member -> String
+let memberName member =
+  match member with
+  | ExtraMember extra -> extra.method
+  | GeneratedMember binding -> methodName binding
+
+// The one member whose method is `name`; the names come from the members, so
+// the find never misses.
+memberNamed : List Member -> String -> Member
+let memberNamed members name =
+  Option.withDefault (GeneratedMember (standIn name)) (List.find (memberIs name) members)
+
+// Whether a member's method is `name`.
+memberIs : String -> Member -> Bool
+let memberIs name member = memberName member = name
+
 // The `native` instance: its doc, then the instance members.
-nativeBlock : List Plan.Binding -> List String
-let nativeBlock bindings =
+nativeBlock : List Member -> List String
+let nativeBlock members =
   List.append [
     "/// The capability instance over the native shim.",
     "public native : Graphics",
     "let native = { Graphics with"
-  ] (memberLines bindings)
+  ] (memberLines members)
 
 // The instance member lines, the last without its comma, then the closing `}`.
-memberLines : List Plan.Binding -> List String
-let memberLines bindings =
-  match bindings with
+memberLines : List Member -> List String
+let memberLines members =
+  match members with
   | [] -> ["}"]
-  | binding :: rest -> memberLine binding (not (List.isEmpty rest)) :: memberLines rest
+  | member :: rest -> nativeOf member (not (List.isEmpty rest)) :: memberLines rest
+
+// One instance member's line, with its comma unless it is the last.
+nativeOf : Member -> Bool -> String
+let nativeOf member comma =
+  match member with
+  | ExtraMember extra -> extraLine extra comma
+  | GeneratedMember binding -> memberLine binding comma
 
 // One instance member line, with its comma unless it is the last.
 memberLine : Plan.Binding -> Bool -> String
 let memberLine binding comma =
   "  " ++ methodName binding ++ " " ++ paramNamesOf binding ++ " = " ++ areaOf binding ++ "." ++ methodName binding ++ " " ++ paramNamesOf binding ++ if comma then
+    ","
+  else
+    ""
+
+// One extra's instance line, forwarding to its hand-written module.
+extraLine : Tables.Extra -> Bool -> String
+let extraLine extra comma =
+  let names = List.map extraParamName extra.params
+  let applied = if List.isEmpty names then "u" else String.join " " names
+  "  " ++ extra.method ++ " " ++ applied ++ " = " ++ extra.targetModule ++ "." ++ extra.method ++ " " ++ applied ++ if comma then
     ","
   else
     ""
@@ -750,6 +839,7 @@ let paramTypes plan =
   match plan with
   | Plan.ArrayParam array -> List.map (elementType array.record) (List.range 1 (array.count + 1))
   | Plan.BoolParam _ -> ["Bool"]
+  | Plan.CharParam _ -> ["Char"]
   | Plan.ColorParam _ -> ["Color.Color"]
   | Plan.DroppedParam _ -> ["Unit"]
   | Plan.EnumParam enum -> [enumType enum.table]
@@ -831,6 +921,7 @@ let rawParamTypes result plan =
   | Plan.ArrayParam array ->
     List.concat (List.map (elementRawTypes array.record) (List.range 1 (array.count + 1)))
   | Plan.BoolParam _ -> ["Bool"]
+  | Plan.CharParam _ -> ["Int"]
   | Plan.ColorParam _ -> ["Int"]
   | Plan.DroppedParam _ -> []
   | Plan.EnumParam _ -> ["Int"]
@@ -943,6 +1034,7 @@ let argOf binding plan =
   match plan with
   | Plan.ArrayParam array -> List.concatMap (elementArgs array) (List.range 1 (array.count + 1))
   | Plan.BoolParam name -> [paramName name]
+  | Plan.CharParam name -> ["(Char.toCode " ++ paramName name ++ ")"]
   | Plan.ColorParam name -> ["(Color.rgba " ++ name ++ ")"]
   | Plan.DroppedParam _ -> []
   | Plan.EnumParam enum -> ["(" ++ enum.table.faiModule ++ ".toInt " ++ paramName enum.cName ++ ")"]
@@ -996,6 +1088,7 @@ let paramFaiNames plan =
   match plan with
   | Plan.ArrayParam array -> List.map (elementName array) (List.range 1 (array.count + 1))
   | Plan.BoolParam name -> [paramName name]
+  | Plan.CharParam name -> [paramName name]
   | Plan.DroppedParam _ -> []
   | Plan.ColorParam name -> [name]
   | Plan.EnumParam enum -> [paramName enum.cName]

@@ -215,6 +215,8 @@ example: records emptyHeader = Err [
   "the header has no struct GlyphInfo",
   "the header has no struct Font",
   "the header has no struct Camera2D",
+  "the header has no struct Matrix",
+  "the header has no struct Shader",
   "the header has no struct Wave",
   "the header has no struct AudioStream",
   "the header has no struct Sound",

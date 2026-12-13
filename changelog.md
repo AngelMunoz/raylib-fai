@@ -12,16 +12,26 @@ Everything below is the first release, `0.1.0`, not tagged yet.
 
 ### Added
 
-- `Raylib.Graphics`, a capability for `fai 0.1.0` over raylib 6.2: 373
-  functions as 429 methods, the window, monitor, timing, drawing, input,
-  gesture, shape, text, texture, image and audio functions a 2D program needs.
-- Eleven typed enumerations (`Key`, `MouseButton`, `LogType`, `BlendMode`,
-  `PixelFormat`, …) and two flag sets (`Config`, `Gesture`), generated from
-  `raylib.h`, and the 26 named colors of the header.
-- The record types `Vector2`, `Rectangle`, `Camera2d`, `Texture`, `Image`,
-  `RenderTexture`, `NPatchInfo`, `GlyphInfo`, `Font`, `Wave`,
-  `AudioStream`, `Sound` and `Music`. A function that returns several things
-  returns one record: `loadImageAnim`, `checkCollisionLines`.
+- `Raylib.Graphics`, a capability for `fai 0.1.0` over raylib 6.2: 386
+  functions as 442 methods, the window, monitor, timing, drawing, input,
+  gesture, shape, text, texture, image, audio and shader functions a 2D
+  program needs.
+- Fourteen typed enumerations (`Key`, `MouseButton`, `LogType`, `BlendMode`,
+  `PixelFormat`, `ShaderLocation`, …) and two flag sets (`Config`,
+  `Gesture`), generated from `raylib.h`, and the 26 named colors of the
+  header.
+- The record types `Vector2`, `Rectangle`, `Camera2d`, `Matrix`, `Shader`,
+  `Texture`, `Image`, `RenderTexture`, `NPatchInfo`, `GlyphInfo`, `Font`,
+  `Wave`, `AudioStream`, `Sound` and `Music`. A function that returns
+  several things returns one record: `loadImageAnim`, `checkCollisionLines`.
+- 2D shaders: `loadShader`, `loadShaderFromMemory`,
+  `loadFragmentShaderFromMemory`, `beginShaderMode`, `endShaderMode`, the
+  uniform locations, `setShaderValueMatrix`, `setShaderValueTexture` and the
+  typed `setShaderValueFloat`, `setShaderValueVec2`, `setShaderValueVec3`,
+  `setShaderValueVec4` and `setShaderValueInt` helpers. `param … Char`
+  makes the codepoint parameters of `drawTextCodepoint`, `getGlyphIndex`,
+  `getGlyphInfo`, `getGlyphAtlasRec` and `loadFontFromImage` take a `Char`.
+  `getCodepointCount`, `isFileDropped` and `getCameraMatrix2D` are bound too.
 - raylib's color functions written in Fai with their laws, each with a value
   taken from raylib: `Color.fade`, `Color.tint`, `Color.brightness`,
   `Color.contrast`, `Color.alpha`, `Color.alphaBlend`, `Color.lerp`,
@@ -44,8 +54,9 @@ Everything below is the first release, `0.1.0`, not tagged yet.
 - A `[[platform]]` block per target of `fai 0.1.0`, with the raylib 6.2
   package of each pinned by SHA-256.
 - The examples `hello-world`, `proofs` (13 checks of every crossing shape) and
-  `gallery` (248 checks over every bound function an unattended run can call,
-  the audio ones skipped when no device opens).
+  `gallery` (261 checks over every bound function an unattended run can call,
+  the audio ones skipped when no device opens, including a compiled GLSL 330
+  shader drawn with every typed uniform).
 - The MIT License for the package's own sources, the generated binding, the
   shim and the tool (`LICENSE`). The vendored raylib header keeps its zlib
   license and the example font its OFL.

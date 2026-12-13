@@ -20,6 +20,12 @@ foreign "fai_rl_window_should_close" windowShouldCloseRaw : Unit -> Bool / { Ray
 internal windowShouldClose : Unit -> Bool / { Raylib.Graphics }
 let windowShouldClose u = windowShouldCloseRaw u
 
+foreign "fai_rl_is_file_dropped" isFileDroppedRaw : Unit -> Bool / { Raylib.Graphics }
+
+/// raylib's `IsFileDropped`: Check if file has been dropped into window.
+internal isFileDropped : Unit -> Bool / { Raylib.Graphics }
+let isFileDropped u = isFileDroppedRaw u
+
 foreign "fai_rl_set_trace_log_level" setTraceLogLevelRaw : Int -> Unit / { Raylib.Graphics }
 
 /// raylib's `SetTraceLogLevel`: Set the current threshold (minimum) log level.

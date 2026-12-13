@@ -7,6 +7,7 @@
 InitWindow
 CloseWindow
 WindowShouldClose
+IsFileDropped
 SetTraceLogLevel
 GetMonitorName
 GetMonitorPosition
@@ -69,6 +70,7 @@ BeginScissorMode
 EndScissorMode
 GetWorldToScreen2D
 GetScreenToWorld2D
+GetCameraMatrix2D
 
 [timing]
 SetTargetFPS
@@ -233,6 +235,7 @@ GetGlyphAtlasRec
 
 ExportFontAsCode
 GetGlyphInfo
+GetCodepointCount
 [textures]
 GenImageColor
 IsImageValid
@@ -390,3 +393,15 @@ SetAudioStreamVolume
 SetAudioStreamPitch
 SetAudioStreamPan
 SetAudioStreamBufferSizeDefault
+
+[shaders]
+BeginShaderMode
+EndShaderMode
+LoadShader
+LoadShaderFromMemory
+IsShaderValid
+GetShaderLocation
+GetShaderLocationAttrib
+SetShaderValueMatrix
+SetShaderValueTexture
+UnloadShader

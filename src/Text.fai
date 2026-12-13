@@ -35,10 +35,10 @@ let loadFontEx fileName fontSize =
 foreign "fai_rl_load_font_from_image" loadFontFromImageRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
 
 /// raylib's `LoadFontFromImage`: Load font from Image (XNA style).
-internal loadFontFromImage : Image.Image -> Color.Color -> Int -> Font.Font / { Raylib.Graphics }
+internal loadFontFromImage : Image.Image -> Color.Color -> Char -> Font.Font / { Raylib.Graphics }
 let loadFontFromImage image key firstChar =
   let _ =
-    loadFontFromImageRaw image.data image.width image.height image.mipmaps image.format (Color.rgba key) firstChar
+    loadFontFromImageRaw image.data image.width image.height image.mipmaps image.format (Color.rgba key) (Char.toCode firstChar)
   Slots.readFont ()
 
 foreign "fai_rl_is_font_valid" isFontValidRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Bool / { Raylib.Graphics }
@@ -78,9 +78,9 @@ let drawTextPro font text position origin rotation fontSize spacing tint =
 foreign "fai_rl_draw_text_codepoint" drawTextCodepointRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Float -> Float -> Float -> Int -> Unit / { Raylib.Graphics }
 
 /// raylib's `DrawTextCodepoint`: Draw one character (codepoint).
-internal drawTextCodepoint : Font.Font -> Int -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
+internal drawTextCodepoint : Font.Font -> Char -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Raylib.Graphics }
 let drawTextCodepoint font codepoint position fontSize tint =
-  drawTextCodepointRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs codepoint position.x position.y fontSize (Color.rgba tint)
+  drawTextCodepointRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs (Char.toCode codepoint) position.x position.y fontSize (Color.rgba tint)
 
 foreign "fai_rl_set_text_line_spacing" setTextLineSpacingRaw : Int -> Unit / { Raylib.Graphics }
 
@@ -106,17 +106,17 @@ let measureTextEx font text fontSize spacing =
 foreign "fai_rl_get_glyph_index" getGlyphIndexRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int / { Raylib.Graphics }
 
 /// raylib's `GetGlyphIndex`: Get glyph index position in font for a codepoint (unicode character), fallback to '?' if not found.
-internal getGlyphIndex : Font.Font -> Int -> Int / { Raylib.Graphics }
+internal getGlyphIndex : Font.Font -> Char -> Int / { Raylib.Graphics }
 let getGlyphIndex font codepoint =
-  getGlyphIndexRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs codepoint
+  getGlyphIndexRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs (Char.toCode codepoint)
 
 foreign "fai_rl_get_glyph_atlas_rec" getGlyphAtlasRecRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
 
 /// raylib's `GetGlyphAtlasRec`: Get glyph rectangle in font atlas for a codepoint (unicode character), fallback to '?' if not found.
-internal getGlyphAtlasRec : Font.Font -> Int -> Rectangle.Rectangle / { Raylib.Graphics }
+internal getGlyphAtlasRec : Font.Font -> Char -> Rectangle.Rectangle / { Raylib.Graphics }
 let getGlyphAtlasRec font codepoint =
   let _ =
-    getGlyphAtlasRecRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs codepoint
+    getGlyphAtlasRecRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs (Char.toCode codepoint)
   Slots.readRectangle ()
 
 foreign "fai_rl_export_font_as_code" exportFontAsCodeRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> String -> Bool / { Raylib.Graphics }
@@ -129,8 +129,14 @@ let exportFontAsCode font fileName =
 foreign "fai_rl_get_glyph_info" getGlyphInfoRaw : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
 
 /// raylib's `GetGlyphInfo`: Get glyph font info data for a codepoint (unicode character), fallback to '?' if not found.
-internal getGlyphInfo : Font.Font -> Int -> GlyphInfo.GlyphInfo / { Raylib.Graphics }
+internal getGlyphInfo : Font.Font -> Char -> GlyphInfo.GlyphInfo / { Raylib.Graphics }
 let getGlyphInfo font codepoint =
   let _ =
-    getGlyphInfoRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs codepoint
+    getGlyphInfoRaw font.baseSize font.glyphCount font.glyphPadding font.texture.id font.texture.width font.texture.height font.texture.mipmaps font.texture.format font.recs font.glyphs (Char.toCode codepoint)
   Slots.readGlyphInfo ()
+
+foreign "fai_rl_get_codepoint_count" getCodepointCountRaw : String -> Int / { Raylib.Graphics }
+
+/// raylib's `GetCodepointCount`: Get total number of codepoints in a UTF-8 encoded string.
+internal getCodepointCount : String -> Int / { Raylib.Graphics }
+let getCodepointCount text = getCodepointCountRaw text

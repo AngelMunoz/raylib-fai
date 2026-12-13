@@ -16,6 +16,7 @@ public interface Graphics =
   beginDrawing : Unit -> Unit / { Graphics }
   beginMode2D : Camera2d.Camera2d -> Unit / { Graphics }
   beginScissorMode : Int -> Int -> Int -> Int -> Unit / { Graphics }
+  beginShaderMode : Shader.Shader -> Unit / { Graphics }
   beginTextureMode : RenderTexture.RenderTexture -> Unit / { Graphics }
   checkCollisionCircleLine : Vector2.Vector2 -> Float -> Vector2.Vector2 -> Vector2.Vector2 -> Bool / { Graphics }
   checkCollisionCircleRec : Vector2.Vector2 -> Float -> Rectangle.Rectangle -> Bool / { Graphics }
@@ -113,7 +114,7 @@ public interface Graphics =
   drawSplineSegmentCatmullRom : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawSplineSegmentLinear : Vector2.Vector2 -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawText : String -> Int -> Int -> Int -> Color.Color -> Unit / { Graphics }
-  drawTextCodepoint : Font.Font -> Int -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
+  drawTextCodepoint : Font.Font -> Char -> Vector2.Vector2 -> Float -> Color.Color -> Unit / { Graphics }
   drawTextEx : Font.Font -> String -> Vector2.Vector2 -> Float -> Float -> Color.Color -> Unit / { Graphics }
   drawTextPro : Font.Font -> String -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Float -> Float -> Color.Color -> Unit / { Graphics }
   drawTexture : Texture.Texture -> Int -> Int -> Color.Color -> Unit / { Graphics }
@@ -144,6 +145,7 @@ public interface Graphics =
   endDrawing : Unit -> Unit / { Graphics }
   endMode2D : Unit -> Unit / { Graphics }
   endScissorMode : Unit -> Unit / { Graphics }
+  endShaderMode : Unit -> Unit / { Graphics }
   endTextureMode : Unit -> Unit / { Graphics }
   exportFontAsCode : Font.Font -> String -> Bool / { Graphics }
   exportImage : Image.Image -> String -> Bool / { Graphics }
@@ -160,9 +162,11 @@ public interface Graphics =
   genImageText : Int -> Int -> String -> Image.Image / { Graphics }
   genImageWhiteNoise : Int -> Int -> Float -> Image.Image / { Graphics }
   genTextureMipmaps : Texture.Texture -> Texture.Texture / { Graphics }
+  getCameraMatrix2D : Camera2d.Camera2d -> Matrix.Matrix / { Graphics }
   getCharPressed : Unit -> Option Char / { Graphics }
   getClipboardImage : Unit -> Image.Image / { Graphics }
   getClipboardText : Unit -> String / { Graphics }
+  getCodepointCount : String -> Int / { Graphics }
   getCollisionRec : Rectangle.Rectangle -> Rectangle.Rectangle -> Rectangle.Rectangle / { Graphics }
   getCurrentMonitor : Unit -> Int / { Graphics }
   getFontDefault : Unit -> Font.Font / { Graphics }
@@ -178,9 +182,9 @@ public interface Graphics =
   getGestureHoldDuration : Unit -> Float / { Graphics }
   getGesturePinchAngle : Unit -> Float / { Graphics }
   getGesturePinchVector : Unit -> Vector2.Vector2 / { Graphics }
-  getGlyphAtlasRec : Font.Font -> Int -> Rectangle.Rectangle / { Graphics }
-  getGlyphIndex : Font.Font -> Int -> Int / { Graphics }
-  getGlyphInfo : Font.Font -> Int -> GlyphInfo.GlyphInfo / { Graphics }
+  getGlyphAtlasRec : Font.Font -> Char -> Rectangle.Rectangle / { Graphics }
+  getGlyphIndex : Font.Font -> Char -> Int / { Graphics }
+  getGlyphInfo : Font.Font -> Char -> GlyphInfo.GlyphInfo / { Graphics }
   getImageAlphaBorder : Image.Image -> Float -> Rectangle.Rectangle / { Graphics }
   getImageColor : Image.Image -> Int -> Int -> Color.Color / { Graphics }
   getKeyName : Key.Key -> String / { Graphics }
@@ -209,6 +213,8 @@ public interface Graphics =
   getScreenHeight : Unit -> Int / { Graphics }
   getScreenToWorld2D : Vector2.Vector2 -> Camera2d.Camera2d -> Vector2.Vector2 / { Graphics }
   getScreenWidth : Unit -> Int / { Graphics }
+  getShaderLocation : Shader.Shader -> String -> Int / { Graphics }
+  getShaderLocationAttrib : Shader.Shader -> String -> Int / { Graphics }
   getShapesTexture : Unit -> Texture.Texture / { Graphics }
   getShapesTextureRectangle : Unit -> Rectangle.Rectangle / { Graphics }
   getSplinePointBasis : Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Vector2.Vector2 -> Float -> Vector2.Vector2 / { Graphics }
@@ -310,6 +316,7 @@ public interface Graphics =
   isAudioStreamValid : AudioStream.AudioStream -> Bool / { Graphics }
   isCursorHidden : Unit -> Bool / { Graphics }
   isCursorOnScreen : Unit -> Bool / { Graphics }
+  isFileDropped : Unit -> Bool / { Graphics }
   isFontValid : Font.Font -> Bool / { Graphics }
   isGamepadAvailable : Int -> Bool / { Graphics }
   isGamepadButtonDown : Int -> GamepadButton.GamepadButton -> Bool / { Graphics }
@@ -330,6 +337,7 @@ public interface Graphics =
   isMusicStreamPlaying : Music.Music -> Bool / { Graphics }
   isMusicValid : Music.Music -> Bool / { Graphics }
   isRenderTextureValid : RenderTexture.RenderTexture -> Bool / { Graphics }
+  isShaderValid : Shader.Shader -> Bool / { Graphics }
   isSoundPlaying : Sound.Sound -> Bool / { Graphics }
   isSoundValid : Sound.Sound -> Bool / { Graphics }
   isTextureValid : Texture.Texture -> Bool / { Graphics }
@@ -345,7 +353,8 @@ public interface Graphics =
   loadAudioStream : Int -> Int -> Int -> AudioStream.AudioStream / { Graphics }
   loadFont : String -> Font.Font / { Graphics }
   loadFontEx : String -> Int -> Font.Font / { Graphics }
-  loadFontFromImage : Image.Image -> Color.Color -> Int -> Font.Font / { Graphics }
+  loadFontFromImage : Image.Image -> Color.Color -> Char -> Font.Font / { Graphics }
+  loadFragmentShaderFromMemory : String -> Shader.Shader / { Graphics }
   loadImage : String -> Image.Image / { Graphics }
   loadImageAnim : String -> Textures.ImageAnim / { Graphics }
   loadImageFromScreen : Unit -> Image.Image / { Graphics }
@@ -354,6 +363,8 @@ public interface Graphics =
   loadMusicStream : String -> Music.Music / { Graphics }
   loadRenderTexture : Int -> Int -> RenderTexture.RenderTexture / { Graphics }
   loadRenderTextureEx : Int -> Int -> PixelFormat.PixelFormat -> RenderTexture.RenderTexture / { Graphics }
+  loadShader : String -> String -> Shader.Shader / { Graphics }
+  loadShaderFromMemory : String -> String -> Shader.Shader / { Graphics }
   loadSound : String -> Sound.Sound / { Graphics }
   loadSoundAlias : Sound.Sound -> Sound.Sound / { Graphics }
   loadSoundFromWave : Wave.Wave -> Sound.Sound / { Graphics }
@@ -396,6 +407,13 @@ public interface Graphics =
   setMusicPitch : Music.Music -> Float -> Unit / { Graphics }
   setMusicVolume : Music.Music -> Float -> Unit / { Graphics }
   setRandomSeed : Int -> Unit / { Graphics }
+  setShaderValueFloat : Shader.Shader -> Int -> Float -> Unit / { Graphics }
+  setShaderValueInt : Shader.Shader -> Int -> Int -> Unit / { Graphics }
+  setShaderValueMatrix : Shader.Shader -> Int -> Matrix.Matrix -> Unit / { Graphics }
+  setShaderValueTexture : Shader.Shader -> Int -> Texture.Texture -> Unit / { Graphics }
+  setShaderValueVec2 : Shader.Shader -> Int -> Vector2.Vector2 -> Unit / { Graphics }
+  setShaderValueVec3 : Shader.Shader -> Int -> Float -> Float -> Float -> Unit / { Graphics }
+  setShaderValueVec4 : Shader.Shader -> Int -> Float -> Float -> Float -> Float -> Unit / { Graphics }
   setShapesTexture : Texture.Texture -> Rectangle.Rectangle -> Unit / { Graphics }
   setSoundPan : Sound.Sound -> Float -> Unit / { Graphics }
   setSoundPitch : Sound.Sound -> Float -> Unit / { Graphics }
@@ -431,6 +449,7 @@ public interface Graphics =
   unloadImage : Image.Image -> Unit / { Graphics }
   unloadMusicStream : Music.Music -> Unit / { Graphics }
   unloadRenderTexture : RenderTexture.RenderTexture -> Unit / { Graphics }
+  unloadShader : Shader.Shader -> Unit / { Graphics }
   unloadSound : Sound.Sound -> Unit / { Graphics }
   unloadSoundAlias : Sound.Sound -> Unit / { Graphics }
   unloadTexture : Texture.Texture -> Unit / { Graphics }
@@ -449,6 +468,7 @@ let native = { Graphics with
   beginDrawing u = Drawing.beginDrawing u,
   beginMode2D camera = Drawing.beginMode2D camera,
   beginScissorMode x y width height = Drawing.beginScissorMode x y width height,
+  beginShaderMode shader = Shaders.beginShaderMode shader,
   beginTextureMode target = Drawing.beginTextureMode target,
   checkCollisionCircleLine center radius p1 p2 = Shapes.checkCollisionCircleLine center radius p1 p2,
   checkCollisionCircleRec center radius rec = Shapes.checkCollisionCircleRec center radius rec,
@@ -577,6 +597,7 @@ let native = { Graphics with
   endDrawing u = Drawing.endDrawing u,
   endMode2D u = Drawing.endMode2D u,
   endScissorMode u = Drawing.endScissorMode u,
+  endShaderMode u = Shaders.endShaderMode u,
   endTextureMode u = Drawing.endTextureMode u,
   exportFontAsCode font fileName = Text.exportFontAsCode font fileName,
   exportImage image fileName = Textures.exportImage image fileName,
@@ -593,9 +614,11 @@ let native = { Graphics with
   genImageText width height text = Textures.genImageText width height text,
   genImageWhiteNoise width height factor = Textures.genImageWhiteNoise width height factor,
   genTextureMipmaps texture = Textures.genTextureMipmaps texture,
+  getCameraMatrix2D camera = Drawing.getCameraMatrix2D camera,
   getCharPressed u = Input.getCharPressed u,
   getClipboardImage u = Textures.getClipboardImage u,
   getClipboardText u = Window.getClipboardText u,
+  getCodepointCount text = Text.getCodepointCount text,
   getCollisionRec rec1 rec2 = Shapes.getCollisionRec rec1 rec2,
   getCurrentMonitor u = Window.getCurrentMonitor u,
   getFontDefault u = Text.getFontDefault u,
@@ -642,6 +665,8 @@ let native = { Graphics with
   getScreenHeight u = Window.getScreenHeight u,
   getScreenToWorld2D position camera = Drawing.getScreenToWorld2D position camera,
   getScreenWidth u = Window.getScreenWidth u,
+  getShaderLocation shader uniformName = Shaders.getShaderLocation shader uniformName,
+  getShaderLocationAttrib shader attribName = Shaders.getShaderLocationAttrib shader attribName,
   getShapesTexture u = Shapes.getShapesTexture u,
   getShapesTextureRectangle u = Shapes.getShapesTextureRectangle u,
   getSplinePointBasis p1 p2 p3 p4 t = Shapes.getSplinePointBasis p1 p2 p3 p4 t,
@@ -743,6 +768,7 @@ let native = { Graphics with
   isAudioStreamValid stream = Audio.isAudioStreamValid stream,
   isCursorHidden u = Input.isCursorHidden u,
   isCursorOnScreen u = Input.isCursorOnScreen u,
+  isFileDropped u = Window.isFileDropped u,
   isFontValid font = Text.isFontValid font,
   isGamepadAvailable gamepad = Input.isGamepadAvailable gamepad,
   isGamepadButtonDown gamepad button = Input.isGamepadButtonDown gamepad button,
@@ -763,6 +789,7 @@ let native = { Graphics with
   isMusicStreamPlaying music = Audio.isMusicStreamPlaying music,
   isMusicValid music = Audio.isMusicValid music,
   isRenderTextureValid target = Textures.isRenderTextureValid target,
+  isShaderValid shader = Shaders.isShaderValid shader,
   isSoundPlaying sound = Audio.isSoundPlaying sound,
   isSoundValid sound = Audio.isSoundValid sound,
   isTextureValid texture = Textures.isTextureValid texture,
@@ -779,6 +806,7 @@ let native = { Graphics with
   loadFont fileName = Text.loadFont fileName,
   loadFontEx fileName fontSize = Text.loadFontEx fileName fontSize,
   loadFontFromImage image key firstChar = Text.loadFontFromImage image key firstChar,
+  loadFragmentShaderFromMemory code = Extras.loadFragmentShaderFromMemory code,
   loadImage fileName = Textures.loadImage fileName,
   loadImageAnim fileName = Textures.loadImageAnim fileName,
   loadImageFromScreen u = Textures.loadImageFromScreen u,
@@ -787,6 +815,8 @@ let native = { Graphics with
   loadMusicStream fileName = Audio.loadMusicStream fileName,
   loadRenderTexture width height = Textures.loadRenderTexture width height,
   loadRenderTextureEx width height format = Textures.loadRenderTextureEx width height format,
+  loadShader vsFileName fsFileName = Shaders.loadShader vsFileName fsFileName,
+  loadShaderFromMemory vsCode fsCode = Shaders.loadShaderFromMemory vsCode fsCode,
   loadSound fileName = Audio.loadSound fileName,
   loadSoundAlias source = Audio.loadSoundAlias source,
   loadSoundFromWave wave = Audio.loadSoundFromWave wave,
@@ -829,6 +859,13 @@ let native = { Graphics with
   setMusicPitch music pitch = Audio.setMusicPitch music pitch,
   setMusicVolume music volume = Audio.setMusicVolume music volume,
   setRandomSeed seed = Timing.setRandomSeed seed,
+  setShaderValueFloat shader location value = Extras.setShaderValueFloat shader location value,
+  setShaderValueInt shader location value = Extras.setShaderValueInt shader location value,
+  setShaderValueMatrix shader locIndex mat = Shaders.setShaderValueMatrix shader locIndex mat,
+  setShaderValueTexture shader locIndex texture = Shaders.setShaderValueTexture shader locIndex texture,
+  setShaderValueVec2 shader location value = Extras.setShaderValueVec2 shader location value,
+  setShaderValueVec3 shader location x y z = Extras.setShaderValueVec3 shader location x y z,
+  setShaderValueVec4 shader location x y z w = Extras.setShaderValueVec4 shader location x y z w,
   setShapesTexture texture rec = Shapes.setShapesTexture texture rec,
   setSoundPan sound pan = Audio.setSoundPan sound pan,
   setSoundPitch sound pitch = Audio.setSoundPitch sound pitch,
@@ -864,6 +901,7 @@ let native = { Graphics with
   unloadImage image = Textures.unloadImage image,
   unloadMusicStream music = Audio.unloadMusicStream music,
   unloadRenderTexture target = Textures.unloadRenderTexture target,
+  unloadShader shader = Shaders.unloadShader shader,
   unloadSound sound = Audio.unloadSound sound,
   unloadSoundAlias alias = Audio.unloadSoundAlias alias,
   unloadTexture texture = Textures.unloadTexture texture,

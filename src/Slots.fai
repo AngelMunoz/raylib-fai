@@ -15,6 +15,59 @@ foreign "fai_rl_last_vector2_y" lastVector2YRaw : Unit -> Float / { Raylib.Graph
 internal readVector2 : Unit -> Vector2.Vector2 / { Raylib.Graphics }
 let readVector2 u = { x = lastVector2XRaw u, y = lastVector2YRaw u }
 
+foreign "fai_rl_last_matrix_m0" lastMatrixM0Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m4" lastMatrixM4Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m8" lastMatrixM8Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m12" lastMatrixM12Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m1" lastMatrixM1Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m5" lastMatrixM5Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m9" lastMatrixM9Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m13" lastMatrixM13Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m2" lastMatrixM2Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m6" lastMatrixM6Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m10" lastMatrixM10Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m14" lastMatrixM14Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m3" lastMatrixM3Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m7" lastMatrixM7Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m11" lastMatrixM11Raw : Unit -> Float / { Raylib.Graphics }
+
+foreign "fai_rl_last_matrix_m15" lastMatrixM15Raw : Unit -> Float / { Raylib.Graphics }
+
+/// The `Matrix` in its slot, every leaf read at once.
+internal readMatrix : Unit -> Matrix.Matrix / { Raylib.Graphics }
+let readMatrix u = {
+  m0 = lastMatrixM0Raw u,
+  m1 = lastMatrixM1Raw u,
+  m10 = lastMatrixM10Raw u,
+  m11 = lastMatrixM11Raw u,
+  m12 = lastMatrixM12Raw u,
+  m13 = lastMatrixM13Raw u,
+  m14 = lastMatrixM14Raw u,
+  m15 = lastMatrixM15Raw u,
+  m2 = lastMatrixM2Raw u,
+  m3 = lastMatrixM3Raw u,
+  m4 = lastMatrixM4Raw u,
+  m5 = lastMatrixM5Raw u,
+  m6 = lastMatrixM6Raw u,
+  m7 = lastMatrixM7Raw u,
+  m8 = lastMatrixM8Raw u,
+  m9 = lastMatrixM9Raw u
+}
+
 foreign "fai_rl_last_rectangle_x" lastRectangleXRaw : Unit -> Float / { Raylib.Graphics }
 
 foreign "fai_rl_last_rectangle_y" lastRectangleYRaw : Unit -> Float / { Raylib.Graphics }
@@ -287,6 +340,14 @@ let readAudioStream u = {
   sampleRate = lastAudioStreamSamplerateRaw u,
   sampleSize = lastAudioStreamSamplesizeRaw u
 }
+
+foreign "fai_rl_last_shader_id" lastShaderIdRaw : Unit -> Int / { Raylib.Graphics }
+
+foreign "fai_rl_last_shader_locs" lastShaderLocsRaw : Unit -> Int / { Raylib.Graphics }
+
+/// The `Shader` in its slot, every leaf read at once.
+internal readShader : Unit -> Shader.Shader / { Raylib.Graphics }
+let readShader u = { id = lastShaderIdRaw u, locs = lastShaderLocsRaw u }
 
 foreign "fai_rl_last_int_value" lastIntRaw : Unit -> Int / { Raylib.Graphics }
 

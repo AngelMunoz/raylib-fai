@@ -100,6 +100,14 @@ let loadFontDrop = Overrides.Drop {
   pointer = "codepoints"
 }
 
+// A `param … Char` directive on a chosen line.
+paramCharFor : String -> String -> Int -> Overrides.Directive
+let paramCharFor function parameter line = Overrides.ParamChar {
+  function = function,
+  line = line,
+  parameter = parameter
+}
+
 // The configuration flags of `SetConfigFlags`.
 configParam : Overrides.Directive
 let configParam = Overrides.Param {
@@ -241,7 +249,9 @@ let goldenFile bindings =
     "",
     C.ruler "text",
     "",
-    goldenExport "DrawText"
+    goldenExport "DrawText",
+    "",
+    "#include \"raylib_fai_shim_extras.c\""
   ] ++ "\n"
 
 // The builder of `Vector2`, both leaves `Float`.
@@ -371,7 +381,9 @@ let twoBindingsGolden =
     "",
     goldenExport "CloseWindow",
     "",
-    goldenExport "WindowShouldClose"
+    goldenExport "WindowShouldClose",
+    "",
+    "#include \"raylib_fai_shim_extras.c\""
   ] ++ "\n"
 
 // The file with no binding at all: only its comment and the include.
@@ -386,7 +398,9 @@ let emptyGolden =
     "// returns one, or writes one through a pointer, stores it in the slot of",
     "// its type for the field getters. The conventions are in raylib_fai_shim.h.",
     "",
-    "#include \"raylib_fai_shim.h\""
+    "#include \"raylib_fai_shim.h\"",
+    "",
+    "#include \"raylib_fai_shim_extras.c\""
   ] ++ "\n"
 
 let case001 ctx = committedBindings ctx |> Expect.ok (fun message -> message) checkExports
@@ -445,6 +459,9 @@ let checkShapes header = Expect.all [
     "}"
   ])) (oneExport header gamepadSnippet (entryFor "input" "GetGamepadName") []),
   Expect.equal shownOne (Ok "FAI_RL_EXPORT void fai_rl_set_random_seed(int64_t seed) { SetRandomSeed((unsigned int)seed); }") (oneExport header setRandomSeedSnippet (entryFor "timing" "SetRandomSeed") []),
+  Expect.equal shownOne (Ok "FAI_RL_EXPORT int64_t fai_rl_codepoint_of(int64_t codepoint) { return (int64_t)CodepointOf((int)codepoint); }") (oneExport header codepointParamSnippet (entryFor "text" "CodepointOf") [
+    paramCharFor "CodepointOf" "codepoint" 1
+  ]),
   Expect.equal shownOne (Ok measureTextExportGolden) (oneExport header measureTextSnippet (entryFor "text" "MeasureText") []),
   Expect.equal shownOne (Ok exportImageExportGolden) (oneExport header exportImageSnippet (entryFor "textures" "ExportImage") []),
   Expect.equal shownOne (Ok floatTextExportGolden) (oneExport header floatTextSnippet (entryFor "textures" "ParseText") []),
@@ -513,6 +530,9 @@ let updateSnippet = "RLAPI void UpdateTexture(Texture2D texture, const void *pix
 
 setRandomSeedSnippet : String
 let setRandomSeedSnippet = "RLAPI void SetRandomSeed(unsigned int seed);"
+
+codepointParamSnippet : String
+let codepointParamSnippet = "RLAPI int CodepointOf(int codepoint);"
 
 measureTextSnippet : String
 let measureTextSnippet = "RLAPI int MeasureText(const char *text, int fontSize);"
@@ -796,7 +816,9 @@ let recordFileGolden header =
     "",
     C.ruler "textures",
     "",
-    imageAnimExportGolden
+    imageAnimExportGolden,
+    "",
+    "#include \"raylib_fai_shim_extras.c\""
   ] ++ "\n"
 
 // The crop of an image in place.
@@ -878,7 +900,9 @@ let ownedFileGolden header =
     "",
     C.ruler "textures",
     "",
-    imageCropExportGolden
+    imageCropExportGolden,
+    "",
+    "#include \"raylib_fai_shim_extras.c\""
   ] ++ "\n"
 
 let case010 ctx = parsedHeader ctx |> Expect.ok (fun message -> message) checkVariants

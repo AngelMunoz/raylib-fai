@@ -27,7 +27,10 @@ let enums = [
   { faiModule = "TextureWrap", kind = Union, raylib = "TextureWrap" },
   { faiModule = "NPatchLayout", kind = Union, raylib = "NPatchLayout" },
   { faiModule = "Config", kind = Flags "window and device flags", raylib = "ConfigFlags" },
-  { faiModule = "Gesture", kind = Flags "touch and mouse gestures", raylib = "Gesture" }
+  { faiModule = "Gesture", kind = Flags "touch and mouse gestures", raylib = "Gesture" },
+  { faiModule = "ShaderLocation", kind = Union, raylib = "ShaderLocationIndex" },
+  { faiModule = "ShaderUniformType", kind = Union, raylib = "ShaderUniformDataType" },
+  { faiModule = "ShaderAttributeType", kind = Union, raylib = "ShaderAttributeDataType" }
 ]
 
 /// The enumeration bound for the raylib type named `raylib`, `None` when it is unbound.
@@ -67,7 +70,8 @@ let areas = [
   { allowlist = "shapes", faiModule = "Shapes" },
   { allowlist = "textures", faiModule = "Textures" },
   { allowlist = "text", faiModule = "Text" },
-  { allowlist = "audio", faiModule = "Audio" }
+  { allowlist = "audio", faiModule = "Audio" },
+  { allowlist = "shaders", faiModule = "Shaders" }
 ]
 
 /// The area whose section is named `name`, `None` when there is none.
@@ -93,10 +97,71 @@ let structs = [
   { faiModule = "GlyphInfo", raylib = "GlyphInfo" },
   { faiModule = "Font", raylib = "Font" },
   { faiModule = "Camera2d", raylib = "Camera2D" },
+  { faiModule = "Matrix", raylib = "Matrix" },
+  { faiModule = "Shader", raylib = "Shader" },
   { faiModule = "Wave", raylib = "Wave" },
   { faiModule = "AudioStream", raylib = "AudioStream" },
   { faiModule = "Sound", raylib = "Sound" },
   { faiModule = "Music", raylib = "Music" }
+]
+
+/// One hand-written function merged into the capability: its method name, its
+/// parameters as `name : Type` declarations, its result type, and the module it
+/// forwards to.
+public type Extra = {
+  method : String,
+  params : List String,
+  result : String,
+  targetModule : String
+}
+
+/// The hand-written functions merged into the capability (SPEC.md 9.3): the
+/// typed uniform setters and the fragment-only shader loader over `Extras`.
+public extras : List Extra
+let extras = [
+  {
+    method = "loadFragmentShaderFromMemory",
+    params = ["code : String"],
+    result = "Shader.Shader",
+    targetModule = "Extras"
+  },
+  {
+    method = "setShaderValueFloat",
+    params = ["shader : Shader.Shader", "location : Int", "value : Float"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "setShaderValueInt",
+    params = ["shader : Shader.Shader", "location : Int", "value : Int"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "setShaderValueVec2",
+    params = ["shader : Shader.Shader", "location : Int", "value : Vector2.Vector2"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "setShaderValueVec3",
+    params = ["shader : Shader.Shader", "location : Int", "x : Float", "y : Float", "z : Float"],
+    result = "Unit",
+    targetModule = "Extras"
+  },
+  {
+    method = "setShaderValueVec4",
+    params = [
+      "shader : Shader.Shader",
+      "location : Int",
+      "x : Float",
+      "y : Float",
+      "z : Float",
+      "w : Float"
+    ],
+    result = "Unit",
+    targetModule = "Extras"
+  }
 ]
 
 /// The mapped struct named `name` (a raylib name, an alias already resolved),

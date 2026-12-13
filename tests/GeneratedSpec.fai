@@ -58,6 +58,15 @@ let case014 _ = Expect.all [
   Expect.isTrue "Color.lightgray = Color.make 200 200 200 255" (Color.lightgray = Color.make 200 200 200 255)
 ]
 
+let case016 _ = Expect.all [
+  Expect.isTrue "ShaderLocation.toInt ShaderLocation.VertexPosition = 0" (ShaderLocation.toInt ShaderLocation.VertexPosition = 0),
+  Expect.isTrue "ShaderLocation.fromInt 5 = Some ShaderLocation.VertexColor" (ShaderLocation.fromInt 5 = Some ShaderLocation.VertexColor),
+  Expect.isTrue "ShaderUniformType.toInt ShaderUniformType.Sampler2d = 12" (ShaderUniformType.toInt ShaderUniformType.Sampler2d = 12),
+  Expect.isTrue "ShaderUniformType.fromInt 4 = Some ShaderUniformType.Int" (ShaderUniformType.fromInt 4 = Some ShaderUniformType.Int),
+  Expect.isTrue "ShaderAttributeType.toInt ShaderAttributeType.Vec4 = 3" (ShaderAttributeType.toInt ShaderAttributeType.Vec4 = 3),
+  Expect.isTrue "ShaderAttributeType.fromInt (-1) = None" (ShaderAttributeType.fromInt (-1) = None)
+]
+
 let case015 _ = Expect.all [
   Expect.isTrue "Gesture.toInt Gesture.none = 0" (Gesture.toInt Gesture.none = 0),
   Expect.isTrue "Gesture.toInt Gesture.tap = 0x01" (Gesture.toInt Gesture.tap = 0x01),
@@ -85,5 +94,6 @@ let tests = Test.describe "GeneratedSpec" [
   Test.test "Config combines, contains and folds its flags" case012,
   Test.test "the version region carries the header's version" case013,
   Test.test "the named colors region carries raywhite, blank and lightgray" case014,
-  Test.test "Gesture combines and contains its flags" case015
+  Test.test "Gesture combines and contains its flags" case015,
+  Test.test "the shader enumerations carry the header's values" case016
 ]

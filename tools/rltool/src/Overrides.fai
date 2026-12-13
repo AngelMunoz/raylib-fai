@@ -2,13 +2,15 @@ module Overrides
 
 // The parser for tools/overrides.txt (SPEC 9.1): one directive per line, with
 // every problem reported together. The directives say what the header cannot
-// express: a parameter's enumeration, a dropped array, the result's
-// enumeration or codepoint, the record a result and its out parameters make
-// together, and the size of a fixed-size variant of a pointer array.
+// express: a parameter's enumeration or codepoint, a dropped array, the
+// result's enumeration or codepoint, the record a result and its out
+// parameters make together, and the size of a fixed-size variant of a pointer
+// array.
 /// One directive of the overrides (tools/overrides.txt). `line` is its 1-based line; a `Variant` names its function and the size of a fixed-size variant of a pointer array.
 public type Directive =
   | Drop { count : String, function : String, line : Int, pointer : String }
   | Param { enum : String, function : String, line : Int, parameter : String }
+  | ParamChar { function : String, line : Int, parameter : String }
   | ResultChar { function : String, line : Int }
   | ResultEnum { enum : String, function : String, line : Int }
   | ResultRecord { function : String, line : Int, name : String }
@@ -85,21 +87,37 @@ let dispatch n line kind rest acc =
   | "variant" -> variant n line rest acc
   | other -> { acc with errors = problem n ("unknown directive '" ++ other ++ "'") :: acc.errors }
 
-// A `param <function> <parameter> <enum>` line.
+// A `param <function> <parameter> <enum>` line, or `param <function>
+// <parameter> Char` for a codepoint parameter.
 param : Int -> String -> List String -> Scan -> Scan
 let param n line words acc =
   match words with
-  | function :: parameter :: enum :: [] -> { acc with
-    directives = Param {
-      enum = enum,
-      function = function,
-      line = n,
-      parameter = parameter
-    } :: acc.directives
-  }
+  | function :: parameter :: kind :: [] -> paramOf n line function parameter kind acc
   | _ -> { acc with
     errors = problem n (needs "param" "<function> <parameter> <enum>" line) :: acc.errors
   }
+
+// The directive of a well-shaped `param` line: `Char` is the codepoint form,
+// anything else names an enumeration.
+paramOf : Int -> String -> String -> String -> String -> Scan -> Scan
+let paramOf n line function parameter kind acc =
+  if kind = "Char" then
+    { acc with
+      directives = ParamChar {
+        function = function,
+        line = n,
+        parameter = parameter
+      } :: acc.directives
+    }
+  else
+    { acc with
+      directives = Param {
+        enum = kind,
+        function = function,
+        line = n,
+        parameter = parameter
+      } :: acc.directives
+    }
 
 // A `drop <function> <pointer> <count>` line.
 drop : Int -> String -> List String -> Scan -> Scan
@@ -197,6 +215,7 @@ let finish acc =
 example: parse "param F key KeyboardKey\n" = Ok [
   Param { enum = "KeyboardKey", function = "F", line = 1, parameter = "key" }
 ]
+example: parse "param F key Char\n" = Ok [ParamChar { function = "F", line = 1, parameter = "key" }]
 example: parse "drop F recs count\n" = Ok [
   Drop { count = "count", function = "F", line = 1, pointer = "recs" }
 ]

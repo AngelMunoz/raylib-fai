@@ -1,0 +1,50 @@
+module Extras
+
+// Hand-written helpers over the shim's extras (SPEC.md 9.3): raylib's
+// `SetShaderValue` needs the address of a value whose C type the caller picks,
+// which the generated scalar ABI cannot express, so one export per uniform type
+// lives in shim/raylib_fai_shim_extras.c.
+foreign "fai_rl_load_fragment_shader_from_memory" loadFragmentShaderFromMemoryRaw : String -> Unit / { Raylib.Graphics }
+
+/// raylib's `LoadShaderFromMemory` with the default vertex shader and `code` as
+/// the fragment shader: raylib reads `NULL` as "use the default", while an empty
+/// string is compiled and fails.
+internal loadFragmentShaderFromMemory : String -> Shader.Shader / { Raylib.Graphics }
+let loadFragmentShaderFromMemory code =
+  let _ = loadFragmentShaderFromMemoryRaw code
+  Slots.readShader ()
+
+foreign "fai_rl_set_shader_value_float" setShaderValueFloatRaw : Int -> Int -> Int -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetShaderValue` with `SHADER_UNIFORM_FLOAT`.
+internal setShaderValueFloat : Shader.Shader -> Int -> Float -> Unit / { Raylib.Graphics }
+let setShaderValueFloat shader location value =
+  setShaderValueFloatRaw shader.id shader.locs location value
+
+foreign "fai_rl_set_shader_value_int" setShaderValueIntRaw : Int -> Int -> Int -> Int -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetShaderValue` with `SHADER_UNIFORM_INT`.
+internal setShaderValueInt : Shader.Shader -> Int -> Int -> Unit / { Raylib.Graphics }
+let setShaderValueInt shader location value =
+  setShaderValueIntRaw shader.id shader.locs location value
+
+foreign "fai_rl_set_shader_value_vec2" setShaderValueVec2Raw : Int -> Int -> Int -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetShaderValue` with `SHADER_UNIFORM_VEC2`.
+internal setShaderValueVec2 : Shader.Shader -> Int -> Vector2.Vector2 -> Unit / { Raylib.Graphics }
+let setShaderValueVec2 shader location value =
+  setShaderValueVec2Raw shader.id shader.locs location value.x value.y
+
+foreign "fai_rl_set_shader_value_vec3" setShaderValueVec3Raw : Int -> Int -> Int -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetShaderValue` with `SHADER_UNIFORM_VEC3`.
+internal setShaderValueVec3 : Shader.Shader -> Int -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+let setShaderValueVec3 shader location x y z =
+  setShaderValueVec3Raw shader.id shader.locs location x y z
+
+foreign "fai_rl_set_shader_value_vec4" setShaderValueVec4Raw : Int -> Int -> Int -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+
+/// raylib's `SetShaderValue` with `SHADER_UNIFORM_VEC4`.
+internal setShaderValueVec4 : Shader.Shader -> Int -> Float -> Float -> Float -> Float -> Unit / { Raylib.Graphics }
+let setShaderValueVec4 shader location x y z w =
+  setShaderValueVec4Raw shader.id shader.locs location x y z w

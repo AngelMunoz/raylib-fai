@@ -151,6 +151,34 @@ static AudioStream fai_rl_audio_stream(int64_t buffer, int64_t processor, int64_
   return v;
 }
 
+static Shader fai_rl_shader(int64_t id, int64_t locs) {
+  Shader v;
+  v.id = (unsigned int)id;
+  v.locs = (int *)(uintptr_t)locs;
+  return v;
+}
+
+static Matrix fai_rl_matrix(double m0, double m4, double m8, double m12, double m1, double m5, double m9, double m13, double m2, double m6, double m10, double m14, double m3, double m7, double m11, double m15) {
+  Matrix v;
+  v.m0 = (float)m0;
+  v.m4 = (float)m4;
+  v.m8 = (float)m8;
+  v.m12 = (float)m12;
+  v.m1 = (float)m1;
+  v.m5 = (float)m5;
+  v.m9 = (float)m9;
+  v.m13 = (float)m13;
+  v.m2 = (float)m2;
+  v.m6 = (float)m6;
+  v.m10 = (float)m10;
+  v.m14 = (float)m14;
+  v.m3 = (float)m3;
+  v.m7 = (float)m7;
+  v.m11 = (float)m11;
+  v.m15 = (float)m15;
+  return v;
+}
+
 // The copy of a struct that a function rewrites through its pointer: raylib
 // frees the data of the struct it is given, so the copy takes that place, and
 // the Fai record the export was called with stays valid. One without data is
@@ -182,6 +210,25 @@ static Vector2 fai_rl_last_Vector2;
 
 FAI_RL_EXPORT double fai_rl_last_vector2_x(void) { return (double)fai_rl_last_Vector2.x; }
 FAI_RL_EXPORT double fai_rl_last_vector2_y(void) { return (double)fai_rl_last_Vector2.y; }
+
+static Matrix fai_rl_last_Matrix;
+
+FAI_RL_EXPORT double fai_rl_last_matrix_m0(void) { return (double)fai_rl_last_Matrix.m0; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m4(void) { return (double)fai_rl_last_Matrix.m4; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m8(void) { return (double)fai_rl_last_Matrix.m8; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m12(void) { return (double)fai_rl_last_Matrix.m12; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m1(void) { return (double)fai_rl_last_Matrix.m1; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m5(void) { return (double)fai_rl_last_Matrix.m5; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m9(void) { return (double)fai_rl_last_Matrix.m9; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m13(void) { return (double)fai_rl_last_Matrix.m13; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m2(void) { return (double)fai_rl_last_Matrix.m2; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m6(void) { return (double)fai_rl_last_Matrix.m6; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m10(void) { return (double)fai_rl_last_Matrix.m10; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m14(void) { return (double)fai_rl_last_Matrix.m14; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m3(void) { return (double)fai_rl_last_Matrix.m3; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m7(void) { return (double)fai_rl_last_Matrix.m7; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m11(void) { return (double)fai_rl_last_Matrix.m11; }
+FAI_RL_EXPORT double fai_rl_last_matrix_m15(void) { return (double)fai_rl_last_Matrix.m15; }
 
 static Rectangle fai_rl_last_Rectangle;
 
@@ -282,6 +329,11 @@ FAI_RL_EXPORT int64_t fai_rl_last_audio_stream_sampleRate(void) { return (int64_
 FAI_RL_EXPORT int64_t fai_rl_last_audio_stream_sampleSize(void) { return (int64_t)fai_rl_last_AudioStream.sampleSize; }
 FAI_RL_EXPORT int64_t fai_rl_last_audio_stream_channels(void) { return (int64_t)fai_rl_last_AudioStream.channels; }
 
+static Shader fai_rl_last_Shader;
+
+FAI_RL_EXPORT int64_t fai_rl_last_shader_id(void) { return (int64_t)fai_rl_last_Shader.id; }
+FAI_RL_EXPORT int64_t fai_rl_last_shader_locs(void) { return (int64_t)(uintptr_t)fai_rl_last_Shader.locs; }
+
 // A record result's int or bool, in one slot read as either.
 
 static int64_t fai_rl_last_int;
@@ -300,6 +352,8 @@ FAI_RL_EXPORT void fai_rl_init_window(int64_t width, int64_t height, const char 
 FAI_RL_EXPORT void fai_rl_close_window(void) { CloseWindow(); }
 
 FAI_RL_EXPORT int64_t fai_rl_window_should_close(void) { return WindowShouldClose() ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_is_file_dropped(void) { return IsFileDropped() ? 1 : 0; }
 
 FAI_RL_EXPORT void fai_rl_set_trace_log_level(int64_t log_level) { SetTraceLogLevel((TraceLogLevel)log_level); }
 
@@ -469,6 +523,10 @@ FAI_RL_EXPORT void fai_rl_get_world_to_screen2_d(double position_x, double posit
 
 FAI_RL_EXPORT void fai_rl_get_screen_to_world2_d(double position_x, double position_y, double camera_offset_x, double camera_offset_y, double camera_target_x, double camera_target_y, double camera_rotation, double camera_zoom) {
   fai_rl_last_Vector2 = GetScreenToWorld2D(fai_rl_vector2(position_x, position_y), fai_rl_camera2_d(camera_offset_x, camera_offset_y, camera_target_x, camera_target_y, camera_rotation, camera_zoom));
+}
+
+FAI_RL_EXPORT void fai_rl_get_camera_matrix2_d(double camera_offset_x, double camera_offset_y, double camera_target_x, double camera_target_y, double camera_rotation, double camera_zoom) {
+  fai_rl_last_Matrix = GetCameraMatrix2D(fai_rl_camera2_d(camera_offset_x, camera_offset_y, camera_target_x, camera_target_y, camera_rotation, camera_zoom));
 }
 
 // --- timing -------------------------------------------------------------
@@ -1955,6 +2013,14 @@ FAI_RL_EXPORT void fai_rl_get_glyph_info(int64_t font_baseSize, int64_t font_gly
   fai_rl_last_GlyphInfo = GetGlyphInfo(fai_rl_font(font_baseSize, font_glyphCount, font_glyphPadding, font_texture_id, font_texture_width, font_texture_height, font_texture_mipmaps, font_texture_format, font_recs, font_glyphs), (int)codepoint);
 }
 
+FAI_RL_EXPORT int64_t fai_rl_get_codepoint_count(const char *text, int64_t text_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, text, text_len);
+  int64_t result = (int64_t)GetCodepointCount(t.text ? t.text : "");
+  fai_rl_text_free(&t);
+  return result;
+}
+
 // --- audio --------------------------------------------------------------
 
 FAI_RL_EXPORT void fai_rl_init_audio_device(void) { InitAudioDevice(); }
@@ -2187,3 +2253,59 @@ FAI_RL_EXPORT void fai_rl_set_audio_stream_pan(int64_t stream_buffer, int64_t st
 }
 
 FAI_RL_EXPORT void fai_rl_set_audio_stream_buffer_size_default(int64_t size) { SetAudioStreamBufferSizeDefault((int)size); }
+
+// --- shaders ------------------------------------------------------------
+
+FAI_RL_EXPORT void fai_rl_begin_shader_mode(int64_t shader_id, int64_t shader_locs) { BeginShaderMode(fai_rl_shader(shader_id, shader_locs)); }
+
+FAI_RL_EXPORT void fai_rl_end_shader_mode(void) { EndShaderMode(); }
+
+FAI_RL_EXPORT void fai_rl_load_shader(const char *vs_file_name, int64_t vs_file_name_len, const char *fs_file_name, int64_t fs_file_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, vs_file_name, vs_file_name_len);
+  fai_rl_text t2;
+  fai_rl_text_init(&t2, fs_file_name, fs_file_name_len);
+  fai_rl_last_Shader = LoadShader(t.text ? t.text : "", t2.text ? t2.text : "");
+  fai_rl_text_free(&t2);
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT void fai_rl_load_shader_from_memory(const char *vs_code, int64_t vs_code_len, const char *fs_code, int64_t fs_code_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, vs_code, vs_code_len);
+  fai_rl_text t2;
+  fai_rl_text_init(&t2, fs_code, fs_code_len);
+  fai_rl_last_Shader = LoadShaderFromMemory(t.text ? t.text : "", t2.text ? t2.text : "");
+  fai_rl_text_free(&t2);
+  fai_rl_text_free(&t);
+}
+
+FAI_RL_EXPORT int64_t fai_rl_is_shader_valid(int64_t shader_id, int64_t shader_locs) { return IsShaderValid(fai_rl_shader(shader_id, shader_locs)) ? 1 : 0; }
+
+FAI_RL_EXPORT int64_t fai_rl_get_shader_location(int64_t shader_id, int64_t shader_locs, const char *uniform_name, int64_t uniform_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, uniform_name, uniform_name_len);
+  int64_t result = (int64_t)GetShaderLocation(fai_rl_shader(shader_id, shader_locs), t.text ? t.text : "");
+  fai_rl_text_free(&t);
+  return result;
+}
+
+FAI_RL_EXPORT int64_t fai_rl_get_shader_location_attrib(int64_t shader_id, int64_t shader_locs, const char *attrib_name, int64_t attrib_name_len) {
+  fai_rl_text t;
+  fai_rl_text_init(&t, attrib_name, attrib_name_len);
+  int64_t result = (int64_t)GetShaderLocationAttrib(fai_rl_shader(shader_id, shader_locs), t.text ? t.text : "");
+  fai_rl_text_free(&t);
+  return result;
+}
+
+FAI_RL_EXPORT void fai_rl_set_shader_value_matrix(int64_t shader_id, int64_t shader_locs, int64_t loc_index, double mat_m0, double mat_m4, double mat_m8, double mat_m12, double mat_m1, double mat_m5, double mat_m9, double mat_m13, double mat_m2, double mat_m6, double mat_m10, double mat_m14, double mat_m3, double mat_m7, double mat_m11, double mat_m15) {
+  SetShaderValueMatrix(fai_rl_shader(shader_id, shader_locs), (int)loc_index, fai_rl_matrix(mat_m0, mat_m4, mat_m8, mat_m12, mat_m1, mat_m5, mat_m9, mat_m13, mat_m2, mat_m6, mat_m10, mat_m14, mat_m3, mat_m7, mat_m11, mat_m15));
+}
+
+FAI_RL_EXPORT void fai_rl_set_shader_value_texture(int64_t shader_id, int64_t shader_locs, int64_t loc_index, int64_t texture_id, int64_t texture_width, int64_t texture_height, int64_t texture_mipmaps, int64_t texture_format) {
+  SetShaderValueTexture(fai_rl_shader(shader_id, shader_locs), (int)loc_index, fai_rl_texture(texture_id, texture_width, texture_height, texture_mipmaps, texture_format));
+}
+
+FAI_RL_EXPORT void fai_rl_unload_shader(int64_t shader_id, int64_t shader_locs) { UnloadShader(fai_rl_shader(shader_id, shader_locs)); }
+
+#include "raylib_fai_shim_extras.c"

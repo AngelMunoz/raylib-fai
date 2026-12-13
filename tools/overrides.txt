@@ -55,6 +55,11 @@ result GetGestureDetected Option Gesture
 result LoadImageAnim Record ImageAnim
 result CheckCollisionLines Record LineCrossing
 param ImageFormat newFormat PixelFormat
+param DrawTextCodepoint codepoint Char
+param GetGlyphIndex codepoint Char
+param GetGlyphInfo codepoint Char
+param GetGlyphAtlasRec codepoint Char
+param LoadFontFromImage firstChar Char
 
 # The fixed-size variants: each size of a function that takes an array of
 # structs is one binding, from 2 to 16 (SPEC.md, 9.3).

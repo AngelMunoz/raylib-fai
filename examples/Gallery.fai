@@ -25,6 +25,64 @@ let animFile = "examples/resources/two_frames.gif"
 // root: 40 frames of a 440 Hz tone.
 let beepFile = "examples/resources/beep.wav"
 
+// The two shader files the shader checks write, use and remove.
+let shaderVertexFile = "gallery-shader.vs"
+
+let shaderFragmentFile = "gallery-shader.fs"
+
+// The minimal GLSL 330 vertex shader raylib's batch expects: the default
+// attributes and `mvp`.
+let shaderVertexSource = String.join "\n" [
+  "#version 330",
+  "",
+  "in vec3 vertexPosition;",
+  "in vec2 vertexTexCoord;",
+  "in vec4 vertexColor;",
+  "",
+  "uniform mat4 mvp;",
+  "",
+  "out vec2 fragTexCoord;",
+  "out vec4 fragColor;",
+  "",
+  "void main()",
+  "{",
+  "    fragTexCoord = vertexTexCoord;",
+  "    fragColor = vertexColor;",
+  "    gl_Position = mvp*vec4(vertexPosition, 1.0);",
+  "}",
+  ""
+]
+
+// A GLSL 330 fragment shader with one uniform of each type the binding sets:
+// the pixel the gallery reads proves the vec4, vec3, vec2, float and int
+// uniforms ran, and the matrix and texture are part of the expression.
+let shaderFragmentSource = String.join "\n" [
+  "#version 330",
+  "",
+  "uniform vec4 u_color;",
+  "uniform vec2 u_offset;",
+  "uniform vec3 u_add;",
+  "uniform float u_scale;",
+  "uniform int u_mode;",
+  "uniform mat4 u_matrix;",
+  "uniform sampler2D u_texture;",
+  "",
+  "in vec2 fragTexCoord;",
+  "in vec4 fragColor;",
+  "",
+  "out vec4 finalColor;",
+  "",
+  "void main()",
+  "{",
+  "    vec3 sampled = texture(u_texture, vec2(0.5, 0.5)).rgb;",
+  "    vec3 base = u_color.rgb + vec3(u_offset, 0.0) + u_add*u_scale + sampled*(u_scale - 1.0);",
+  "    if (u_mode != 1) base = vec3(1.0, 0.0, 0.0);",
+  "    vec4 transformed = u_matrix*vec4(base, 1.0);",
+  "    finalColor = vec4(transformed.rgb, 1.0);",
+  "}",
+  ""
+]
+
 // One named check.
 type Check = { label : String, ok : Bool }
 
@@ -441,17 +499,17 @@ let textScene r =
   let font = r.raylib.loadFont fontFile
   let big = r.raylib.loadFontEx fontFile 32
   let white = r.raylib.genImageColor 128 128 Color.white
-  let squares = r.raylib.loadFontFromImage white Color.black 32
+  let squares = r.raylib.loadFontFromImage white Color.black ' '
   let valid = r.raylib.isFontValid font
   let validDefault = r.raylib.isFontValid default
   let noFont = r.raylib.isFontValid { font with recs = 0 }
   let _ = r.raylib.setTextLineSpacing 4
   let width = r.raylib.measureText "Hello" 20
   let size = r.raylib.measureTextEx font "Hello" 32.0 2.0
-  let index = r.raylib.getGlyphIndex font 65
-  let atlas = r.raylib.getGlyphAtlasRec font 65
-  let glyph = r.raylib.getGlyphInfo font 65
-  let missing = r.raylib.getGlyphInfo font 9786
+  let index = r.raylib.getGlyphIndex font 'A'
+  let atlas = r.raylib.getGlyphAtlasRec font 'A'
+  let glyph = r.raylib.getGlyphInfo font 'A'
+  let missing = r.raylib.getGlyphInfo font '\u{263A}'
   let exported = r.raylib.exportFontAsCode font "gallery-font.h"
   let _ = r.raylib.unloadFont squares
   let _ = r.raylib.unloadFont big
@@ -472,6 +530,106 @@ let textScene r =
     passed "getGlyphInfo falls back to the question mark" (missing.value = 63),
     passed "exportFontAsCode writes its file" (exported && present r "gallery-font.h")
   ]
+
+// The 2D core calls phase 16 adds: codepoint counting, dropped files and the
+// camera matrix.
+coreScene : AppRuntime -> List Check / { Raylib.Graphics }
+let coreScene r =
+  let hello = r.raylib.getCodepointCount "hello"
+  let accented = r.raylib.getCodepointCount "héllo"
+  let cjk = r.raylib.getCodepointCount "日本語"
+  let empty = r.raylib.getCodepointCount ""
+  let dropped = r.raylib.isFileDropped ()
+  let matrix = r.raylib.getCameraMatrix2D camera
+  [
+    passed "getCodepointCount counts the codepoints of hello" (hello = 5),
+    passed "getCodepointCount counts multi-byte UTF-8 codepoints" (accented = 5 && cjk = 3),
+    passed "getCodepointCount of the empty string is zero" (empty = 0),
+    passed "isFileDropped returns" (dropped || not dropped),
+    passed "getCameraMatrix2D of the identity camera is Matrix.unit" (matrix = Matrix.unit)
+  ]
+
+// The shader calls phase 16 adds: the shader files and sources, every typed
+// uniform setter, the matrix and texture setters, and a drawn pixel that
+// proves the shader ran with the uniforms.
+shaderScene : AppRuntime -> List Check / { FileSystem, Raylib.Graphics }
+let shaderScene r =
+  let _ = write r shaderVertexFile shaderVertexSource
+  let _ = write r shaderFragmentFile shaderFragmentSource
+  let fromFiles = r.raylib.loadShader shaderVertexFile shaderFragmentFile
+  let fromMemory = r.raylib.loadShaderFromMemory shaderVertexSource shaderFragmentSource
+  let fragmentOnly = r.raylib.loadFragmentShaderFromMemory shaderFragmentSource
+  let filesValid = r.raylib.isShaderValid fromFiles
+  let memoryValid = r.raylib.isShaderValid fromMemory
+  let fragmentValid = r.raylib.isShaderValid fragmentOnly
+  let pureValid = Shader.isValid fromMemory
+  let invalid = r.raylib.isShaderValid Shader.invalid
+  let colorLocation = r.raylib.getShaderLocation fromMemory "u_color"
+  let offsetLocation = r.raylib.getShaderLocation fromMemory "u_offset"
+  let addLocation = r.raylib.getShaderLocation fromMemory "u_add"
+  let scaleLocation = r.raylib.getShaderLocation fromMemory "u_scale"
+  let modeLocation = r.raylib.getShaderLocation fromMemory "u_mode"
+  let matrixLocation = r.raylib.getShaderLocation fromMemory "u_matrix"
+  let textureLocation = r.raylib.getShaderLocation fromMemory "u_texture"
+  let vertexLocation = r.raylib.getShaderLocationAttrib fromMemory "vertexPosition"
+  let locations = [
+    colorLocation,
+    offsetLocation,
+    addLocation,
+    scaleLocation,
+    modeLocation,
+    matrixLocation,
+    textureLocation
+  ]
+  let source = r.raylib.genImageColor 1 1 Color.white
+  let texture = r.raylib.loadTextureFromImage source
+  let target = r.raylib.loadRenderTexture 8 8
+  let _ = r.raylib.setShaderValueVec4 fromMemory colorLocation 0.1 0.2 0.3 1.0
+  let _ = r.raylib.setShaderValueVec2 fromMemory offsetLocation { x = 0.0, y = 0.0 }
+  let _ = r.raylib.setShaderValueVec3 fromMemory addLocation 0.1 0.1 0.1
+  let _ = r.raylib.setShaderValueFloat fromMemory scaleLocation 1.0
+  let _ = r.raylib.setShaderValueInt fromMemory modeLocation 1
+  let _ = r.raylib.setShaderValueMatrix fromMemory matrixLocation Matrix.unit
+  let _ = r.raylib.setShaderValueTexture fromMemory textureLocation texture
+  let _ = r.raylib.beginTextureMode target
+  let _ = r.raylib.clearBackground Color.black
+  let _ = r.raylib.beginShaderMode fromFiles
+  let _ = r.raylib.drawRectangle 0 0 4 4 Color.white
+  let _ = r.raylib.endShaderMode ()
+  let _ = r.raylib.beginShaderMode fragmentOnly
+  let _ = r.raylib.drawRectangle 4 0 4 4 Color.white
+  let _ = r.raylib.endShaderMode ()
+  let _ = r.raylib.clearBackground Color.black
+  let _ = r.raylib.beginShaderMode fromMemory
+  let _ = r.raylib.drawRectangle 0 0 8 8 Color.white
+  let _ = r.raylib.endShaderMode ()
+  let _ = r.raylib.endTextureMode ()
+  let image = r.raylib.loadImageFromTexture target.texture
+  let sample = pixel r image 4 4
+  let red = channelOf 24 sample
+  let green = channelOf 16 sample
+  let blue = channelOf 8 sample
+  let _ = r.raylib.unloadImage image
+  let _ = r.raylib.unloadRenderTexture target
+  let _ = r.raylib.unloadTexture texture
+  let _ = r.raylib.unloadImage source
+  let _ = r.raylib.unloadShader fromFiles
+  let _ = r.raylib.unloadShader fromMemory
+  let _ = r.raylib.unloadShader fragmentOnly
+  [
+    passed "loadShader compiles the vertex and fragment files" (filesValid && Shader.isValid fromFiles),
+    passed "loadShaderFromMemory compiles the vertex and fragment sources" (memoryValid && pureValid),
+    passed "loadFragmentShaderFromMemory uses raylib's default vertex shader" (fragmentValid && Shader.isValid fragmentOnly),
+    passed "isShaderValid rejects Shader.invalid" (not invalid),
+    passed "getShaderLocation finds every uniform" (List.all nonNegative locations),
+    passed "getShaderLocationAttrib finds vertexPosition" (vertexLocation >= 0),
+    passed "the shader drew the uniforms' color into the render texture" (red >= 49 && red <= 53 && green >= 74 && green <= 79 && blue >= 100 && blue <= 104),
+    passed "the vec4, vec2, vec3, float and int setters reached the drawing" (not (sample = 0x000000FF))
+  ]
+
+// Whether an integer is not negative.
+nonNegative : Int -> Bool
+let nonNegative value = value >= 0
 
 // The color functions, which are Fai and touch nothing: their checks hold the
 // values raylib 6.2 returns. The frame draws with two of their colors.
@@ -1453,7 +1611,7 @@ let draw r target texture font =
       x = 300.0,
       y = 340.0
     } { x = 0.0, y = 0.0 } 0.25 24.0 2.0 Color.black
-  let _ = r.raylib.drawTextCodepoint font 65 { x = 480.0, y = 340.0 } 24.0 Color.black
+  let _ = r.raylib.drawTextCodepoint font 'A' { x = 480.0, y = 340.0 } 24.0 Color.black
   let _ = r.raylib.endDrawing ()
   ()
 
@@ -1673,6 +1831,8 @@ let cleanup r =
   let _ = remove r "gallery-font.h"
   let _ = remove r "gallery-wave.wav"
   let _ = remove r "gallery-wave.h"
+  let _ = remove r shaderVertexFile
+  let _ = remove r shaderFragmentFile
   remove r "gallery-shot.png"
 
 // The frame loop's resources in use: a render target, a texture and a font,
@@ -1720,6 +1880,8 @@ let main r =
   let fourth = inputScene r
   let gestures = gestureScene r
   let fifth = textScene r
+  let core = coreScene r
+  let shaders = shaderScene r
   let colors = colorScene
   let sixth = shapeScene r
   let shapesTexture = shapesTextureScene r
@@ -1743,6 +1905,8 @@ let main r =
     fourth,
     gestures,
     fifth,
+    core,
+    shaders,
     colors,
     sixth,
     shapesTexture,

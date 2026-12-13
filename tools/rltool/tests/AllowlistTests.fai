@@ -30,6 +30,7 @@ let showDirective directive =
   match directive with
   | Overrides.Drop d -> "drop " ++ d.function ++ " " ++ d.pointer ++ " " ++ d.count
   | Overrides.Param d -> "param " ++ d.function ++ " " ++ d.parameter ++ " " ++ d.enum
+  | Overrides.ParamChar d -> "param " ++ d.function ++ " " ++ d.parameter ++ " Char"
   | Overrides.ResultChar d -> "result " ++ d.function ++ " Option Char"
   | Overrides.ResultEnum d -> "result " ++ d.function ++ " Option " ++ d.enum
   | Overrides.ResultRecord d -> "result " ++ d.function ++ " Record " ++ d.name
@@ -60,6 +61,7 @@ let expectedCommitted = [
   "InitWindow window",
   "CloseWindow window",
   "WindowShouldClose window",
+  "IsFileDropped window",
   "SetTraceLogLevel window",
   "GetMonitorName window",
   "GetMonitorPosition window",
@@ -120,6 +122,7 @@ let expectedCommitted = [
   "EndScissorMode drawing",
   "GetWorldToScreen2D drawing",
   "GetScreenToWorld2D drawing",
+  "GetCameraMatrix2D drawing",
   "SetTargetFPS timing",
   "GetFPS timing",
   "GetFrameTime timing",
@@ -275,6 +278,7 @@ let expectedCommitted = [
   "GetGlyphAtlasRec text",
   "ExportFontAsCode text",
   "GetGlyphInfo text",
+  "GetCodepointCount text",
   "GenImageColor textures",
   "IsImageValid textures",
   "UnloadImage textures",
@@ -429,7 +433,17 @@ let expectedCommitted = [
   "SetAudioStreamVolume audio",
   "SetAudioStreamPitch audio",
   "SetAudioStreamPan audio",
-  "SetAudioStreamBufferSizeDefault audio"
+  "SetAudioStreamBufferSizeDefault audio",
+  "BeginShaderMode shaders",
+  "EndShaderMode shaders",
+  "LoadShader shaders",
+  "LoadShaderFromMemory shaders",
+  "IsShaderValid shaders",
+  "GetShaderLocation shaders",
+  "GetShaderLocationAttrib shaders",
+  "SetShaderValueMatrix shaders",
+  "SetShaderValueTexture shaders",
+  "UnloadShader shaders"
 ]
 
 // The committed overrides' 107 directives, in order.
@@ -473,6 +487,11 @@ let expectedOverrides = [
   "result LoadImageAnim Record ImageAnim",
   "result CheckCollisionLines Record LineCrossing",
   "param ImageFormat newFormat PixelFormat",
+  "param DrawTextCodepoint codepoint Char",
+  "param GetGlyphIndex codepoint Char",
+  "param GetGlyphInfo codepoint Char",
+  "param GetGlyphAtlasRec codepoint Char",
+  "param LoadFontFromImage firstChar Char",
   "variant SetWindowIcons 2",
   "variant SetWindowIcons 3",
   "variant SetWindowIcons 4",
@@ -568,11 +587,12 @@ let case002 ctx = Expect.all [
 let case003 ctx = Expect.all [
   Expect.equal showShown (Ok [
     "param F key KeyboardKey",
+    "param F key Char",
     "drop F data count",
     "result F Option Key",
     "result F Option Char",
     "result F Record ImageAnim"
-  ]) (shownDirectives (Overrides.parse "param F key KeyboardKey\ndrop F data count\nresult F Option Key\nresult F Option Char\nresult F Record ImageAnim\n")),
+  ]) (shownDirectives (Overrides.parse "param F key KeyboardKey\nparam F key Char\ndrop F data count\nresult F Option Key\nresult F Option Char\nresult F Record ImageAnim\n")),
   Expect.equal showShown (Err [
     "line 2: unknown directive 'reverse'"
   ]) (shownDirectives (Overrides.parse "# c\nreverse F key KeyboardKey\n")),
@@ -611,6 +631,6 @@ let tests = Test.describe "allowlist" [
   Test.test "sections, comments and blank lines give entries with areas and line numbers" case001,
   Test.test "each of the four allowlist problems is reported with its line" case002,
   Test.test "the five directive kinds parse and every overrides problem is reported with its line" case003,
-  Test.test "the committed allowlist parses to its 373 entries in order" case004,
-  Test.test "the committed overrides parse to their 107 directives in order" case005
+  Test.test "the committed allowlist parses to its 386 entries in order" case004,
+  Test.test "the committed overrides parse to their 112 directives in order" case005
 ]
