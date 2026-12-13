@@ -56,7 +56,7 @@ Verified with the installed `fai 0.1.0` on the reference machine:
 
 - `fai check`, `fai fmt --check` and `fai test` are clean for the binding and
   for the tool: 14 named suites and 656 contracts, 827 tests, pass (2026-12-12;
-  the 33 `forall`s of `src/Color.fai` also pass on ten runs at the default
+  the 32 `forall`s of `src/Color.fai` also pass on ten runs at the default
   seed, on seven other seeds at 5,000 trials each, and at 20,000 trials).
 - `rltool gen --check` ends with `ok` after a regeneration and `fai fmt`, and
   reports a hand-made change as `error: drift: <path>`.
@@ -170,7 +170,11 @@ Sources in the compiler repository: `crates/fai-types/src/query.rs`
 
 4. A `String` argument is not NUL-terminated and may contain NULs; a slice view
    points into the middle of a buffer. A `String` result is copied before the
-   arguments are released, so it may borrow an argument's buffer.
+   arguments are released, so it may borrow an argument's buffer. Safe Fai
+   cannot construct a non-UTF-8 `String` input, and `fai_marshal_string_result`
+   does not validate UTF-8 on return while `String` operations assume valid
+   UTF-8 (`from_utf8_unchecked`); `String` therefore cannot safely substitute
+   for raw `Bytes` binary buffers.
 5. `example` and `forall` cannot call a capability (`FAI6004`).
 
 ### 4.2 Fai packages and native dependencies
@@ -295,17 +299,19 @@ string and releases the original inside the shim.
 ### 6.4 Structs
 
 **Decision: plain-data structs become Fai records; nothing is kept in a native
-registry.** raylib's `Texture`, `Image`, `Font`, `RenderTexture`, `Shader` and
-`GlyphInfo` are values with scalar or pointer fields. The binding represents
+registry.** raylib's `Texture`, `Image`, `Font`, `RenderTexture` and
+`GlyphInfo` are values with scalar or pointer fields (and `Shader`, `Wave`,
+`AudioStream`, `Sound`, `Music` join in P15–P16). The binding represents
 each as a record with raylib's fields; a pointer field (`Image.data`,
-`Font.recs`, `Font.glyphs`, `Shader.locs`) is an `Int` holding the address.
+`Font.recs`, `Font.glyphs`) is an `Int` holding the address.
 The shim reassembles the C struct from the fields at each call. Unloading stays
 explicit (`unloadTexture`); Fai has no finalizers. Verified on 2026-12-11 on
 both run paths with a scratch shim against `raylib.lib`: an `Image` returned by
 `GenImageColor` crossed as a record whose `data` held the heap address, that
 record went back into `IsImageValid`, `ExportImage` and `UnloadImage`, and
-`LoadImage` on the exported file did the same. A 63-bit `Int`, a `String` result
-and a `Float` result arrived intact.
+`LoadImage` on the exported file did the same. A full 64-bit signed `Int`
+(immediate up to 63 bits, heap-boxed beyond via `fai_box_int`), a `String`
+result and a `Float` result arrive intact.
 
 **Struct results.** Fai can return one scalar from a foreign. A shim function
 that returns a struct stores it in a static slot for that struct type, returns
@@ -392,9 +398,9 @@ so a function that reports flags (`GetGestureDetected`) can return
 |---|---|---|
 | Binary buffers: `void *`, `unsigned char *`, pixel data, audio samples, uniform arrays | 115 functions take or return a pointer | **Blocked** by the FFI (no buffer marshalling). Not attempted. |
 | Callbacks (6 types, 10 setters) | 10 | Not attempted. None is needed for a game or for raygui. |
-| Variadic (`TraceLog`) | 1 | Not bound. `setTraceLogLevel` is bound. |
-| C string and memory utilities (`TextCopy`, `TextFormat`, `MemAlloc`, ...) | about 40 | Not bound: Fai's `String`, `Int`, `Float` and `Char` cover them. |
-| File utilities (`LoadFileData`, `SaveFileText`, ...) | about 15 | Not bound: Fai's `FileSystem` capability covers them. |
+| Variadic (`TraceLog`, `TextFormat`) | 2 | Variadic signatures are not bound. `setTraceLogLevel` is bound; a non-variadic `traceLog` helper joins in P17. |
+| C string and memory utilities (`TextCopy`, `TextFormat`, `MemAlloc`, ...) | 29 (26 text string + 3 memory; 38 with 9 codepoint utilities) | Not bound: Fai's `String`, `Int`, `Float` and `Char` cover them. |
+| File, directory, path and compression utilities (`LoadFileData`, `SaveFileText`, `CompressData`, ...) | 49 (7 file I/O + 4 callbacks + 30 file/dir/path + 8 compression/encoding/hashing; excludes 3 dropped-file functions) | Not bound: Fai's `FileSystem`, `Crypto` and `CompressionEngine` cover them. |
 
 A function that takes a pointer array of mapped structs followed by a count
 (`DrawLineStrip`, `DrawTriangleFan`, `CheckCollisionPointPoly`) has fixed-size
@@ -675,10 +681,15 @@ interface members are listed in the order of `compare` on the method name.
 - Each resource type has a pure `isValid` that states the conditions of
   raylib's check, read from the raylib source:
   - `Texture.isValid`: `id > 0 && width > 0 && height > 0 && format > 0 && mipmaps > 0`
-  - `Image.isValid`: the same with `data` in place of `id`
+    (note: raylib's `id` is `unsigned int`, so `id > 0` in C is `!= 0`)
+  - `Image.isValid`: `data <> 0 && width > 0 && height > 0 && format > 0 && mipmaps > 0`
+    (raylib checks `data != NULL`; **audit defect**: `src/Image.fai` currently
+    checks `data > 0`, which rejects valid 64-bit pointers with bit 63 set;
+    fixed in P14)
   - `RenderTexture.isValid`: `id > 0 && isValid texture && isValid depth`
   - `Font.isValid`: `baseSize > 0 && glyphCount > 0 && recs <> 0 && glyphs <> 0`
-    (raylib's check leaves the texture out)
+    (raylib's check leaves the texture out; **audit defect**: `src/Font.fai`
+    currently checks `recs > 0 && glyphs > 0`, fixed in P14)
 
   The zeroed record of each resource type is its `invalid` value, what raylib
   returns when a load fails; a wrapper never has to invent one.
@@ -895,22 +906,38 @@ icons and the fixed-size variants of thirteen functions (step 7). The dry run
 of the phase leaves three functions of its scope refused:
 `ImageKernelConvolution`, `DrawTextCodepoints` and `MeasureTextCodepoints`.
 
-**P3: beyond 2D.** The 3D camera and basic 3D drawing, models with scalar
-parameters, non-streaming audio, shaders with scalar uniforms.
+**P2+ (Complete 2D Game): audio, 2D shaders, missing 2D functions and practical
+2D shim helpers (P14–P17).** A real 2D game needs sound effects and background
+music, 2D post-processing/sprite shaders, Unicode fonts, texture updates from
+images, dropped-file paths, and dynamic point lists without an 8-point cap.
+This tier closes every remaining practical 2D gap while keeping 3D out of scope:
+
+| Area | Additions | Phase |
+|---|---|---|
+| Safety & CI fixes | Fix unreachable `fai_rl_text_free` leak in 5 exports, `fai.lock`/CI `--locked`, `Image.isValid`/`Font.isValid` `<> 0`, `SetRandomSeed` unsigned cast, `Color.make` clamping/masking + `NaN`/`fmod`, `Image` mipmap copy guard, refuse unmapped `const T *` in `Plan.fai`, ARM64 `vswhere` + unique batch path, `Target.fai` `--no-daemon`, doc sync | P14 |
+| Audio (2D game SFX & music) | 55 non-callback, non-raw-buffer functions: audio device (5), `Wave`/`Sound` loading/editing/playback, `Music` file streaming, `AudioStream` playback control; adds `bool` struct-field support in `Records.fai` and `WaveCopy` in `Tables.copies` | P15 |
+| 2D Shaders & remaining 2D core | `GetCodepointCount`, `IsFileDropped`, `GetCameraMatrix2D`, 10 direct shader functions (`LoadShader`, `LoadShaderFromMemory`, `BeginShaderMode`, `EndShaderMode`, `GetShaderLocation`, `SetShaderValueMatrix`, `SetShaderValueTexture`, `UnloadShader`, `IsShaderValid`, `GetShaderLocationAttrib`), typed `SetShaderValue*` helpers (`Float`, `Vec2`, `Vec3`, `Vec4`, `Int`), and `param ... Char` for 5 codepoint parameters (`DrawTextCodepoint`, `GetGlyphIndex`, `GetGlyphInfo`, `GetGlyphAtlasRec`, `LoadFontFromImage`) | P16 |
+| Practical 2D shim helpers | UTF-8 `loadFontExUtf8`, `drawTextCodepointsUtf8`, `measureTextCodepointsUtf8` (using raylib's `LoadCodepoints` inside C); `updateTextureFromImage` and `updateTextureRecFromImage`; indexed `DroppedFiles` reader (`getDroppedFileCount`, `getDroppedFilePath`); stateful C-side dynamic 2D point buffer (`pointsClear`, `pointsPush`, `drawLineStripBuffered`, `drawTriangleFanBuffered`, `drawTriangleStripBuffered`, `checkCollisionPointPolyBuffered`); non-variadic `traceLog`; fixed 3x3 `imageKernelConvolution3x3` | P17 |
+
+**P3: beyond 2D (deferred, not scheduled).** The 3D camera, basic 3D shapes,
+3D models/meshes/materials/animations, and cubemap textures. Not scheduled for
+this package because raylib targets OpenGL; 3D work is deferred unless
+explicitly requested.
 
 ### 8.2 Excluded by policy
 
-C string, memory and file utilities; variadic logging; the callback setters; VR
-stereo; automation-event recording.
+C string, memory and file utilities; variadic formatting (`TextFormat`); the
+callback setters; VR stereo; automation-event recording.
 
 ### 8.3 Blocked or partly blocked by the FFI
 
 | Need | Blocked functions | Way around |
 |---|---|---|
-| A byte buffer | `LoadImageFromMemory`, `UpdateTexture`, `GetImageData`-style pixel access, `SetPixelColor`, audio sample updates, uniform arrays | None. Load from files instead. |
-| A pointer array | `DrawLineStrip`, `DrawTriangleFan`, `DrawTriangleStrip`, `CheckCollisionPointPoly`, `SetWindowIcons`; `ImageDrawLineStrip`, `ImageDrawTriangleFan`, `ImageDrawTriangleStrip` | Bound as fixed-size variants (P2), a method per size: `drawLineStrip3` takes three points (9.3). `CheckCollisionLines` is bound: its one out parameter is a record result |
-| Codepoint list | `LoadFontEx`, `DrawTextCodepoints`, `MeasureTextCodepoints`, `GenImageFontAtlas` | `loadFontEx` calls raylib with `NULL, 0` (raylib's default charset); custom codepoints stay unavailable |
-| A function pointer | the 10 setters | None needed |
+| A byte buffer | `LoadImageFromMemory`, `LoadImageAnimFromMemory`, `ExportImageToMemory`, `LoadFontFromMemory`, `LoadWaveFromMemory`, `LoadMusicStreamFromMemory`, `UpdateTexture` (raw pixels), `UpdateTextureRec` (raw pixels), `GetPixelColor`, `SetPixelColor`, `LoadImageColors`, `LoadImagePalette`, `UnloadImageColors`, `UnloadImagePalette`, `UpdateSound`, `UpdateAudioStream`, `LoadWaveSamples`, `UnloadWaveSamples`, `SetShaderValue` (raw `void *`), `SetShaderValueV`, `ImageKernelConvolution` (arbitrary kernel) | Load from files for `*FromMemory`. P16 adds typed `SetShaderValue*` helpers; P17 adds `updateTextureFromImage`/`updateTextureRecFromImage` and `imageKernelConvolution3x3`. Raw byte-buffer transfer stays blocked until Fai adds `Bytes` FFI. |
+| A pointer array | `DrawLineStrip`, `DrawTriangleFan`, `DrawTriangleStrip`, `CheckCollisionPointPoly`, `SetWindowIcons`; `ImageDrawLineStrip`, `ImageDrawTriangleFan`, `ImageDrawTriangleStrip`; `LoadDroppedFiles`, `UnloadDroppedFiles` | Bound as fixed-size variants (P2), a method per size: `drawLineStrip3` takes three points (9.3). `CheckCollisionLines` is bound as a record result. P17 adds a dynamic C-side point buffer for arbitrary 2D point counts and an indexed `String` reader for dropped files. |
+| Codepoint list | `LoadFontEx`, `DrawTextCodepoints`, `MeasureTextCodepoints`, `LoadFontData`, `UnloadFontData`, `GenImageFontAtlas` | `loadFontEx` passes `NULL, 0` (default ASCII charset). P17 adds UTF-8 `String` wrappers (`loadFontExUtf8`, `drawTextCodepointsUtf8`, `measureTextCodepointsUtf8`) that call raylib's `LoadCodepoints` inside C. `LoadFontData`/`GenImageFontAtlas` stay blocked. |
+| A raw pointer | `GetWindowHandle` | Blocked by FFI; not needed for pure Fai 2D games. |
+| A function pointer | All 10 callback setters (`SetTraceLogCallback`, 4 file callbacks, 5 audio callbacks) | Blocked by FFI (no reverse FFI / C-callable closures). Not needed for standard 2D games. |
 
 ## 9. Generator
 
@@ -930,7 +957,8 @@ Its core is pure. Parsing, planning and emitting are functions from text to
 the `errorhandling` combinators (`Results`, and `Traverse` for a list of
 them), never as nested `match` expressions (**measured**, 2026-12-12: 254
 `match` expressions in the tool's sources, none inside another's arm, and
-none in the hand-written binding sources). Where every problem of a run must
+one in the hand-written binding sources: `Color.rgba`, required because
+constructor patterns in parameter position fail `FAI7001`). Where every problem of a run must
 be reported at once, the planner threads a `Scan` record of what it found
 (`errors`, `blocked`, `seen`, `usable`) instead of stopping at the first.
 Only the commands touch the host, through a `Host 'e` capability record that
@@ -1559,7 +1587,10 @@ reference machine. Its Linux lane installs `libx11-dev` and
 convention of the owner's own `fai-projects` workflow. A Fai program cannot
 set an exit code, so the workflow reads `rltool`'s last line. The same
 commands, with `--locked`, were run by hand on a fresh clone (2.1); the
-workflow itself has not run on a hosted runner.
+workflow itself has not run on a hosted runner. **Audit defect (fixed in P14):**
+`fai.lock` currently contains `[[graphs]]` only for `aarch64-pc-windows-msvc`,
+so every `--locked` command in `.github/workflows/ci.yml` fails with
+`STALE_LOCK` on `ubuntu-latest`, `windows-latest` (`x86_64`) and `macos-latest`.
 
 Known limits to respect:
 
@@ -1631,6 +1662,21 @@ which phases took each task.
 | P11 | **Other targets.** A `[[platform]]` block, a pinned archive hash and a clang build for x64 Windows, macOS and Linux. Done: six blocks, one per target of `fai 0.1.0`; six pins, each computed from the download and equal to the release's digest; `QuartzCore` on the macOS line, which raylib's own link line names; the run-time hint of `exe` per system; and a named case that ties the manifest to the tool. The packages were checked from the reference machine (digest, layout, header). | Written and reviewed; 826 tests. Each build is verified by the owner on that system, because none can run here. | T6, T7 |
 | P12 | **Release hygiene.** `changelog.md`, CI for steps 1 to 4 of section 10 and `README.md`, done; on the way, a rehearsal of a fresh clone found that `fai test` loads the shim and that `fetch` could not make `native/<target>` (both fixed and recorded in 6.7 and section 10). The license is the MIT License (`LICENSE`), for the owner to confirm before the first release. Left to the owner: the tag `v0.1.0`. | CI is green on a fresh checkout: the workflow's commands were run by hand on a fresh clone, with `--locked`; the workflow itself has not run on a hosted runner, and its native lanes start experimental. | T10 |
 | P13 | **Optional.** The single-file executable, and the raygui decision note. | A decision note for each (12.1). | T8, T9 |
+| P14 | **Audit fixes, safety hardening and CI fix.** Fix all verified defects from the 2026-12-12 review: (1) store non-void return values before `fai_rl_text_free(&t)` in `C.fai` so the 5 string-taking non-void exports stop leaking heap memory (`tnxg`); (2) fix `fai.lock` / `.github/workflows/ci.yml` so hosted runners do not fail `--locked` with `STALE_LOCK` (`6q4v`); (3) fix `Image.isValid` and `Font.isValid` pointer checks from `> 0` to `<> 0` with negative-address tests; (4) emit `(unsigned int)` for `unsigned int` parameters (`SetRandomSeed`); (5) clamp/mask `Color.make` channels to `0..255` and guard `NaN` in `channel` and large/non-finite inputs in `fmod`; (6) refuse unmapped `const T *` in `Plan.fai` instead of mapping to raw `Int`; (7) guard the `Image` mipmap invariant in the shim (reset `mipmaps = 1` where raylib reallocates 1 level, or guard before `ImageCopy`) and document `LoadImageAnim`, `GenTextureMipmaps` and `GetGlyphInfo` ownership; (8) fix `Build.fai` ARM64 `vswhere` component lookup (`VC.Tools.ARM64` / `vcvarsarm64.bat`), use a unique temp batch path instead of fixed `rltool-vsenv.cmd`, and pass `--no-daemon` in `Target.fai`; (9) sync `README.md` "Not bound" table and `SPEC.md` status. | Every defect has a regression test (`CTests`, `PlanTests`, `ColorSpec`, `RecordSpec`, `NativeTests`/`BuildTests`); `fai_check`, `fai_test`, `rltool gen --check`, `proofs` and `gallery` pass cleanly; CI lock mismatch is resolved. | Audit |
+| P15 | **2D Game Audio.** Add `bool` struct-field support in `Records.fai`, add `WaveCopy` to `Tables.copies`, add `audio` area and hand-written records `Wave`, `AudioStream`, `Sound`, `Music` (with `isValid`/`invalid`), and bind the 55 non-callback, non-raw-buffer audio functions (device management, `Wave`/`Sound` loading/editing/playback, `Music` file streaming, `AudioStream` playback control). | `Records`/`Plan`/`C`/`Fai` unit tests cover `bool` fields and `WaveCopy`; `fai_check`, `fai_test`, `rltool gen --check` pass; unattended audio smoke checks run cleanly in `gallery` (graceful when no audio hardware is attached). | 2D Game |
+| P16 | **2D Shaders, missing 2D core and `Char` codepoint params.** Bind `GetCodepointCount` (`Text`), `IsFileDropped` (`Window`), `GetCameraMatrix2D` (`Drawing`); add `Matrix` and `Shader` records, `ShaderLocationIndex`, `ShaderUniformDataType` and `ShaderAttributeDataType` enums, and bind the 10 direct shader functions; add typed C shim helpers for `SetShaderValue` (`setShaderValueFloat`, `Vec2`, `Vec3`, `Vec4`, `Int`); add `param ... Char` override support in `Overrides.fai`/`Plan.fai` and apply it to `DrawTextCodepoint`, `GetGlyphIndex`, `GetGlyphInfo`, `GetGlyphAtlasRec` and `LoadFontFromImage`. | Unit tests for `param ... Char`, `Matrix`/`Shader` records and typed uniform helpers; `fai_check`, `fai_test`, `rltool gen --check` pass; `gallery` compiles and runs a simple 2D fragment shader with uniforms and checks `getCodepointCount` and `isFileDropped`. | 2D Game |
+| P17 | **Practical 2D shim helpers.** Add hand-written C shim + Fai wrappers (cleanly separated from generated regions so `rltool gen --check` stays green) for the remaining practical 2D gameplay needs: (1) UTF-8 `loadFontExUtf8`, `drawTextCodepointsUtf8`, `measureTextCodepointsUtf8` calling raylib's `LoadCodepoints` inside C; (2) `updateTextureFromImage` and `updateTextureRecFromImage` taking `Image` and checking `data != NULL` and format/bounds; (3) indexed `DroppedFiles` reader (`getDroppedFileCount`, `getDroppedFilePath`) returning `String`; (4) stateful C-side dynamic 2D point buffer (`pointsClear`, `pointsPush`, `drawLineStripBuffered`, `drawTriangleFanBuffered`, `drawTriangleStripBuffered`, `checkCollisionPointPolyBuffered`); (5) non-variadic `traceLog` (`LogType -> String -> Unit`) and optional fixed 3x3 `imageKernelConvolution3x3`. | `fai_check`, `fai_test`, `rltool gen --check`, `proofs` and `gallery` pass on both JIT and AOT; `gallery` tests UTF-8 glyph loading/measuring, `updateTextureFromImage`, dynamic point buffer with >8 points, and `traceLog`. | 2D Game |
+
+### 12.0 Execution and review protocol (from P14 onward)
+
+- **Implementer subagents**: Use **`deepseek:deepseek-flash`** (verified in `alta model list`). Each brief names exact files, constraints, acceptance criteria and verification steps, with no open design questions. Only one writing subagent edits a given workspace at a time unless isolated in its own worktree.
+- **Reviewer and gatekeeper**: The driving coordinator or **`antigravity-acp:gemini-4-hydrogen@high`** (verified in `alta model list`) reviews every diff for C ABI/memory safety, Fai idioms, generator drift and spec alignment before any commit.
+- **Required Fai inspection tools (`alta-fai` plugin)**: All implementers and reviewers **must** use the `alta-fai` MCP tools instead of shell `fai` commands or raw text grep whenever inspecting, checking, testing or building Fai code:
+  - `fai_query` (`symbols`, `def`, `refs`, `type`, `docs`, `outline`, `api`, `dependents`, `callers`, `callees`, `search`, `caps`) for navigating symbols, signatures, callers and effects.
+  - `fai_check` for type-checking files or the workspace.
+  - `fai_test` for running contract and named test suites.
+  - `fai_build` for AOT compilation diagnostics.
+  - Use shell commands only for steps `alta-fai` does not expose (`fai fmt`, `fai run -p rltool -- gen/fetch/build/exe`, running built `.exe` examples, and git/C compiler diagnostics).
 
 A phase is implemented by one subagent from a brief that names its files, its
 design and its gate. The brief has no open questions: what it does not settle
@@ -1734,6 +1780,38 @@ consumer asks for it.
   list patterns in one `match` break the installed compiler (7.6). The guard
   form is the workaround; the pattern form is the one to return to if a later
   `fai` lifts the limit.
+- **Audit findings tracked for P14 (2026-12-12)**:
+  - **Dead `fai_rl_text_free(&t)` in 5 non-void exports (`tnxg`)**: `C.fai`
+    emits `return ...;` before `fai_rl_text_free(&t);` in
+    `fai_rl_set_gamepad_mappings`, `fai_rl_export_image`,
+    `fai_rl_export_image_as_code`, `fai_rl_measure_text` and
+    `fai_rl_export_font_as_code`, leaking heap memory for strings of 1024+ bytes.
+  - **Single-target `fai.lock` vs `--locked` in CI (`6q4v`)**: `fai.lock` only
+    holds `aarch64-pc-windows-msvc` graphs, causing `--locked` in
+    `.github/workflows/ci.yml` to fail on Linux, x64 Windows and macOS runners.
+  - **Pointer validity `> 0` vs `<> 0`**: `src/Image.fai` and `src/Font.fai`
+    check signed `> 0` instead of `<> 0`, rejecting valid 64-bit pointers with
+    bit 63 set.
+  - **`Image` mipmap heap over-read hazard**: many raylib `Image*` mutators
+    reallocate only level 0 without resetting `image->mipmaps = 1`; a later
+    `fai_rl_copy_image` (`ImageCopy`) then reads past the buffer. Also
+    `LoadImageAnim` stores all frames contiguously with `mipmaps = 1`, so any
+    copy-wrapped call discards frames `1..N-1`.
+  - **Ownership asymmetries**: `GenTextureMipmaps` mutates the GPU texture ID in
+    place without copying (unloading both old and new records double-deletes
+    the texture), and `GetGlyphInfo` returns an `Image` whose `data` pointer is
+    owned by `Font` (must never be passed to `unloadImage`).
+  - **Numeric and OOM edge cases**: `Color.make` lacks `0..255` clamping or
+    masking (`channel` passes `NaN` to `Float.toInt`; `fmod` overflows `Int` on
+    huge `hue`); `SetRandomSeed` casts through signed `(int)` instead of
+    `(unsigned int)`; `fai_rl_text_init` falls back silently to `""` on `malloc`
+    failure for strings >= 1024 bytes.
+  - **Generator and tooling hazards**: `Plan.fai` currently maps any unmapped
+    `const T *` to raw `Int` (unused today, must be refused); `Header.fai`
+    silently drops pointer typedef `ModelAnimPose` and strips `[N]` array
+    bounds from 14 fields across 6 OOS structs; `Build.fai` requests
+    `VC.Tools.x86.x64` even on ARM64 Windows and writes a fixed
+    `rltool-vsenv.cmd` in the root; `Target.fai` omits `--no-daemon`.
 
 ## Appendix A. raylib 6.2 surface
 
